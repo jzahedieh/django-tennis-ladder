@@ -1023,6 +1023,432 @@
           }
         ]
       }
+    },
+    "/v1/competitions/": {
+      "get": {
+        "operationId": "competitions_api_list_competitions",
+        "summary": "List Competitions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionsListOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "OptionalJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/competitors/search/": {
+      "get": {
+        "operationId": "competitions_api_search_competitors_endpoint",
+        "summary": "Search Competitors Endpoint",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 10,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorSearchOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "OptionalJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/competitors/{competitor_id}/": {
+      "get": {
+        "operationId": "competitions_api_competitor_profile",
+        "summary": "Competitor Profile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competitor_id",
+            "schema": {
+              "title": "Competitor Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorProfileOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "OptionalJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/by-ladder-player/{player_id}/": {
+      "get": {
+        "operationId": "competitions_api_competitor_by_ladder_player",
+        "summary": "Competitor By Ladder Player",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "schema": {
+              "title": "Player Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorProfileOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "OptionalJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/{slug}/{year}/": {
+      "get": {
+        "operationId": "competitions_api_edition_detail",
+        "summary": "Edition Detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "OptionalJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/{slug}/{year}/draws/{draw_slug}/": {
+      "get": {
+        "operationId": "competitions_api_draw_graph",
+        "summary": "Draw Graph",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawGraphOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "OptionalJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/{slug}/{year}/ratings/": {
+      "get": {
+        "operationId": "competitions_api_edition_ratings",
+        "summary": "Edition Ratings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionRatingsOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "OptionalJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/{slug}/{year}/handicap-calc/": {
+      "get": {
+        "operationId": "competitions_api_handicap_calculator",
+        "summary": "Handicap Calculator",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "default": "men",
+              "title": "Category",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "is_doubles",
+            "schema": {
+              "default": false,
+              "title": "Is Doubles",
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "side_a_grades",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Side A Grades"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "side_b_grades",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Side B Grades"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "side_a_competitors",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Side A Competitors"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "side_b_competitors",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Side B Competitors"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandicapCalcOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "OptionalJWTAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -4183,6 +4609,1727 @@
           "season_round"
         ],
         "title": "SeasonFilterOptionOut",
+        "type": "object"
+      },
+      "CompetitionEditionSummaryOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "finals_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finals Date"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "is_public": {
+            "title": "Is Public",
+            "type": "boolean"
+          },
+          "has_handicap_ruleset": {
+            "title": "Has Handicap Ruleset",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "competition_slug",
+          "competition_name",
+          "year",
+          "slug",
+          "name",
+          "status",
+          "is_public",
+          "has_handicap_ruleset"
+        ],
+        "title": "CompetitionEditionSummaryOut",
+        "type": "object"
+      },
+      "CompetitionOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "competition_type": {
+            "title": "Competition Type",
+            "type": "string"
+          },
+          "accent_color": {
+            "title": "Accent Color",
+            "type": "string"
+          },
+          "editions": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionEditionSummaryOut"
+            },
+            "title": "Editions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "description",
+          "competition_type",
+          "accent_color",
+          "editions"
+        ],
+        "title": "CompetitionOut",
+        "type": "object"
+      },
+      "CompetitionsListOut": {
+        "properties": {
+          "competitions": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionOut"
+            },
+            "title": "Competitions",
+            "type": "array"
+          },
+          "has_active_edition": {
+            "title": "Has Active Edition",
+            "type": "boolean"
+          },
+          "active_editions": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionEditionSummaryOut"
+            },
+            "title": "Active Editions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "competitions",
+          "has_active_edition",
+          "active_editions"
+        ],
+        "title": "CompetitionsListOut",
+        "type": "object"
+      },
+      "CompetitorSearchOptionOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          }
+        },
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "CompetitorSearchOptionOut",
+        "type": "object"
+      },
+      "CompetitorSearchOut": {
+        "properties": {
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitorSearchOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "title": "CompetitorSearchOut",
+        "type": "object"
+      },
+      "CompetitorDrawHistoryOut": {
+        "properties": {
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "draw_id": {
+            "title": "Draw Id",
+            "type": "integer"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "effective_grade": {
+            "default": "",
+            "title": "Effective Grade",
+            "type": "string"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompetitorRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matches_played": {
+            "title": "Matches Played",
+            "type": "integer"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "best_round": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Round"
+          },
+          "is_champion": {
+            "title": "Is Champion",
+            "type": "boolean"
+          },
+          "is_runner_up": {
+            "title": "Is Runner Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "competition_slug",
+          "competition_name",
+          "year",
+          "draw_id",
+          "draw_slug",
+          "draw_name",
+          "gender_category",
+          "is_doubles",
+          "is_plate",
+          "matches_played",
+          "wins",
+          "losses",
+          "is_champion",
+          "is_runner_up"
+        ],
+        "title": "CompetitorDrawHistoryOut",
+        "type": "object"
+      },
+      "CompetitorHonourOut": {
+        "properties": {
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompetitorRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "competition_slug",
+          "competition_name",
+          "year",
+          "draw_slug",
+          "draw_name",
+          "gender_category",
+          "is_doubles",
+          "is_plate",
+          "result"
+        ],
+        "title": "CompetitorHonourOut",
+        "type": "object"
+      },
+      "CompetitorProfileOut": {
+        "properties": {
+          "competitor": {
+            "$ref": "#/components/schemas/CompetitorRefOut"
+          },
+          "is_authenticated_view": {
+            "title": "Is Authenticated View",
+            "type": "boolean"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/CompetitorStatsOut"
+          },
+          "titles": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitorHonourOut"
+            },
+            "title": "Titles",
+            "type": "array"
+          },
+          "finals": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitorHonourOut"
+            },
+            "title": "Finals",
+            "type": "array"
+          },
+          "ratings_history": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitorRatingHistoryOut"
+            },
+            "title": "Ratings History",
+            "type": "array"
+          },
+          "doubles_partnerships": {
+            "items": {
+              "$ref": "#/components/schemas/DoublesPartnershipOut"
+            },
+            "title": "Doubles Partnerships",
+            "type": "array"
+          },
+          "tournament_history": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitorDrawHistoryOut"
+            },
+            "title": "Tournament History",
+            "type": "array"
+          }
+        },
+        "required": [
+          "competitor",
+          "is_authenticated_view",
+          "stats",
+          "titles",
+          "finals",
+          "ratings_history",
+          "doubles_partnerships",
+          "tournament_history"
+        ],
+        "title": "CompetitorProfileOut",
+        "type": "object"
+      },
+      "CompetitorRatingHistoryOut": {
+        "properties": {
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompetitorRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "competition_slug",
+          "competition_name",
+          "year",
+          "category",
+          "grade"
+        ],
+        "title": "CompetitorRatingHistoryOut",
+        "type": "object"
+      },
+      "CompetitorRefOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "is_anonymized"
+        ],
+        "title": "CompetitorRefOut",
+        "type": "object"
+      },
+      "CompetitorStatsOut": {
+        "properties": {
+          "draws_entered": {
+            "title": "Draws Entered",
+            "type": "integer"
+          },
+          "matches_played": {
+            "title": "Matches Played",
+            "type": "integer"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "titles": {
+            "title": "Titles",
+            "type": "integer"
+          },
+          "finals": {
+            "title": "Finals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "draws_entered",
+          "matches_played",
+          "wins",
+          "losses",
+          "titles",
+          "finals"
+        ],
+        "title": "CompetitorStatsOut",
+        "type": "object"
+      },
+      "DoublesPartnershipOut": {
+        "properties": {
+          "pair_key": {
+            "title": "Pair Key",
+            "type": "string"
+          },
+          "partner": {
+            "$ref": "#/components/schemas/CompetitorRefOut"
+          },
+          "draws_together": {
+            "title": "Draws Together",
+            "type": "integer"
+          },
+          "matches_played": {
+            "title": "Matches Played",
+            "type": "integer"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "titles": {
+            "title": "Titles",
+            "type": "integer"
+          },
+          "finals": {
+            "title": "Finals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pair_key",
+          "partner",
+          "draws_together",
+          "matches_played",
+          "wins",
+          "losses",
+          "titles",
+          "finals"
+        ],
+        "title": "DoublesPartnershipOut",
+        "type": "object"
+      },
+      "DrawSummaryOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "draw_format": {
+            "title": "Draw Format",
+            "type": "string"
+          },
+          "draw_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draw Size"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "parent_draw_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Draw Slug"
+          },
+          "matches_count": {
+            "title": "Matches Count",
+            "type": "integer"
+          },
+          "champion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntrantBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runner_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntrantBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "gender_category",
+          "is_doubles",
+          "draw_format",
+          "is_plate",
+          "matches_count"
+        ],
+        "title": "DrawSummaryOut",
+        "type": "object"
+      },
+      "EditionDetailOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "competition_type": {
+            "title": "Competition Type",
+            "type": "string"
+          },
+          "accent_color": {
+            "title": "Accent Color",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "finals_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finals Date"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "is_public": {
+            "title": "Is Public",
+            "type": "boolean"
+          },
+          "has_handicap_ruleset": {
+            "title": "Has Handicap Ruleset",
+            "type": "boolean"
+          },
+          "handicap_ruleset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handicap Ruleset Id"
+          },
+          "is_authenticated_view": {
+            "title": "Is Authenticated View",
+            "type": "boolean"
+          },
+          "draws": {
+            "items": {
+              "$ref": "#/components/schemas/DrawSummaryOut"
+            },
+            "title": "Draws",
+            "type": "array"
+          },
+          "roll_of_honour": {
+            "items": {
+              "$ref": "#/components/schemas/RollOfHonourEntryOut"
+            },
+            "title": "Roll Of Honour",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "competition_slug",
+          "competition_name",
+          "competition_type",
+          "accent_color",
+          "year",
+          "slug",
+          "name",
+          "status",
+          "is_public",
+          "has_handicap_ruleset",
+          "is_authenticated_view",
+          "draws",
+          "roll_of_honour"
+        ],
+        "title": "EditionDetailOut",
+        "type": "object"
+      },
+      "EntrantBriefOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "effective_grade": {
+            "default": "",
+            "title": "Effective Grade",
+            "type": "string"
+          },
+          "is_bye": {
+            "title": "Is Bye",
+            "type": "boolean"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/EntrantMemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "display_label",
+          "is_bye",
+          "members"
+        ],
+        "title": "EntrantBriefOut",
+        "type": "object"
+      },
+      "EntrantMemberOut": {
+        "properties": {
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          },
+          "competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Id"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          }
+        },
+        "required": [
+          "slot",
+          "display_name",
+          "is_anonymized"
+        ],
+        "title": "EntrantMemberOut",
+        "type": "object"
+      },
+      "RollOfHonourEntryOut": {
+        "properties": {
+          "draw_id": {
+            "title": "Draw Id",
+            "type": "integer"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "champion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntrantBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runner_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntrantBriefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "draw_id",
+          "draw_slug",
+          "draw_name",
+          "gender_category",
+          "is_doubles",
+          "is_plate"
+        ],
+        "title": "RollOfHonourEntryOut",
+        "type": "object"
+      },
+      "DrawDetailMetaOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "draw_format": {
+            "title": "Draw Format",
+            "type": "string"
+          },
+          "draw_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draw Size"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "parent_draw_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Draw Slug"
+          },
+          "champion_entrant_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Champion Entrant Id"
+          },
+          "runner_up_entrant_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runner Up Entrant Id"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "gender_category",
+          "is_doubles",
+          "draw_format",
+          "is_plate"
+        ],
+        "title": "DrawDetailMetaOut",
+        "type": "object"
+      },
+      "DrawEntrantOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "effective_grade": {
+            "default": "",
+            "title": "Effective Grade",
+            "type": "string"
+          },
+          "is_bye": {
+            "title": "Is Bye",
+            "type": "boolean"
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "pair_key": {
+            "default": "",
+            "title": "Pair Key",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/EntrantMemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "is_bye",
+          "display_label",
+          "members"
+        ],
+        "title": "DrawEntrantOut",
+        "type": "object"
+      },
+      "DrawGraphOut": {
+        "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/CompetitionEditionSummaryOut"
+          },
+          "draw": {
+            "$ref": "#/components/schemas/DrawDetailMetaOut"
+          },
+          "handicap_ruleset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandicapRuleSetSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_authenticated_view": {
+            "title": "Is Authenticated View",
+            "type": "boolean"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/RoundOut"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "entrants": {
+            "items": {
+              "$ref": "#/components/schemas/DrawEntrantOut"
+            },
+            "title": "Entrants",
+            "type": "array"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/MatchOut"
+            },
+            "title": "Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "edition",
+          "draw",
+          "is_authenticated_view",
+          "rounds",
+          "entrants",
+          "matches"
+        ],
+        "title": "DrawGraphOut",
+        "type": "object"
+      },
+      "HandicapRuleSetSummaryOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "year",
+          "notes"
+        ],
+        "title": "HandicapRuleSetSummaryOut",
+        "type": "object"
+      },
+      "MatchOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "source_key": {
+            "title": "Source Key",
+            "type": "string"
+          },
+          "round_id": {
+            "title": "Round Id",
+            "type": "integer"
+          },
+          "round_number": {
+            "title": "Round Number",
+            "type": "integer"
+          },
+          "position_in_round": {
+            "title": "Position In Round",
+            "type": "integer"
+          },
+          "entrant_a_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrant A Id"
+          },
+          "entrant_b_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrant B Id"
+          },
+          "winner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner Id"
+          },
+          "source_match_a_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Match A Id"
+          },
+          "source_match_b_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Match B Id"
+          },
+          "outcome_type": {
+            "title": "Outcome Type",
+            "type": "string"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/SetScoreOut"
+            },
+            "title": "Sets",
+            "type": "array"
+          },
+          "raw_score": {
+            "default": "",
+            "title": "Raw Score",
+            "type": "string"
+          },
+          "handicap_snapshot": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handicap Snapshot"
+          },
+          "played_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Played At"
+          }
+        },
+        "required": [
+          "id",
+          "source_key",
+          "round_id",
+          "round_number",
+          "position_in_round",
+          "outcome_type",
+          "sets"
+        ],
+        "title": "MatchOut",
+        "type": "object"
+      },
+      "RoundOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "round_number": {
+            "title": "Round Number",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "deadline_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline Date"
+          }
+        },
+        "required": [
+          "id",
+          "round_number",
+          "name"
+        ],
+        "title": "RoundOut",
+        "type": "object"
+      },
+      "SetScoreOut": {
+        "properties": {
+          "a": {
+            "title": "A",
+            "type": "integer"
+          },
+          "b": {
+            "title": "B",
+            "type": "integer"
+          },
+          "tb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tb"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "title": "SetScoreOut",
+        "type": "object"
+      },
+      "EditionRatingsOut": {
+        "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/CompetitionEditionSummaryOut"
+          },
+          "is_authenticated_view": {
+            "title": "Is Authenticated View",
+            "type": "boolean"
+          },
+          "men": {
+            "items": {
+              "$ref": "#/components/schemas/RatingEntryOut"
+            },
+            "title": "Men",
+            "type": "array"
+          },
+          "women": {
+            "items": {
+              "$ref": "#/components/schemas/RatingEntryOut"
+            },
+            "title": "Women",
+            "type": "array"
+          },
+          "mixed": {
+            "items": {
+              "$ref": "#/components/schemas/RatingEntryOut"
+            },
+            "title": "Mixed",
+            "type": "array"
+          },
+          "handicap_ruleset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandicapRuleSetDetailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "edition",
+          "is_authenticated_view",
+          "men",
+          "women",
+          "mixed"
+        ],
+        "title": "EditionRatingsOut",
+        "type": "object"
+      },
+      "HandicapRuleSetDetailOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "grade_scale": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Grade Scale",
+            "type": "array"
+          },
+          "men_mixed_table": {
+            "additionalProperties": true,
+            "title": "Men Mixed Table",
+            "type": "object"
+          },
+          "women_table": {
+            "additionalProperties": true,
+            "title": "Women Table",
+            "type": "object"
+          },
+          "doubles_combined_table": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Doubles Combined Table",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "year",
+          "notes",
+          "grade_scale",
+          "men_mixed_table",
+          "women_table",
+          "doubles_combined_table"
+        ],
+        "title": "HandicapRuleSetDetailOut",
+        "type": "object"
+      },
+      "RatingEntryOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "competitor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompetitorRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "competitor_a": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompetitorRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "competitor_b": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompetitorRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "grade",
+          "display_label"
+        ],
+        "title": "RatingEntryOut",
+        "type": "object"
+      },
+      "HandicapCalcOut": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "table_used": {
+            "title": "Table Used",
+            "type": "string"
+          },
+          "higher_side": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Higher Side"
+          },
+          "effective_grade_a": {
+            "title": "Effective Grade A",
+            "type": "string"
+          },
+          "effective_grade_b": {
+            "title": "Effective Grade B",
+            "type": "string"
+          },
+          "higher_grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Higher Grade"
+          },
+          "lower_grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower Grade"
+          },
+          "higher_serving": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandicapPointsSideOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lower_serving": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandicapPointsSideOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "doubles_derivation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doubles Derivation"
+          },
+          "side_a_labels": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side A Labels"
+          },
+          "side_b_labels": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side B Labels"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "status",
+          "category",
+          "is_doubles",
+          "table_used",
+          "effective_grade_a",
+          "effective_grade_b"
+        ],
+        "title": "HandicapCalcOut",
+        "type": "object"
+      },
+      "HandicapPointsSideOut": {
+        "properties": {
+          "higher": {
+            "title": "Higher",
+            "type": "integer"
+          },
+          "lower": {
+            "title": "Lower",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "higher",
+          "lower"
+        ],
+        "title": "HandicapPointsSideOut",
         "type": "object"
       }
     },

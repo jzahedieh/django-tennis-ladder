@@ -381,6 +381,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Competitions */
+        get: operations["competitions_api_list_competitions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/competitors/search/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Competitors Endpoint */
+        get: operations["competitions_api_search_competitors_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/competitors/{competitor_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Competitor Profile */
+        get: operations["competitions_api_competitor_profile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/by-ladder-player/{player_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Competitor By Ladder Player */
+        get: operations["competitions_api_competitor_by_ladder_player"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/{slug}/{year}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Edition Detail */
+        get: operations["competitions_api_edition_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/{slug}/{year}/draws/{draw_slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Draw Graph */
+        get: operations["competitions_api_draw_graph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/{slug}/{year}/ratings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Edition Ratings */
+        get: operations["competitions_api_edition_ratings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/{slug}/{year}/handicap-calc/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handicap Calculator */
+        get: operations["competitions_api_handicap_calculator"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1470,6 +1606,554 @@ export interface components {
             /** Season Round */
             season_round: number;
         };
+        /** CompetitionEditionSummaryOut */
+        CompetitionEditionSummaryOut: {
+            /** Id */
+            id: number;
+            /** Competition Slug */
+            competition_slug: string;
+            /** Competition Name */
+            competition_name: string;
+            /** Year */
+            year: number;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Finals Date */
+            finals_date?: string | null;
+            /** Status */
+            status: string;
+            /** Is Public */
+            is_public: boolean;
+            /** Has Handicap Ruleset */
+            has_handicap_ruleset: boolean;
+        };
+        /** CompetitionOut */
+        CompetitionOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Description */
+            description: string;
+            /** Competition Type */
+            competition_type: string;
+            /** Accent Color */
+            accent_color: string;
+            /** Editions */
+            editions: components["schemas"]["CompetitionEditionSummaryOut"][];
+        };
+        /** CompetitionsListOut */
+        CompetitionsListOut: {
+            /** Competitions */
+            competitions: components["schemas"]["CompetitionOut"][];
+            /** Has Active Edition */
+            has_active_edition: boolean;
+            /** Active Editions */
+            active_editions: components["schemas"]["CompetitionEditionSummaryOut"][];
+        };
+        /** CompetitorSearchOptionOut */
+        CompetitorSearchOptionOut: {
+            /** Id */
+            id: number;
+            /** Display Name */
+            display_name: string;
+            /** Ladder Player Id */
+            ladder_player_id?: number | null;
+        };
+        /** CompetitorSearchOut */
+        CompetitorSearchOut: {
+            /** Options */
+            options: components["schemas"]["CompetitorSearchOptionOut"][];
+        };
+        /** CompetitorDrawHistoryOut */
+        CompetitorDrawHistoryOut: {
+            /** Competition Slug */
+            competition_slug: string;
+            /** Competition Name */
+            competition_name: string;
+            /** Year */
+            year: number;
+            /** Draw Id */
+            draw_id: number;
+            /** Draw Slug */
+            draw_slug: string;
+            /** Draw Name */
+            draw_name: string;
+            /** Gender Category */
+            gender_category: string;
+            /** Is Doubles */
+            is_doubles: boolean;
+            /** Is Plate */
+            is_plate: boolean;
+            /**
+             * Effective Grade
+             * @default
+             */
+            effective_grade: string;
+            partner?: components["schemas"]["CompetitorRefOut"] | null;
+            /** Matches Played */
+            matches_played: number;
+            /** Wins */
+            wins: number;
+            /** Losses */
+            losses: number;
+            /** Best Round */
+            best_round?: string | null;
+            /** Is Champion */
+            is_champion: boolean;
+            /** Is Runner Up */
+            is_runner_up: boolean;
+        };
+        /** CompetitorHonourOut */
+        CompetitorHonourOut: {
+            /** Competition Slug */
+            competition_slug: string;
+            /** Competition Name */
+            competition_name: string;
+            /** Year */
+            year: number;
+            /** Draw Slug */
+            draw_slug: string;
+            /** Draw Name */
+            draw_name: string;
+            /** Gender Category */
+            gender_category: string;
+            /** Is Doubles */
+            is_doubles: boolean;
+            /** Is Plate */
+            is_plate: boolean;
+            /** Result */
+            result: string;
+            partner?: components["schemas"]["CompetitorRefOut"] | null;
+        };
+        /** CompetitorProfileOut */
+        CompetitorProfileOut: {
+            competitor: components["schemas"]["CompetitorRefOut"];
+            /** Is Authenticated View */
+            is_authenticated_view: boolean;
+            stats: components["schemas"]["CompetitorStatsOut"];
+            /** Titles */
+            titles: components["schemas"]["CompetitorHonourOut"][];
+            /** Finals */
+            finals: components["schemas"]["CompetitorHonourOut"][];
+            /** Ratings History */
+            ratings_history: components["schemas"]["CompetitorRatingHistoryOut"][];
+            /** Doubles Partnerships */
+            doubles_partnerships: components["schemas"]["DoublesPartnershipOut"][];
+            /** Tournament History */
+            tournament_history: components["schemas"]["CompetitorDrawHistoryOut"][];
+        };
+        /** CompetitorRatingHistoryOut */
+        CompetitorRatingHistoryOut: {
+            /** Competition Slug */
+            competition_slug: string;
+            /** Competition Name */
+            competition_name: string;
+            /** Year */
+            year: number;
+            /** Category */
+            category: string;
+            /** Grade */
+            grade: string;
+            partner?: components["schemas"]["CompetitorRefOut"] | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /** CompetitorRefOut */
+        CompetitorRefOut: {
+            /** Id */
+            id: number;
+            /** Display Name */
+            display_name: string;
+            /** Is Anonymized */
+            is_anonymized: boolean;
+            /** Ladder Player Id */
+            ladder_player_id?: number | null;
+        };
+        /** CompetitorStatsOut */
+        CompetitorStatsOut: {
+            /** Draws Entered */
+            draws_entered: number;
+            /** Matches Played */
+            matches_played: number;
+            /** Wins */
+            wins: number;
+            /** Losses */
+            losses: number;
+            /** Titles */
+            titles: number;
+            /** Finals */
+            finals: number;
+        };
+        /** DoublesPartnershipOut */
+        DoublesPartnershipOut: {
+            /** Pair Key */
+            pair_key: string;
+            partner: components["schemas"]["CompetitorRefOut"];
+            /** Draws Together */
+            draws_together: number;
+            /** Matches Played */
+            matches_played: number;
+            /** Wins */
+            wins: number;
+            /** Losses */
+            losses: number;
+            /** Titles */
+            titles: number;
+            /** Finals */
+            finals: number;
+        };
+        /** DrawSummaryOut */
+        DrawSummaryOut: {
+            /** Id */
+            id: number;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Gender Category */
+            gender_category: string;
+            /** Is Doubles */
+            is_doubles: boolean;
+            /** Draw Format */
+            draw_format: string;
+            /** Draw Size */
+            draw_size?: number | null;
+            /** Is Plate */
+            is_plate: boolean;
+            /** Parent Draw Slug */
+            parent_draw_slug?: string | null;
+            /** Matches Count */
+            matches_count: number;
+            champion?: components["schemas"]["EntrantBriefOut"] | null;
+            runner_up?: components["schemas"]["EntrantBriefOut"] | null;
+        };
+        /** EditionDetailOut */
+        EditionDetailOut: {
+            /** Id */
+            id: number;
+            /** Competition Slug */
+            competition_slug: string;
+            /** Competition Name */
+            competition_name: string;
+            /** Competition Type */
+            competition_type: string;
+            /** Accent Color */
+            accent_color: string;
+            /** Year */
+            year: number;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Finals Date */
+            finals_date?: string | null;
+            /** Status */
+            status: string;
+            /** Is Public */
+            is_public: boolean;
+            /** Has Handicap Ruleset */
+            has_handicap_ruleset: boolean;
+            /** Handicap Ruleset Id */
+            handicap_ruleset_id?: number | null;
+            /** Is Authenticated View */
+            is_authenticated_view: boolean;
+            /** Draws */
+            draws: components["schemas"]["DrawSummaryOut"][];
+            /** Roll Of Honour */
+            roll_of_honour: components["schemas"]["RollOfHonourEntryOut"][];
+        };
+        /** EntrantBriefOut */
+        EntrantBriefOut: {
+            /** Id */
+            id: number;
+            /** Display Label */
+            display_label: string;
+            /** Seed */
+            seed?: number | null;
+            /**
+             * Effective Grade
+             * @default
+             */
+            effective_grade: string;
+            /** Is Bye */
+            is_bye: boolean;
+            /** Members */
+            members: components["schemas"]["EntrantMemberOut"][];
+        };
+        /** EntrantMemberOut */
+        EntrantMemberOut: {
+            /** Slot */
+            slot: number;
+            /** Competitor Id */
+            competitor_id?: number | null;
+            /** Display Name */
+            display_name: string;
+            /** Is Anonymized */
+            is_anonymized: boolean;
+            /** Ladder Player Id */
+            ladder_player_id?: number | null;
+        };
+        /** RollOfHonourEntryOut */
+        RollOfHonourEntryOut: {
+            /** Draw Id */
+            draw_id: number;
+            /** Draw Slug */
+            draw_slug: string;
+            /** Draw Name */
+            draw_name: string;
+            /** Gender Category */
+            gender_category: string;
+            /** Is Doubles */
+            is_doubles: boolean;
+            /** Is Plate */
+            is_plate: boolean;
+            champion?: components["schemas"]["EntrantBriefOut"] | null;
+            runner_up?: components["schemas"]["EntrantBriefOut"] | null;
+        };
+        /** DrawDetailMetaOut */
+        DrawDetailMetaOut: {
+            /** Id */
+            id: number;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Gender Category */
+            gender_category: string;
+            /** Is Doubles */
+            is_doubles: boolean;
+            /** Draw Format */
+            draw_format: string;
+            /** Draw Size */
+            draw_size?: number | null;
+            /** Is Plate */
+            is_plate: boolean;
+            /** Parent Draw Slug */
+            parent_draw_slug?: string | null;
+            /** Champion Entrant Id */
+            champion_entrant_id?: number | null;
+            /** Runner Up Entrant Id */
+            runner_up_entrant_id?: number | null;
+        };
+        /** DrawEntrantOut */
+        DrawEntrantOut: {
+            /** Id */
+            id: number;
+            /** Seed */
+            seed?: number | null;
+            /**
+             * Effective Grade
+             * @default
+             */
+            effective_grade: string;
+            /** Is Bye */
+            is_bye: boolean;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Pair Key
+             * @default
+             */
+            pair_key: string;
+            /** Members */
+            members: components["schemas"]["EntrantMemberOut"][];
+        };
+        /** DrawGraphOut */
+        DrawGraphOut: {
+            edition: components["schemas"]["CompetitionEditionSummaryOut"];
+            draw: components["schemas"]["DrawDetailMetaOut"];
+            handicap_ruleset?: components["schemas"]["HandicapRuleSetSummaryOut"] | null;
+            /** Is Authenticated View */
+            is_authenticated_view: boolean;
+            /** Rounds */
+            rounds: components["schemas"]["RoundOut"][];
+            /** Entrants */
+            entrants: components["schemas"]["DrawEntrantOut"][];
+            /** Matches */
+            matches: components["schemas"]["MatchOut"][];
+        };
+        /** HandicapRuleSetSummaryOut */
+        HandicapRuleSetSummaryOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Year */
+            year: number;
+            /** Notes */
+            notes: string;
+        };
+        /** MatchOut */
+        MatchOut: {
+            /** Id */
+            id: number;
+            /** Source Key */
+            source_key: string;
+            /** Round Id */
+            round_id: number;
+            /** Round Number */
+            round_number: number;
+            /** Position In Round */
+            position_in_round: number;
+            /** Entrant A Id */
+            entrant_a_id?: number | null;
+            /** Entrant B Id */
+            entrant_b_id?: number | null;
+            /** Winner Id */
+            winner_id?: number | null;
+            /** Source Match A Id */
+            source_match_a_id?: number | null;
+            /** Source Match B Id */
+            source_match_b_id?: number | null;
+            /** Outcome Type */
+            outcome_type: string;
+            /** Sets */
+            sets: components["schemas"]["SetScoreOut"][];
+            /**
+             * Raw Score
+             * @default
+             */
+            raw_score: string;
+            /** Handicap Snapshot */
+            handicap_snapshot?: {
+                [key: string]: unknown;
+            } | null;
+            /** Played At */
+            played_at?: string | null;
+        };
+        /** RoundOut */
+        RoundOut: {
+            /** Id */
+            id: number;
+            /** Round Number */
+            round_number: number;
+            /** Name */
+            name: string;
+            /** Deadline Date */
+            deadline_date?: string | null;
+        };
+        /** SetScoreOut */
+        SetScoreOut: {
+            /** A */
+            a: number;
+            /** B */
+            b: number;
+            /** Tb */
+            tb?: number | null;
+        };
+        /** EditionRatingsOut */
+        EditionRatingsOut: {
+            edition: components["schemas"]["CompetitionEditionSummaryOut"];
+            /** Is Authenticated View */
+            is_authenticated_view: boolean;
+            /** Men */
+            men: components["schemas"]["RatingEntryOut"][];
+            /** Women */
+            women: components["schemas"]["RatingEntryOut"][];
+            /** Mixed */
+            mixed: components["schemas"]["RatingEntryOut"][];
+            handicap_ruleset?: components["schemas"]["HandicapRuleSetDetailOut"] | null;
+        };
+        /** HandicapRuleSetDetailOut */
+        HandicapRuleSetDetailOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Year */
+            year: number;
+            /** Notes */
+            notes: string;
+            /** Grade Scale */
+            grade_scale: string[];
+            /** Men Mixed Table */
+            men_mixed_table: {
+                [key: string]: unknown;
+            };
+            /** Women Table */
+            women_table: {
+                [key: string]: unknown;
+            };
+            /** Doubles Combined Table */
+            doubles_combined_table: {
+                [key: string]: string;
+            };
+        };
+        /** RatingEntryOut */
+        RatingEntryOut: {
+            /** Id */
+            id: number;
+            /** Category */
+            category: string;
+            /** Grade */
+            grade: string;
+            competitor?: components["schemas"]["CompetitorRefOut"] | null;
+            competitor_a?: components["schemas"]["CompetitorRefOut"] | null;
+            competitor_b?: components["schemas"]["CompetitorRefOut"] | null;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /** HandicapCalcOut */
+        HandicapCalcOut: {
+            /** Status */
+            status: string;
+            /** Category */
+            category: string;
+            /** Is Doubles */
+            is_doubles: boolean;
+            /** Table Used */
+            table_used: string;
+            /** Higher Side */
+            higher_side?: string | null;
+            /** Effective Grade A */
+            effective_grade_a: string;
+            /** Effective Grade B */
+            effective_grade_b: string;
+            /** Higher Grade */
+            higher_grade?: string | null;
+            /** Lower Grade */
+            lower_grade?: string | null;
+            higher_serving?: components["schemas"]["HandicapPointsSideOut"] | null;
+            lower_serving?: components["schemas"]["HandicapPointsSideOut"] | null;
+            /** Doubles Derivation */
+            doubles_derivation?: {
+                [key: string]: unknown;
+            } | null;
+            /** Side A Labels */
+            side_a_labels?: string[] | null;
+            /** Side B Labels */
+            side_b_labels?: string[] | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** HandicapPointsSideOut */
+        HandicapPointsSideOut: {
+            /** Higher */
+            higher: number;
+            /** Lower */
+            lower: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -2056,6 +2740,193 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClubStatsOut"];
+                };
+            };
+        };
+    };
+    competitions_api_list_competitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitionsListOut"];
+                };
+            };
+        };
+    };
+    competitions_api_search_competitors_endpoint: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitorSearchOut"];
+                };
+            };
+        };
+    };
+    competitions_api_competitor_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competitor_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitorProfileOut"];
+                };
+            };
+        };
+    };
+    competitions_api_competitor_by_ladder_player: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitorProfileOut"];
+                };
+            };
+        };
+    };
+    competitions_api_edition_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionDetailOut"];
+                };
+            };
+        };
+    };
+    competitions_api_draw_graph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawGraphOut"];
+                };
+            };
+        };
+    };
+    competitions_api_edition_ratings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionRatingsOut"];
+                };
+            };
+        };
+    };
+    competitions_api_handicap_calculator: {
+        parameters: {
+            query?: {
+                category?: string;
+                is_doubles?: boolean;
+                side_a_grades?: string | null;
+                side_b_grades?: string | null;
+                side_a_competitors?: string | null;
+                side_b_competitors?: string | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandicapCalcOut"];
                 };
             };
         };

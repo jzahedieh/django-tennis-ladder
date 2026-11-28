@@ -1,0 +1,469 @@
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import React from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import type {
+  DrawSummaryOut,
+  EditionDetailOut,
+  EntrantBriefOut,
+} from "../../api/types";
+import type { CompetitionTheme } from "../../theme/competitionThemes";
+import { colors, radii, spacing } from "../../theme/tokens";
+import { formatDate, formatDateRange } from "../../utils/dates";
+import { Badge, Button, Card, SectionHeader } from "../ui";
+
+function EntrantNamesLinks({
+  entrant,
+  bold,
+  onPressCompetitor,
+}: {
+  entrant: EntrantBriefOut;
+  bold?: boolean;
+  onPressCompetitor: (competitorId: number) => void;
+}) {
+  if (entrant.members.length === 0) {
+    return (
+      <Text
+        style={[styles.honourName, bold && styles.honourNameBold]}
+        numberOfLines={1}
+      >
+        {entrant.display_label}
+      </Text>
+    );
+  }
+
+  return (
+    <View style={styles.memberLinksWrap}>
+      {entrant.members.map((m, idx) => (
+        <React.Fragment key={`${m.slot}-${m.display_name}`}>
+          {idx > 0 ? <Text style={styles.ampText}> &amp; </Text> : null}
+          {m.competitor_id !== null && m.competitor_id !== undefined ? (
+            <Pressable onPress={() => onPressCompetitor(m.competitor_id!)}>
+              <Text
+                style={[
+                  styles.honourName,
+                  styles.honourNameLink,
+                  bold && styles.honourNameBold,
+                ]}
+                numberOfLines={1}
+              >
+                {m.display_name}
+              </Text>
+            </Pressable>
+          ) : (
+            <Text
+              style={[styles.honourName, bold && styles.honourNameBold]}
+              numberOfLines={1}
+            >
+              {m.display_name}
+            </Text>
+          )}
+        </React.Fragment>
+      ))}
+    </View>
+  );
+}
+
+function statusVariant(
+  status: string
+): "green" | "navy" | "neutral" | "blue" {
+  switch (status) {
+    case "active":
+      return "green";
+    case "completed":
+      return "navy";
+    case "upcoming":
+      return "blue";
+    default:
+      return "neutral";
+  }
+}
+
+export function CompetitionOverviewSection({
+  edition,
+  theme,
+  onOpenDraw,
+  onOpenRules,
+}: {
+  edition: EditionDetailOut;
+  theme: CompetitionTheme;
+  onOpenDraw: (drawSlug: string) => void;
+  onOpenRules?: () => void;
+}) {
+  const router = useRouter();
+
+  const totalMatches = edition.draws.reduce(
+    (sum, d) => sum + (d.matches_count || 0),
+    0
+  );
+  const isRollOfHonourOnly = edition.draws.length > 0 && totalMatches === 0;
+  const plateCountsByParent = new Map<string, number>();
+  for (const d of edition.draws) {
+    if (d.is_plate && d.parent_draw_slug) {
+      plateCountsByParent.set(
+        d.parent_draw_slug,
+        (plateCountsByParent.get(d.parent_draw_slug) ?? 0) + 1
+      );
+    }
+  }
+
+  const renderDrawCard = (draw: DrawSummaryOut) => {
+    const hasMatches = draw.matches_count > 0;
+    const hasLinkedPlate = !draw.is_plate && plateCountsByParent.has(draw.slug);
+
+    return (
+      <Card key={draw.id} style={styles.drawCard}>
+        <View style={styles.drawCardTop}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={styles.drawTitleRow}>
+              <Text style={styles.drawName}>{draw.name}</Text>
+              {draw.is_plate ? (
+                <Badge label="Plate" variant="amber" />
+              ) : null}
+              {hasLinkedPlate ? (
+                <Badge label="+ Plate" variant="blue" />
+              ) : null}
+            </View>
+            <Text style={styles.drawMeta}>
+              {draw.is_doubles ? "Doubles" : "Singles"} ·{" "}
+              {draw.draw_size ? `${draw.draw_size}-draw` : draw.draw_format} ·{" "}
+              {hasMatches
+                ? `${draw.matches_count} match${draw.matches_count === 1 ? "" : "es"}`
+                : "Roll of Honour Archive"}
+            </Text>
+          </View>
+
+          {hasMatches ? (
+            <Pressable
+              onPress={() => onOpenDraw(draw.slug)}
+              style={[
+                styles.viewDrawBtn,
+                { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+              ]}
+            >
+              <Text style={[styles.viewDrawBtnText, { color: theme.badgeText }]}>
+                View Draw →
+              </Text>
+            </Pressable>
+          ) : (
+            <Badge label="Roll of Honour" variant="neutral" />
+          )}
+        </View>
+
+        {draw.champion || draw.runner_up ? (
+          <View style={styles.honourBox}>
+            {draw.champion ? (
+              <View style={styles.honourRow}>
+                <View style={styles.honourPillChamp}>
+                  <Text style={styles.honourPillText}>🏆 Champion</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <EntrantNamesLinks
+                    entrant={draw.champion}
+                    bold
+                    onPressCompetitor={(cid) => router.push(`/competitor/${cid}`)}
+                  />
+                </View>
+                {draw.champion.effective_grade ? (
+                  <View
+                    style={[
+                      styles.gradeChip,
+                      { backgroundColor: theme.accentSoft },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.gradeChipText, { color: theme.badgeText }]}
+                    >
+                      {draw.champion.effective_grade}
+                    </Text>
+                  </View>
+                ) : draw.champion.seed ? (
+                  <Badge label={`Seed ${draw.champion.seed}`} variant="amber" />
+                ) : null}
+              </View>
+            ) : null}
+
+            {draw.runner_up ? (
+              <View style={styles.honourRow}>
+                <View style={styles.honourPillRu}>
+                  <Text style={styles.honourPillRuText}>🥈 Runner-Up</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <EntrantNamesLinks
+                    entrant={draw.runner_up}
+                    onPressCompetitor={(cid) => router.push(`/competitor/${cid}`)}
+                  />
+                </View>
+                {draw.runner_up.effective_grade ? (
+                  <View
+                    style={[
+                      styles.gradeChip,
+                      { backgroundColor: theme.accentSoft },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.gradeChipText, { color: theme.badgeText }]}
+                    >
+                      {draw.runner_up.effective_grade}
+                    </Text>
+                  </View>
+                ) : draw.runner_up.seed ? (
+                  <Badge label={`Seed ${draw.runner_up.seed}`} variant="neutral" />
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        ) : (
+          <Text style={styles.pendingText}>
+            {edition.status === "active"
+              ? "Draw in progress — champion & runner-up decided on Finals Day."
+              : "No champion or runner-up recorded."}
+          </Text>
+        )}
+      </Card>
+    );
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* Hero Edition Card */}
+      <Card
+        style={[
+          styles.heroCard,
+          { borderTopWidth: 4, borderTopColor: theme.accent },
+        ]}
+      >
+        <SectionHeader
+          title={edition.name}
+          subtitle={
+            formatDateRange(edition.start_date, edition.end_date) ||
+            (edition.finals_date
+              ? `Finals Day: ${formatDate(edition.finals_date)}`
+              : `${edition.year} Edition`)
+          }
+          right={
+            <Badge
+              label={
+                edition.status.charAt(0).toUpperCase() + edition.status.slice(1)
+              }
+              variant={statusVariant(edition.status)}
+            />
+          }
+        />
+
+        <View style={styles.kpiRow}>
+          <Badge
+            label={`${edition.draws.length} Draw${edition.draws.length === 1 ? "" : "s"}`}
+          />
+          {totalMatches > 0 ? (
+            <Badge label={`${totalMatches} Matches`} variant="green" />
+          ) : (
+            <Badge label="Roll of Honour Archive" variant="amber" />
+          )}
+          {edition.finals_date ? (
+            <Badge
+              label={`Finals Day · ${formatDate(edition.finals_date)}`}
+              variant="blue"
+            />
+          ) : null}
+        </View>
+
+        <View style={styles.heroActions}>
+          {edition.draws.length > 0 && !isRollOfHonourOnly ? (
+            <Button
+              label="Browse Draws →"
+              size="sm"
+              onPress={() => onOpenDraw(edition.draws[0].slug)}
+              style={{ backgroundColor: theme.accent, borderColor: theme.accent }}
+            />
+          ) : null}
+          {edition.has_handicap_ruleset && onOpenRules ? (
+            <Button
+              label="Ratings & Handicap Calc →"
+              size="sm"
+              variant="outline"
+              onPress={onOpenRules}
+            />
+          ) : null}
+        </View>
+      </Card>
+
+      {isRollOfHonourOnly ? (
+        <Card style={styles.archiveNotice}>
+          <Ionicons name="trophy-outline" size={20} color={theme.badgeText} />
+          <Text style={styles.archiveNoticeText}>
+            Historical Roll of Honour edition — champions and runners-up are
+            preserved below; match-by-match bracket sheets were not digitized for{" "}
+            {edition.year}.
+          </Text>
+        </Card>
+      ) : null}
+
+      {/* Draws & Roll of Honour List */}
+      <View style={styles.sectionBlock}>
+        <Text style={styles.sectionTitle}>
+          {isRollOfHonourOnly ? "Roll of Honour" : "Draws & Roll of Honour"}
+        </Text>
+        {edition.draws.length === 0 ? (
+          <Card>
+            <Text style={styles.pendingText}>
+              No draws published for {edition.name} yet.
+            </Text>
+          </Card>
+        ) : (
+          edition.draws.map(renderDrawCard)
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: spacing.lg,
+  },
+  heroCard: {
+    gap: spacing.sm,
+  },
+  kpiRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  heroActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  archiveNotice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.incompleteBg,
+    borderColor: "#FDE68A",
+    paddingVertical: spacing.md,
+  },
+  archiveNoticeText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#92400E",
+  },
+  sectionBlock: {
+    gap: spacing.md,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  drawCard: {
+    gap: spacing.md,
+  },
+  drawCardTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  drawTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
+  drawName: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  drawMeta: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textMuted,
+  },
+  viewDrawBtn: {
+    borderWidth: 1,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+  },
+  viewDrawBtnText: {
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  honourBox: {
+    backgroundColor: colors.bg,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  honourRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  honourPillChamp: {
+    backgroundColor: "#FEF3C7",
+    borderRadius: radii.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    minWidth: 102,
+  },
+  honourPillText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#92400E",
+  },
+  honourPillRu: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radii.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    minWidth: 102,
+  },
+  honourPillRuText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.textSecondary,
+  },
+  memberLinksWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+  },
+  honourName: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  honourNameLink: {
+    color: colors.linkBlue,
+  },
+  honourNameBold: {
+    fontWeight: "800",
+  },
+  ampText: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.textMuted,
+  },
+  gradeChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.sm,
+  },
+  gradeChipText: {
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  pendingText: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textMuted,
+  },
+});
