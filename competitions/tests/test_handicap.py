@@ -1,0 +1,321 @@
+import json
+from pathlib import Path
+import tempfile
+
+from django.core.management import call_command
+from django.test import TestCase
+
+from competitions.models import (
+    Competition,
+    CompetitionEdition,
+    Competitor,
+    EditionRating,
+    HandicapRuleSet,
+)
+from competitions.services.brookside_2026_tables import GRADE_SCALE
+from competitions.services.handicap import (
+    HandicapCalculationError,
+    calculate_handicap,
+    calculate_handicap_for_competitors,
+    combine_doubles_grade,
+)
+
+
+class BrooksideHandicapTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_brookside_rulesets")
+        cls.ruleset = HandicapRuleSet.objects.get(year=2026)
+
+    def test_seed_brookside_rulesets_is_idempotent_and_complete_78_pairs(self):
+        self.assertEqual(len(GRADE_SCALE), 12)
+        self.assertNotIn("I", GRADE_SCALE)
+        # 12 * 13 / 2 = 78 ordered pairs
+        self.assertEqual(len(self.ruleset.men_mixed_table_json), 78)
+        self.assertEqual(len(self.ruleset.women_table_json), 78)
+        self.assertEqual(len(self.ruleset.doubles_combined_table_json), 78)
+
+        # Re-running is 100% idempotent
+        call_command("seed_brookside_rulesets")
+        self.assertEqual(HandicapRuleSet.objects.filter(year=2026).count(), 1)
+
+        # --file override works cleanly
+        with tempfile.TemporaryDirectory() as tmp:
+            custom_path = Path(tmp) / "custom_ruleset.json"
+            custom_path.write_text(
+                json.dumps(
+                    {
+                        "name": "Brookside Test Override",
+                        "year": 2030,
+                        "men_mixed_table_json": self.ruleset.men_mixed_table_json,
+                        "women_table_json": self.ruleset.women_table_json,
+                        "doubles_combined_table_json": self.ruleset.doubles_combined_table_json,
+                        "notes": "Custom file seed",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            call_command("seed_brookside_rulesets", file_path=str(custom_path))
+            rs_2030 = HandicapRuleSet.objects.get(year=2030)
+            self.assertEqual(rs_2030.name, "Brookside Test Override")
+
+    def test_table_1_men_singles_and_symmetry(self):
+        # Level match
+        res_eq = calculate_handicap(
+            ruleset=self.ruleset,
+            category="men",
+            is_doubles=False,
+            side_a_grades=["D"],
+            side_b_grades=["D"],
+        )
+        self.assertEqual(res_eq.status, "ok")
+        self.assertEqual(res_eq.table_used, "table_1")
+        self.assertEqual(res_eq.higher_side, "level")
+        self.assertEqual(res_eq.higher_serving, {"higher": 0, "lower": 0})
+        self.assertEqual(res_eq.lower_serving, {"higher": 0, "lower": 0})
+
+        # A vs F (diff 5): higher serving -15/30, lower serving -15/15
+        res_af = calculate_handicap(
+            ruleset=self.ruleset,
+            category="men",
+            is_doubles=False,
+            side_a_grades=["A"],
+            side_b_grades=["F"],
+        )
+        self.assertEqual(res_af.higher_side, "a")
+        self.assertEqual(res_af.higher_serving, {"higher": -15, "lower": 30})
+        self.assertEqual(res_af.lower_serving, {"higher": -15, "lower": 15})
+
+        # Symmetry: F vs A flips higher_side to 'b' with identical point allocations
+        res_fa = calculate_handicap(
+            ruleset=self.ruleset,
+            category="men",
+            is_doubles=False,
+            side_a_grades=["F"],
+            side_b_grades=["A"],
+        )
+        self.assertEqual(res_fa.higher_side, "b")
+        self.assertEqual(res_fa.higher_grade, "A")
+        self.assertEqual(res_fa.lower_grade, "F")
+        self.assertEqual(res_fa.higher_serving, res_af.higher_serving)
+        self.assertEqual(res_fa.lower_serving, res_af.lower_serving)
+
+        # A vs H (diff 7): -30/30 on higher serve, -15/30 on lower serve
+        res_ah = calculate_handicap(
+            ruleset=self.ruleset,
+            category="men",
+            is_doubles=False,
+            side_a_grades=["A"],
+            side_b_grades=["H"],
+        )
+        self.assertEqual(res_ah.higher_serving, {"higher": -30, "lower": 30})
+        self.assertEqual(res_ah.lower_serving, {"higher": -15, "lower": 30})
+
+        # A vs J (diff 8, skipping I): max cap -30/30 both service games
+        res_aj = calculate_handicap(
+            ruleset=self.ruleset,
+            category="men",
+            is_doubles=False,
+            side_a_grades=["A"],
+            side_b_grades=["J"],
+        )
+        self.assertEqual(res_aj.higher_serving, {"higher": -30, "lower": 30})
+        self.assertEqual(res_aj.lower_serving, {"higher": -30, "lower": 30})
+
+    def test_table_2_women_exact_non_uniform_pairs(self):
+        # A vs G (diff 6): (-15, 30) / (-15, 15)
+        ag = calculate_handicap(
+            ruleset=self.ruleset,
+            category="women",
+            is_doubles=False,
+            side_a_grades=["A"],
+            side_b_grades=["G"],
+        )
+        self.assertEqual(ag.table_used, "table_2")
+        self.assertEqual(ag.higher_serving, {"higher": -15, "lower": 30})
+        self.assertEqual(ag.lower_serving, {"higher": -15, "lower": 15})
+
+        # D vs K (ALSO diff 6!): (-15, 15) / (-15, 15) — differs from A vs G!
+        dk = calculate_handicap(
+            ruleset=self.ruleset,
+            category="women",
+            is_doubles=False,
+            side_a_grades=["D"],
+            side_b_grades=["K"],
+        )
+        self.assertEqual(dk.higher_serving, {"higher": -15, "lower": 15})
+        self.assertEqual(dk.lower_serving, {"higher": -15, "lower": 15})
+
+        # A vs H (diff 7): (-15, 30) / (-15, 30) vs B vs J (diff 7): (-15, 30) / (-15, 15)
+        ah = calculate_handicap(
+            ruleset=self.ruleset,
+            category="women",
+            is_doubles=False,
+            side_a_grades=["A"],
+            side_b_grades=["H"],
+        )
+        bj = calculate_handicap(
+            ruleset=self.ruleset,
+            category="women",
+            is_doubles=False,
+            side_a_grades=["B"],
+            side_b_grades=["J"],
+        )
+        self.assertEqual(ah.lower_serving, {"higher": -15, "lower": 30})
+        self.assertEqual(bj.lower_serving, {"higher": -15, "lower": 15})
+
+        # C vs M (diff 9): (-30, 30) / (-15, 30) vs B vs L (diff 9): (-15, 30) / (-15, 30)
+        cm = calculate_handicap(
+            ruleset=self.ruleset,
+            category="women",
+            is_doubles=False,
+            side_a_grades=["C"],
+            side_b_grades=["M"],
+        )
+        bl = calculate_handicap(
+            ruleset=self.ruleset,
+            category="women",
+            is_doubles=False,
+            side_a_grades=["B"],
+            side_b_grades=["L"],
+        )
+        self.assertEqual(cm.higher_serving, {"higher": -30, "lower": 30})
+        self.assertEqual(bl.higher_serving, {"higher": -15, "lower": 30})
+
+    def test_table_3_doubles_derivation_and_order_insensitivity(self):
+        # Non-trivial same-grade shifts from official 2026 PDF
+        self.assertEqual(combine_doubles_grade("B", "B", self.ruleset), "A")
+        self.assertEqual(combine_doubles_grade("D", "D", self.ruleset), "C")
+        self.assertEqual(combine_doubles_grade("F", "F", self.ruleset), "E")
+        self.assertEqual(combine_doubles_grade("L", "L", self.ruleset), "M")
+
+        # Order insensitivity & F-row exact mappings
+        self.assertEqual(combine_doubles_grade("A", "E", self.ruleset), "C")
+        self.assertEqual(combine_doubles_grade("E", "A", self.ruleset), "C")
+        self.assertEqual(combine_doubles_grade("H", "K", self.ruleset), "J")
+        self.assertEqual(combine_doubles_grade("F", "K", self.ruleset), "H")
+        self.assertEqual(combine_doubles_grade("F", "M", self.ruleset), "J")
+
+        # Full Men's Doubles: (B, B) -> A vs (G, K) -> H -> Table 1 A vs H (-30/30, -15/30)
+        res = calculate_handicap(
+            ruleset=self.ruleset,
+            category="men",
+            is_doubles=True,
+            side_a_grades=["B", "B"],
+            side_b_grades=["K", "G"],
+        )
+        self.assertEqual(res.status, "ok")
+        self.assertEqual(res.table_used, "table_1")
+        self.assertEqual(res.effective_grade_a, "A")
+        self.assertEqual(res.effective_grade_b, "H")
+        self.assertEqual(res.higher_serving, {"higher": -30, "lower": 30})
+        self.assertEqual(res.lower_serving, {"higher": -15, "lower": 30})
+
+        # Women's Doubles uses Table 3 then Table 2: (B, B)->A vs (F, M)->J -> Table 2 A vs J (-15/30, -15/30)
+        w_res = calculate_handicap(
+            ruleset=self.ruleset,
+            category="women",
+            is_doubles=True,
+            side_a_grades=["B", "B"],
+            side_b_grades=["F", "M"],
+        )
+        self.assertEqual(w_res.table_used, "table_2")
+        self.assertEqual(w_res.effective_grade_a, "A")
+        self.assertEqual(w_res.effective_grade_b, "J")
+        self.assertEqual(w_res.higher_serving, {"higher": -15, "lower": 30})
+        self.assertEqual(w_res.lower_serving, {"higher": -15, "lower": 30})
+
+    def test_mixed_doubles_exemption_never_uses_table_3(self):
+        # Mixed pairs pass 1 standalone Mixed grade per side -> Table 1 directly
+        mixed_res = calculate_handicap(
+            ruleset=self.ruleset,
+            category="mixed",
+            is_doubles=True,
+            side_a_grades=["B"],
+            side_b_grades=["G"],
+        )
+        self.assertEqual(mixed_res.table_used, "table_1")
+        self.assertIsNone(mixed_res.doubles_derivation)
+        self.assertEqual(mixed_res.higher_serving, {"higher": -15, "lower": 30})
+        self.assertEqual(mixed_res.lower_serving, {"higher": -15, "lower": 15})
+
+        # Attempting to pass 2 individual grades for Mixed is rejected
+        with self.assertRaises(HandicapCalculationError):
+            calculate_handicap(
+                ruleset=self.ruleset,
+                category="mixed",
+                is_doubles=True,
+                side_a_grades=["A", "D"],
+                side_b_grades=["C", "E"],
+            )
+
+        # Lookups by competitor IDs use standalone Mixed EditionRating, NOT individual Men/Women ratings!
+        comp = Competition.objects.create(name="Brookside", slug="brookside")
+        ed = CompetitionEdition.objects.create(
+            competition=comp,
+            year=2026,
+            slug="2026",
+            name="Brookside 2026",
+            handicap_ruleset=self.ruleset,
+        )
+        p1 = Competitor.objects.create(first_name="P1", last_name="One")
+        p2 = Competitor.objects.create(first_name="P2", last_name="Two")
+        p3 = Competitor.objects.create(first_name="P3", last_name="Three")
+        p4 = Competitor.objects.create(first_name="P4", last_name="Four")
+
+        # Give them Men/Women ratings that WOULD produce different Table 3 grades if misused
+        EditionRating.objects.create(edition=ed, category="men", grade="A", competitor=p1)
+        EditionRating.objects.create(edition=ed, category="women", grade="A", competitor=p2)
+        # Standalone Mixed ratings: (p1, p2) -> D, (p3, p4) -> G (diff 3 -> -15/15, 0/15)
+        EditionRating.objects.create(
+            edition=ed, category="mixed", grade="D", competitor_a=p2, competitor_b=p1
+        )
+        EditionRating.objects.create(
+            edition=ed, category="mixed", grade="G", competitor_a=p3, competitor_b=p4
+        )
+
+        by_id = calculate_handicap_for_competitors(
+            edition=ed,
+            category="mixed",
+            is_doubles=True,
+            side_a_competitor_ids=[p1.id, p2.id],
+            side_b_competitor_ids=[p4.id, p3.id],
+        )
+        self.assertEqual(by_id.effective_grade_a, "D")
+        self.assertEqual(by_id.effective_grade_b, "G")
+        self.assertEqual(by_id.higher_serving, {"higher": -15, "lower": 15})
+        self.assertEqual(by_id.lower_serving, {"higher": 0, "lower": 15})
+
+    def test_tbc_and_invalid_grade_handling(self):
+        tbc_res = calculate_handicap(
+            ruleset=self.ruleset,
+            category="men",
+            is_doubles=False,
+            side_a_grades=["C"],
+            side_b_grades=["TBC"],
+        )
+        self.assertEqual(tbc_res.status, "tbc")
+        self.assertIsNone(tbc_res.higher_serving)
+        self.assertIsNone(tbc_res.lower_serving)
+
+        # Doubles with one TBC player yields TBC cleanly
+        tbc_dbl = calculate_handicap(
+            ruleset=self.ruleset,
+            category="women",
+            is_doubles=True,
+            side_a_grades=["C", "TBC"],
+            side_b_grades=["D", "E"],
+        )
+        self.assertEqual(tbc_dbl.status, "tbc")
+        self.assertEqual(tbc_dbl.effective_grade_a, "TBC")
+        self.assertEqual(tbc_dbl.effective_grade_b, "D")
+
+        # Grade 'I' is skipped on club scale and rejected
+        with self.assertRaises(HandicapCalculationError):
+            calculate_handicap(
+                ruleset=self.ruleset,
+                category="men",
+                is_doubles=False,
+                side_a_grades=["I"],
+                side_b_grades=["C"],
+            )

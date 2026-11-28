@@ -149,6 +149,7 @@ WSGI_APPLICATION = 'tennis.wsgi.application'
 INSTALLED_APPS = [
     'ladder',
     'api',
+    'competitions',
     'corsheaders',
     'django.contrib.auth',
     'django.contrib.contenttypes',

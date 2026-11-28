@@ -1,0 +1,24 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<h1>Link Competitor to Ladder Player</h1>
+<p>Linking competitor: <strong>{{ competitor }}</strong></p>
+
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="_selected_action" value="{{ competitor.pk }}" />
+  <input type="hidden" name="action" value="link_to_ladder_player" />
+  <input type="hidden" name="apply" value="1" />
+
+  <fieldset class="module aligned">
+    <div class="form-row">
+      {{ form.as_p }}
+    </div>
+  </fieldset>
+
+  <div class="submit-row">
+    <input type="submit" value="Link to Ladder Player" class="default" />
+    <a href="." class="button cancel-link">Cancel</a>
+  </div>
+</form>
+{% endblock %}

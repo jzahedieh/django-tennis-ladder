@@ -1,0 +1,548 @@
+from django.db.models import Count, Prefetch
+from django.http import Http404
+from django.shortcuts import get_object_or_404
+from ninja import Router
+from ninja.errors import HttpError
+
+from api.auth import OptionalJWTAuth, is_authenticated_request
+from competitions.models import (
+    Competition,
+    CompetitionEdition,
+    Competitor,
+    Draw,
+    DrawEntrant,
+    DrawEntrantMember,
+    EditionRating,
+    TournamentMatch,
+)
+from competitions.privacy import (
+    filter_visible_editions,
+    format_competitor_name,
+    format_entrant_label,
+    search_competitors,
+    serialize_competitor_ref,
+    serialize_entrant_members,
+)
+from competitions.schemas import (
+    CompetitionsListOut,
+    CompetitorProfileOut,
+    CompetitorSearchOut,
+    DrawGraphOut,
+    EditionDetailOut,
+    EditionRatingsOut,
+    HandicapCalcOut,
+)
+from competitions.services.brookside_2026_tables import GRADE_RANK, GRADE_SCALE
+from competitions.services.handicap import (
+    HandicapCalculationError,
+    calculate_handicap,
+    calculate_handicap_for_competitors,
+)
+from competitions.services.profiles import build_competitor_profile_for_request
+
+router = Router(auth=OptionalJWTAuth())
+
+
+def _serialize_edition_summary(ed: CompetitionEdition) -> dict:
+    return {
+        "id": ed.id,
+        "competition_slug": ed.competition.slug,
+        "competition_name": ed.competition.name,
+        "year": ed.year,
+        "slug": ed.slug,
+        "name": ed.name,
+        "start_date": ed.start_date,
+        "end_date": ed.end_date,
+        "finals_date": ed.finals_date,
+        "status": ed.status,
+        "is_public": bool(ed.is_public),
+        "has_handicap_ruleset": ed.handicap_ruleset_id is not None,
+    }
+
+
+def _serialize_entrant_brief(
+    entrant: DrawEntrant | None, authenticated: bool
+) -> dict | None:
+    if entrant is None:
+        return None
+    return {
+        "id": entrant.id,
+        "display_label": format_entrant_label(entrant, authenticated=authenticated),
+        "seed": entrant.seed,
+        "effective_grade": entrant.effective_grade,
+        "is_bye": bool(entrant.is_bye),
+        "members": serialize_entrant_members(entrant, authenticated=authenticated),
+    }
+
+
+def _get_visible_edition_or_404(
+    request, slug: str, year: int
+) -> CompetitionEdition:
+    qs = filter_visible_editions(
+        CompetitionEdition.objects.select_related("competition", "handicap_ruleset"),
+        request,
+    )
+    return get_object_or_404(qs, competition__slug=slug, year=year)
+
+
+def _parse_csv_strings(value: str | None) -> list[str]:
+    if not value:
+        return []
+    return [part.strip() for part in value.split(",") if part.strip()]
+
+
+def _parse_csv_ints(value: str | None, param_name: str) -> list[int]:
+    items = _parse_csv_strings(value)
+    out: list[int] = []
+    for item in items:
+        try:
+            out.append(int(item))
+        except ValueError as exc:
+            raise HttpError(
+                400, f"Invalid integer in {param_name}: {item!r}."
+            ) from exc
+    return out
+
+
+@router.get("/", response=CompetitionsListOut)
+def list_competitions(request):
+    visible_editions_qs = filter_visible_editions(
+        CompetitionEdition.objects.select_related("competition").order_by("-year"),
+        request,
+    )
+    competitions = list(
+        Competition.objects.prefetch_related(
+            Prefetch("editions", queryset=visible_editions_qs)
+        ).order_by("name")
+    )
+
+    comp_items = []
+    active_editions = []
+    for comp in competitions:
+        editions = list(comp.editions.all())
+        serialized_eds = [_serialize_edition_summary(ed) for ed in editions]
+        for ed_dict in serialized_eds:
+            if ed_dict["status"] == CompetitionEdition.Status.ACTIVE:
+                active_editions.append(ed_dict)
+        comp_items.append(
+            {
+                "id": comp.id,
+                "name": comp.name,
+                "slug": comp.slug,
+                "description": comp.description,
+                "competition_type": comp.competition_type,
+                "accent_color": comp.accent_color,
+                "editions": serialized_eds,
+            }
+        )
+
+    return {
+        "competitions": comp_items,
+        "has_active_edition": len(active_editions) > 0,
+        "active_editions": active_editions,
+    }
+
+
+@router.get("/competitors/search/", response=CompetitorSearchOut)
+def search_competitors_endpoint(request, q: str = "", limit: int = 10):
+    query = (q or "").strip()
+    if len(query) < 2:
+        return {"options": []}
+
+    authenticated = is_authenticated_request(request)
+    clamped_limit = max(1, min(limit, 25))
+    competitors = search_competitors(
+        query=query, authenticated=authenticated, limit=clamped_limit
+    )
+    return {
+        "options": [
+            {
+                "id": c.id,
+                "display_name": format_competitor_name(
+                    c, authenticated=authenticated
+                ),
+                "ladder_player_id": (
+                    None if c.is_anonymized else c.ladder_player_id
+                ),
+            }
+            for c in competitors
+        ]
+    }
+
+
+@router.get("/competitors/{competitor_id}/", response=CompetitorProfileOut)
+def competitor_profile(request, competitor_id: int):
+    competitor = get_object_or_404(Competitor, pk=competitor_id)
+    authenticated = is_authenticated_request(request)
+    return build_competitor_profile_for_request(
+        competitor, request, authenticated=authenticated
+    )
+
+
+@router.get("/by-ladder-player/{player_id}/", response=CompetitorProfileOut)
+def competitor_by_ladder_player(request, player_id: int):
+    # Suppress anonymized competitors from ladder_player_id lookup so a caller
+    # cannot re-identify a former member via their ladder Player ID.
+    competitor = Competitor.objects.filter(
+        ladder_player_id=player_id, is_anonymized=False
+    ).first()
+    if competitor is None:
+        raise Http404("No linked competitor found for this ladder player.")
+    authenticated = is_authenticated_request(request)
+    return build_competitor_profile_for_request(
+        competitor, request, authenticated=authenticated
+    )
+
+
+@router.get("/{slug}/{year}/", response=EditionDetailOut)
+def edition_detail(request, slug: str, year: int):
+    edition = _get_visible_edition_or_404(request, slug, year)
+    authenticated = is_authenticated_request(request)
+
+    draws = list(
+        edition.draws.select_related(
+            "parent_draw", "champion_entrant", "runner_up_entrant"
+        )
+        .prefetch_related(
+            "champion_entrant__members__competitor",
+            "runner_up_entrant__members__competitor",
+        )
+        .annotate(matches_count=Count("matches"))
+        .order_by("is_plate", "name")
+    )
+
+    draws_out = []
+    roll_of_honour = []
+    for draw in draws:
+        champ = _serialize_entrant_brief(
+            draw.champion_entrant, authenticated=authenticated
+        )
+        ru = _serialize_entrant_brief(
+            draw.runner_up_entrant, authenticated=authenticated
+        )
+        draws_out.append(
+            {
+                "id": draw.id,
+                "slug": draw.slug,
+                "name": draw.name,
+                "gender_category": draw.gender_category,
+                "is_doubles": bool(draw.is_doubles),
+                "draw_format": draw.draw_format,
+                "draw_size": draw.draw_size,
+                "is_plate": bool(draw.is_plate),
+                "parent_draw_slug": (
+                    draw.parent_draw.slug if draw.parent_draw_id else None
+                ),
+                "matches_count": int(draw.matches_count or 0),
+                "champion": champ,
+                "runner_up": ru,
+            }
+        )
+        if champ is not None or ru is not None:
+            roll_of_honour.append(
+                {
+                    "draw_id": draw.id,
+                    "draw_slug": draw.slug,
+                    "draw_name": draw.name,
+                    "gender_category": draw.gender_category,
+                    "is_doubles": bool(draw.is_doubles),
+                    "is_plate": bool(draw.is_plate),
+                    "champion": champ,
+                    "runner_up": ru,
+                }
+            )
+
+    return {
+        "id": edition.id,
+        "competition_slug": edition.competition.slug,
+        "competition_name": edition.competition.name,
+        "competition_type": edition.competition.competition_type,
+        "accent_color": edition.competition.accent_color,
+        "year": edition.year,
+        "slug": edition.slug,
+        "name": edition.name,
+        "start_date": edition.start_date,
+        "end_date": edition.end_date,
+        "finals_date": edition.finals_date,
+        "status": edition.status,
+        "is_public": bool(edition.is_public),
+        "has_handicap_ruleset": edition.handicap_ruleset_id is not None,
+        "handicap_ruleset_id": edition.handicap_ruleset_id,
+        "is_authenticated_view": authenticated,
+        "draws": draws_out,
+        "roll_of_honour": roll_of_honour,
+    }
+
+
+@router.get("/{slug}/{year}/draws/{draw_slug}/", response=DrawGraphOut)
+def draw_graph(request, slug: str, year: int, draw_slug: str):
+    edition = _get_visible_edition_or_404(request, slug, year)
+    authenticated = is_authenticated_request(request)
+
+    draw = get_object_or_404(
+        Draw.objects.select_related("parent_draw").prefetch_related(
+            "rounds",
+            Prefetch(
+                "entrants",
+                queryset=DrawEntrant.objects.prefetch_related(
+                    Prefetch(
+                        "members",
+                        queryset=DrawEntrantMember.objects.select_related("competitor"),
+                    )
+                ).order_by("seed", "id"),
+            ),
+            Prefetch(
+                "matches",
+                queryset=TournamentMatch.objects.select_related("round").order_by(
+                    "round__round_number", "position_in_round"
+                ),
+            ),
+        ),
+        edition=edition,
+        slug=draw_slug,
+    )
+
+    ruleset_summary = None
+    if edition.handicap_ruleset is not None:
+        rs = edition.handicap_ruleset
+        ruleset_summary = {
+            "id": rs.id,
+            "name": rs.name,
+            "year": rs.year,
+            "notes": rs.notes,
+        }
+
+    rounds_out = [
+        {
+            "id": r.id,
+            "round_number": r.round_number,
+            "name": r.name,
+            "deadline_date": r.deadline_date,
+        }
+        for r in draw.rounds.all()
+    ]
+
+    entrants_out = [
+        {
+            "id": ent.id,
+            "seed": ent.seed,
+            "effective_grade": ent.effective_grade,
+            "is_bye": bool(ent.is_bye),
+            "display_label": format_entrant_label(
+                ent, authenticated=authenticated
+            ),
+            "pair_key": ent.pair_key,
+            "members": serialize_entrant_members(
+                ent, authenticated=authenticated
+            ),
+        }
+        for ent in draw.entrants.all()
+    ]
+
+    matches_out = [
+        {
+            "id": m.id,
+            "source_key": m.source_key,
+            "round_id": m.round_id,
+            "round_number": m.round.round_number,
+            "position_in_round": m.position_in_round,
+            "entrant_a_id": m.entrant_a_id,
+            "entrant_b_id": m.entrant_b_id,
+            "winner_id": m.winner_id,
+            "source_match_a_id": m.source_match_a_id,
+            "source_match_b_id": m.source_match_b_id,
+            "outcome_type": m.outcome_type,
+            "sets": m.sets_json or [],
+            "raw_score": m.raw_score,
+            "handicap_snapshot": m.handicap_snapshot_json,
+            "played_at": m.played_at,
+        }
+        for m in draw.matches.all()
+    ]
+
+    return {
+        "edition": _serialize_edition_summary(edition),
+        "draw": {
+            "id": draw.id,
+            "slug": draw.slug,
+            "name": draw.name,
+            "gender_category": draw.gender_category,
+            "is_doubles": bool(draw.is_doubles),
+            "draw_format": draw.draw_format,
+            "draw_size": draw.draw_size,
+            "is_plate": bool(draw.is_plate),
+            "parent_draw_slug": (
+                draw.parent_draw.slug if draw.parent_draw_id else None
+            ),
+            "champion_entrant_id": draw.champion_entrant_id,
+            "runner_up_entrant_id": draw.runner_up_entrant_id,
+        },
+        "handicap_ruleset": ruleset_summary,
+        "is_authenticated_view": authenticated,
+        "rounds": rounds_out,
+        "entrants": entrants_out,
+        "matches": matches_out,
+    }
+
+
+@router.get("/{slug}/{year}/ratings/", response=EditionRatingsOut)
+def edition_ratings(request, slug: str, year: int):
+    edition = _get_visible_edition_or_404(request, slug, year)
+    authenticated = is_authenticated_request(request)
+
+    ratings = list(
+        edition.ratings.select_related("competitor", "competitor_a", "competitor_b")
+    )
+
+    grouped: dict[str, list[dict]] = {"men": [], "women": [], "mixed": []}
+    for r in ratings:
+        if r.category == EditionRating.Category.MIXED:
+            ref_a = (
+                serialize_competitor_ref(r.competitor_a, authenticated=authenticated)
+                if r.competitor_a
+                else None
+            )
+            ref_b = (
+                serialize_competitor_ref(r.competitor_b, authenticated=authenticated)
+                if r.competitor_b
+                else None
+            )
+            parts = [ref["display_name"] for ref in (ref_a, ref_b) if ref]
+            label = " & ".join(parts)
+            item = {
+                "id": r.id,
+                "category": r.category,
+                "grade": r.grade,
+                "competitor": None,
+                "competitor_a": ref_a,
+                "competitor_b": ref_b,
+                "display_label": label,
+                "notes": r.notes,
+            }
+        else:
+            ref = (
+                serialize_competitor_ref(r.competitor, authenticated=authenticated)
+                if r.competitor
+                else None
+            )
+            item = {
+                "id": r.id,
+                "category": r.category,
+                "grade": r.grade,
+                "competitor": ref,
+                "competitor_a": None,
+                "competitor_b": None,
+                "display_label": ref["display_name"] if ref else "",
+                "notes": r.notes,
+            }
+        grouped.setdefault(r.category, []).append(item)
+
+    for cat in ("men", "women", "mixed"):
+        grouped[cat].sort(
+            key=lambda x: (
+                GRADE_RANK.get(x["grade"], 999),
+                x["display_label"].lower(),
+            )
+        )
+
+    ruleset_detail = None
+    if edition.handicap_ruleset is not None:
+        rs = edition.handicap_ruleset
+        ruleset_detail = {
+            "id": rs.id,
+            "name": rs.name,
+            "year": rs.year,
+            "notes": rs.notes,
+            "grade_scale": list(GRADE_SCALE),
+            "men_mixed_table": rs.men_mixed_table_json or {},
+            "women_table": rs.women_table_json or {},
+            "doubles_combined_table": rs.doubles_combined_table_json or {},
+        }
+
+    return {
+        "edition": _serialize_edition_summary(edition),
+        "is_authenticated_view": authenticated,
+        "men": grouped["men"],
+        "women": grouped["women"],
+        "mixed": grouped["mixed"],
+        "handicap_ruleset": ruleset_detail,
+    }
+
+
+@router.get("/{slug}/{year}/handicap-calc/", response=HandicapCalcOut)
+def handicap_calculator(
+    request,
+    slug: str,
+    year: int,
+    category: str = "men",
+    is_doubles: bool = False,
+    side_a_grades: str | None = None,
+    side_b_grades: str | None = None,
+    side_a_competitors: str | None = None,
+    side_b_competitors: str | None = None,
+):
+    edition = _get_visible_edition_or_404(request, slug, year)
+    if edition.handicap_ruleset is None:
+        raise HttpError(
+            400, f"Edition '{edition.name}' does not have a handicap ruleset configured."
+        )
+
+    authenticated = is_authenticated_request(request)
+    use_competitors = bool(side_a_competitors or side_b_competitors)
+    use_grades = bool(side_a_grades or side_b_grades)
+
+    if use_competitors and use_grades:
+        raise HttpError(
+            400,
+            "Provide either grade parameters (side_a_grades/side_b_grades) OR "
+            "competitor parameters (side_a_competitors/side_b_competitors), not both.",
+        )
+    if not use_competitors and not use_grades:
+        raise HttpError(
+            400,
+            "Provide side_a_grades & side_b_grades (or side_a_competitors & side_b_competitors).",
+        )
+
+    side_a_labels = None
+    side_b_labels = None
+
+    try:
+        if use_competitors:
+            a_ids = _parse_csv_ints(side_a_competitors, "side_a_competitors")
+            b_ids = _parse_csv_ints(side_b_competitors, "side_b_competitors")
+            result = calculate_handicap_for_competitors(
+                edition=edition,
+                category=category,
+                is_doubles=is_doubles,
+                side_a_competitor_ids=a_ids,
+                side_b_competitor_ids=b_ids,
+            )
+            comps_map = {
+                c.id: c
+                for c in Competitor.objects.filter(id__in=set(a_ids + b_ids))
+            }
+            side_a_labels = [
+                format_competitor_name(comps_map[cid], authenticated=authenticated)
+                for cid in a_ids
+                if cid in comps_map
+            ]
+            side_b_labels = [
+                format_competitor_name(comps_map[cid], authenticated=authenticated)
+                for cid in b_ids
+                if cid in comps_map
+            ]
+        else:
+            result = calculate_handicap(
+                ruleset=edition.handicap_ruleset,
+                category=category,
+                is_doubles=is_doubles,
+                side_a_grades=_parse_csv_strings(side_a_grades),
+                side_b_grades=_parse_csv_strings(side_b_grades),
+            )
+    except HandicapCalculationError as exc:
+        raise HttpError(400, str(exc)) from exc
+
+    payload = result.to_dict()
+    payload["side_a_labels"] = side_a_labels
+    payload["side_b_labels"] = side_b_labels
+    return payload
