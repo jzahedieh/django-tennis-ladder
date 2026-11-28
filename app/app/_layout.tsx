@@ -7,16 +7,19 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AuthProvider } from "../src/auth/AuthContext";
+import { CompetitionProvider, useCompetitions } from "../src/competitions/CompetitionContext";
+import { CompetitionSwitcherModal } from "../src/components/competitions/CompetitionSwitcherModal";
 import { DesktopNavBar } from "../src/components/DesktopNavBar";
 import { MobileBottomNav, MobileTopBar } from "../src/components/MobileNavChrome";
 import { colors, useResponsive } from "../src/theme/tokens";
 
 function RootShell() {
   const { isDesktop } = useResponsive();
+  const { activeTheme } = useCompetitions();
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
+      <StatusBar style={activeTheme.isDarkHeader && !isDesktop ? "light" : "dark"} />
       {isDesktop ? <DesktopNavBar /> : <MobileTopBar />}
       <View style={styles.stackWrap}>
         <Stack
@@ -42,6 +45,14 @@ function RootShell() {
             name="head_to_head/[playerId]/vs/[opponentId]"
             options={{ title: "Head-to-Head" }}
           />
+          <Stack.Screen
+            name="competitions/[slug]/index"
+            options={{ title: "Competition" }}
+          />
+          <Stack.Screen
+            name="competitor/[id]"
+            options={{ title: "Competitor Profile" }}
+          />
           <Stack.Screen name="accounts/login" options={{ title: "Sign In" }} />
           <Stack.Screen name="login" options={{ title: "Sign In" }} />
           <Stack.Screen
@@ -51,6 +62,7 @@ function RootShell() {
         </Stack>
       </View>
       {!isDesktop ? <MobileBottomNav /> : null}
+      <CompetitionSwitcherModal />
     </View>
   );
 }
@@ -73,7 +85,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
-            <RootShell />
+            <CompetitionProvider>
+              <RootShell />
+            </CompetitionProvider>
           </AuthProvider>
         </QueryClientProvider>
       </SafeAreaProvider>

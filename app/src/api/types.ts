@@ -43,3 +43,44 @@ export type ClubStatsOut = ApiSchema<"ClubStatsOut">;
 export type ClubPlayerMatchStatOut = ApiSchema<"ClubPlayerMatchStatOut">;
 export type ClubPlayerStandingStatOut = ApiSchema<"ClubPlayerStandingStatOut">;
 export type ClubRivalryStatOut = ApiSchema<"ClubRivalryStatOut">;
+
+export type CompetitorRefOut = ApiSchema<"CompetitorRefOut">;
+export type CompetitionEditionSummaryOut = ApiSchema<"CompetitionEditionSummaryOut">;
+export type CompetitionOut = ApiSchema<"CompetitionOut">;
+export type CompetitionsListOut = ApiSchema<"CompetitionsListOut">;
+export type EntrantMemberOut = ApiSchema<"EntrantMemberOut">;
+export type EntrantBriefOut = ApiSchema<"EntrantBriefOut">;
+export type DrawSummaryOut = ApiSchema<"DrawSummaryOut">;
+export type RollOfHonourEntryOut = ApiSchema<"RollOfHonourEntryOut">;
+export type EditionDetailOut = ApiSchema<"EditionDetailOut">;
+export type HandicapRuleSetSummaryOut = ApiSchema<"HandicapRuleSetSummaryOut">;
+export type HandicapRuleSetDetailOut = ApiSchema<"HandicapRuleSetDetailOut">;
+export type RoundOut = ApiSchema<"RoundOut">;
+export type DrawEntrantOut = ApiSchema<"DrawEntrantOut">;
+export type SetScoreOut = ApiSchema<"SetScoreOut">;
+export type MatchOut = ApiSchema<"MatchOut">;
+export type DrawDetailMetaOut = ApiSchema<"DrawDetailMetaOut">;
+export type DrawGraphOut = ApiSchema<"DrawGraphOut">;
+export type RatingEntryOut = ApiSchema<"RatingEntryOut">;
+export type EditionRatingsOut = ApiSchema<"EditionRatingsOut">;
+export type HandicapPointsSideOut = ApiSchema<"HandicapPointsSideOut">;
+export type HandicapCalcOut = ApiSchema<"HandicapCalcOut">;
+export type CompetitorSearchOptionOut = ApiSchema<"CompetitorSearchOptionOut">;
+export type CompetitorSearchOut = ApiSchema<"CompetitorSearchOut">;
+export type CompetitorStatsOut = ApiSchema<"CompetitorStatsOut">;
+export type CompetitorHonourOut = ApiSchema<"CompetitorHonourOut">;
+export type CompetitorRatingHistoryOut = ApiSchema<"CompetitorRatingHistoryOut">;
+export type DoublesPartnershipOut = ApiSchema<"DoublesPartnershipOut">;
+export type CompetitorDrawHistoryOut = ApiSchema<"CompetitorDrawHistoryOut">;
+export type CompetitorProfileOut = ApiSchema<"CompetitorProfileOut">;
+
+export interface FormulaPointsRow {
+  higher_serving: HandicapPointsSideOut;
+  lower_serving: HandicapPointsSideOut;
+}
+
+export interface DoublesSideDerivation {
+  input_grades: string[];
+  combined_grade: string;
+  used_table_3: boolean;
+}

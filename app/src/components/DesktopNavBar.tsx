@@ -16,6 +16,7 @@ import {
 
 import { apiClient } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { useCompetitions } from "../competitions/CompetitionContext";
 import {
   MAX_CONTENT_WIDTH,
   cardShadow,
@@ -31,6 +32,9 @@ export function DesktopNavBar() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, login, logout } = useAuth();
+  const { hasActiveEdition, activeTheme, currentCompetitionSlug, openSwitcher } =
+    useCompetitions();
+  const isCompetitionView = currentCompetitionSlug !== null;
 
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [email, setEmail] = useState("");
@@ -76,6 +80,8 @@ export function DesktopNavBar() {
   const isEnterActive =
     pathname.startsWith("/result/entry") || pathname === "/enter";
   const isStatsActive = pathname.startsWith("/stats");
+  const headerFg = isCompetitionView ? colors.white : colors.navyDark;
+  const headerSubFg = isCompetitionView ? "rgba(255,255,255,0.78)" : colors.navy;
 
   const navigate = (href: string) => {
     setOpenMenu(null);
@@ -103,7 +109,15 @@ export function DesktopNavBar() {
   };
 
   return (
-    <View style={styles.bar}>
+    <View
+      style={[
+        styles.bar,
+        isCompetitionView && {
+          backgroundColor: activeTheme.headerBg,
+          borderBottomColor: activeTheme.headerBorder,
+        },
+      ]}
+    >
       {openMenu !== null ? (
         <Pressable
           onPress={() => setOpenMenu(null)}
@@ -118,15 +132,33 @@ export function DesktopNavBar() {
       ) : null}
 
       <View style={styles.inner}>
-        <Pressable onPress={() => navigate("/")} style={styles.brand}>
+        <Pressable
+          onPress={() => {
+            setOpenMenu(null);
+            openSwitcher();
+          }}
+          style={[
+            styles.brand,
+            styles.brandSwitcher,
+            isCompetitionView && styles.brandSwitcherDark,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Switch competition"
+        >
           <Image
             source={require("../../assets/highgate-logo.png")}
             style={styles.logo}
             resizeMode="contain"
           />
           <View>
-            <Text style={styles.brandTop}>HIGHGATE</Text>
-            <Text style={styles.brandSub}>COMPETITIONS</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+              <Text style={[styles.brandTop, { color: headerFg }]}>HIGHGATE</Text>
+              {hasActiveEdition ? <View style={styles.brandActiveDot} /> : null}
+              <Ionicons name="chevron-down" size={14} color={headerFg} />
+            </View>
+            <Text style={[styles.brandSub, { color: headerSubFg }]}>
+              {isCompetitionView ? activeTheme.name.toUpperCase() : "COMPETITIONS"}
+            </Text>
           </View>
         </Pressable>
 
@@ -135,7 +167,7 @@ export function DesktopNavBar() {
             onPress={() => navigate("/result/entry")}
             style={[styles.navItem, isEnterActive && styles.navItemActive]}
           >
-            <Text style={[styles.navText, isEnterActive && styles.navTextActive]}>
+            <Text style={[styles.navText, { color: headerFg }, isEnterActive && styles.navTextActive]}>
               Enter Result
             </Text>
           </Pressable>
@@ -145,7 +177,7 @@ export function DesktopNavBar() {
             style={[styles.navItem, isCurrentActive && styles.navItemActive]}
           >
             <Text
-              style={[styles.navText, isCurrentActive && styles.navTextActive]}
+              style={[styles.navText, { color: headerFg }, isCurrentActive && styles.navTextActive]}
             >
               Current Ladder
             </Text>
@@ -162,6 +194,7 @@ export function DesktopNavBar() {
               <Text
                 style={[
                   styles.navText,
+                  { color: headerFg },
                   isPreviousActive && styles.navTextActive,
                 ]}
               >
@@ -209,7 +242,7 @@ export function DesktopNavBar() {
             onPress={() => navigate("/stats")}
             style={[styles.navItem, isStatsActive && styles.navItemActive]}
           >
-            <Text style={[styles.navText, isStatsActive && styles.navTextActive]}>
+            <Text style={[styles.navText, { color: headerFg }, isStatsActive && styles.navTextActive]}>
               Stats
             </Text>
           </Pressable>
@@ -228,8 +261,8 @@ export function DesktopNavBar() {
                 }
                 style={styles.accountTrigger}
               >
-                <Ionicons name="person-circle" size={18} color={colors.navyDark} />
-                <Text style={styles.accountTriggerText} numberOfLines={1}>
+                <Ionicons name="person-circle" size={18} color={headerFg} />
+                <Text style={[styles.accountTriggerText, { color: headerFg }]} numberOfLines={1}>
                   {user.player_name || user.email} ▾
                 </Text>
               </Pressable>
@@ -286,7 +319,7 @@ export function DesktopNavBar() {
                 }}
                 style={styles.navItem}
               >
-                <Text style={styles.loginTriggerText}>Log In ▾</Text>
+                <Text style={[styles.loginTriggerText, { color: headerFg }]}>Log In ▾</Text>
               </Pressable>
 
               {openMenu === "login" ? (
@@ -397,6 +430,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
     flexShrink: 0,
+  },
+  brandSwitcher: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: radii.md,
+    backgroundColor: "rgba(255, 255, 255, 0.25)",
+  },
+  brandSwitcherDark: {
+    backgroundColor: "rgba(255, 255, 255, 0.14)",
+  },
+  brandActiveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: radii.pill,
+    backgroundColor: "#F59E0B",
   },
   logo: {
     width: 38,

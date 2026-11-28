@@ -7,6 +7,7 @@ import { apiClient, extractApiError } from "../../src/api/client";
 import type { PlayerH2HSummaryOut } from "../../src/api/types";
 import { useAuth } from "../../src/auth/AuthContext";
 import { CentileHistoryChart } from "../../src/components/CentileHistoryChart";
+import { PlayerCompetitionsCard } from "../../src/components/competitions/PlayerCompetitionsCard";
 import { H2HSheet, type H2HTarget } from "../../src/components/H2HSheet";
 import {
   Badge,
@@ -170,6 +171,9 @@ export default function PlayerProfileScreen() {
           isDesktop={isDesktop}
         />
       </View>
+
+      {/* Club Competitions (hidden silently if player has no tournament history) */}
+      <PlayerCompetitionsCard playerId={playerId} />
 
       {/* Insights & Highlights (3 cards matching mobile/desktop web) */}
       {insights.has_matches ? (

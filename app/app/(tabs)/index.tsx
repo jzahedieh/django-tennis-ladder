@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
@@ -5,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { apiClient, extractApiError } from "../../src/api/client";
 import { useAuth } from "../../src/auth/AuthContext";
+import { useCompetitions } from "../../src/competitions/CompetitionContext";
 import { H2HSheet, type H2HTarget } from "../../src/components/H2HSheet";
 import { SeasonProgressChart } from "../../src/components/SeasonProgressChart";
 import {
@@ -17,13 +19,16 @@ import {
   RecentResultsList,
   SectionHeader,
 } from "../../src/components/ui";
+import { getCompetitionTheme } from "../../src/theme/competitionThemes";
 import { colors, radii, spacing, useResponsive } from "../../src/theme/tokens";
-import { formatDateRange } from "../../src/utils/dates";
+import { formatDate, formatDateRange } from "../../src/utils/dates";
 
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { isDesktop } = useResponsive();
+  const { activeEditions, hasActiveEdition, bannerDismissed, dismissBanner } =
+    useCompetitions();
   const [h2hTarget, setH2HTarget] = useState<H2HTarget | null>(null);
   const [resultsLimit, setResultsLimit] = useState(15);
 
@@ -61,9 +66,81 @@ export default function HomeScreen() {
 
   const { season, stats, leaders, progress, recent_results, my_division } = data;
   const visibleResults = recent_results.slice(0, resultsLimit);
+  const activeEdition = hasActiveEdition && !bannerDismissed ? activeEditions[0] : null;
+  const activeCompTheme = activeEdition
+    ? getCompetitionTheme(activeEdition.competition_slug)
+    : null;
 
   return (
     <PageScroll>
+      {/* Active Tournament Banner (shown only while a competition edition is active) */}
+      {activeEdition && activeCompTheme ? (
+        <Card
+          style={[
+            styles.activeCompBanner,
+            {
+              backgroundColor: activeCompTheme.accentSoft,
+              borderColor: activeCompTheme.accent,
+            },
+          ]}
+        >
+          <View style={styles.activeCompRow}>
+            <View style={{ flex: 1, minWidth: 180 }}>
+              <View style={styles.activeCompEyebrowRow}>
+                <View
+                  style={[
+                    styles.activeLiveDot,
+                    { backgroundColor: activeCompTheme.accent },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.activeCompEyebrow,
+                    { color: activeCompTheme.badgeText },
+                  ]}
+                >
+                  ACTIVE TOURNAMENT
+                </Text>
+              </View>
+              <Text style={styles.activeCompTitle}>
+                {activeEdition.name} is underway
+              </Text>
+              <Text style={styles.activeCompSub}>
+                {activeEdition.finals_date
+                  ? `Finals Day: ${formatDate(activeEdition.finals_date)}`
+                  : formatDateRange(
+                      activeEdition.start_date,
+                      activeEdition.end_date
+                    ) || "View draws, fixtures & handicaps"}
+              </Text>
+            </View>
+            <View style={styles.activeCompActions}>
+              <Pressable
+                onPress={() =>
+                  router.push(
+                    `/competitions/${activeEdition.competition_slug}?year=${activeEdition.year}&tab=draws` as never
+                  )
+                }
+                style={[
+                  styles.activeCompBtn,
+                  { backgroundColor: activeCompTheme.accent },
+                ]}
+              >
+                <Text style={styles.activeCompBtnText}>Open Draws →</Text>
+              </Pressable>
+              <Pressable
+                onPress={dismissBanner}
+                hitSlop={10}
+                style={styles.dismissBtn}
+                accessibilityLabel="Dismiss tournament banner"
+              >
+                <Ionicons name="close" size={18} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+          </View>
+        </Card>
+      ) : null}
+
       {/* My Division Hero when signed in and enrolled */}
       {my_division ? (
         <Card style={styles.myDivCard}>
@@ -363,5 +440,62 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     paddingVertical: spacing.lg,
     textAlign: "center",
+  },
+  activeCompBanner: {
+    borderLeftWidth: 4,
+    paddingVertical: spacing.md,
+  },
+  activeCompRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  activeCompEyebrowRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  activeLiveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: radii.pill,
+  },
+  activeCompEyebrow: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.7,
+  },
+  activeCompTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: colors.text,
+    marginTop: 2,
+  },
+  activeCompSub: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  activeCompActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  activeCompBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: radii.md,
+  },
+  activeCompBtnText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.white,
+  },
+  dismissBtn: {
+    padding: 6,
+    borderRadius: radii.pill,
   },
 });

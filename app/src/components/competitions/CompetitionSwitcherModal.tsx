@@ -1,0 +1,353 @@
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import React from "react";
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+
+import { useCompetitions } from "../../competitions/CompetitionContext";
+import {
+  LADDER_THEME,
+  getCompetitionTheme,
+} from "../../theme/competitionThemes";
+import { colors, radii, spacing, useResponsive } from "../../theme/tokens";
+
+export function CompetitionSwitcherModal() {
+  const router = useRouter();
+  const { isDesktop } = useResponsive();
+  const {
+    competitions,
+    isLoading,
+    currentCompetitionSlug,
+    switcherOpen,
+    closeSwitcher,
+  } = useCompetitions();
+
+  if (!switcherOpen) return null;
+
+  const isLadderActive = currentCompetitionSlug === null;
+
+  const handleSelectLadder = () => {
+    closeSwitcher();
+    router.navigate("/" as never);
+  };
+
+  const handleSelectCompetition = (slug: string) => {
+    closeSwitcher();
+    router.navigate(`/competitions/${slug}` as never);
+  };
+
+  return (
+    <Modal
+      visible={switcherOpen}
+      transparent
+      animationType={isDesktop ? "fade" : "slide"}
+      onRequestClose={closeSwitcher}
+    >
+      <Pressable
+        style={[styles.backdrop, isDesktop && styles.backdropDesktop]}
+        onPress={closeSwitcher}
+      >
+        <Pressable
+          style={[styles.sheet, isDesktop && styles.sheetDesktop]}
+          onPress={() => {}}
+        >
+          {!isDesktop ? <View style={styles.handle} /> : null}
+          <View style={styles.header}>
+            <View>
+              <Text style={styles.eyebrow}>HIGHGATE CLTC</Text>
+              <Text style={styles.title}>Switch Competition</Text>
+            </View>
+            <Pressable
+              onPress={closeSwitcher}
+              hitSlop={10}
+              style={styles.closeBtn}
+              accessibilityLabel="Close competition switcher"
+            >
+              <Ionicons name="close" size={20} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+
+          <ScrollView
+            style={styles.listScroll}
+            contentContainerStyle={styles.listContent}
+          >
+            {/* Existing Singles Ladder */}
+            <Pressable
+              onPress={handleSelectLadder}
+              style={({ pressed }) => [
+                styles.optionCard,
+                isLadderActive && {
+                  borderColor: LADDER_THEME.primary,
+                  backgroundColor: colors.clubBlueSoft,
+                },
+                pressed && styles.pressed,
+              ]}
+            >
+              <View
+                style={[styles.dot, { backgroundColor: LADDER_THEME.accent }]}
+              />
+              <View style={styles.optionBody}>
+                <Text style={styles.optionTitle}>Singles Ladder</Text>
+                <Text style={styles.optionSub}>
+                  Club singles divisions, match results & career stats
+                </Text>
+              </View>
+              {isLadderActive ? (
+                <Ionicons
+                  name="checkmark-circle"
+                  size={22}
+                  color={LADDER_THEME.accent}
+                />
+              ) : (
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={colors.textMuted}
+                />
+              )}
+            </Pressable>
+
+            {isLoading && competitions.length === 0 ? (
+              <View style={styles.loadingRow}>
+                <ActivityIndicator size="small" color={colors.navy} />
+                <Text style={styles.loadingText}>
+                  Loading club tournaments...
+                </Text>
+              </View>
+            ) : (
+              competitions.map((comp) => {
+                const theme = getCompetitionTheme(
+                  comp.slug,
+                  comp.competition_type,
+                  comp.accent_color
+                );
+                const selected = currentCompetitionSlug === comp.slug;
+                const activeEdition = comp.editions.find(
+                  (e) => e.status === "active"
+                );
+                const years = comp.editions.map((e) => e.year);
+                const yearRange =
+                  years.length > 1
+                    ? `${Math.min(...years)}–${Math.max(...years)}`
+                    : years.length === 1
+                    ? String(years[0])
+                    : "Archive";
+
+                return (
+                  <Pressable
+                    key={comp.id}
+                    onPress={() => handleSelectCompetition(comp.slug)}
+                    style={({ pressed }) => [
+                      styles.optionCard,
+                      selected && {
+                        borderColor: theme.accent,
+                        backgroundColor: theme.accentSoft,
+                      },
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View
+                      style={[styles.dot, { backgroundColor: theme.accent }]}
+                    />
+                    <View style={styles.optionBody}>
+                      <View style={styles.titleRow}>
+                        <Text style={styles.optionTitle}>{comp.name}</Text>
+                        {activeEdition ? (
+                          <View
+                            style={[
+                              styles.activePill,
+                              { backgroundColor: theme.accentSoft },
+                            ]}
+                          >
+                            <View
+                              style={[
+                                styles.liveDot,
+                                { backgroundColor: theme.accent },
+                              ]}
+                            />
+                            <Text
+                              style={[
+                                styles.activePillText,
+                                { color: theme.badgeText },
+                              ]}
+                            >
+                              {activeEdition.year} Active
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={styles.optionSub}>
+                        {yearRange} · {comp.editions.length} edition
+                        {comp.editions.length === 1 ? "" : "s"}
+                        {comp.competition_type === "handicap"
+                          ? " · Ratings & Handicap Calculator"
+                          : ""}
+                      </Text>
+                    </View>
+                    {selected ? (
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={22}
+                        color={theme.accent}
+                      />
+                    ) : (
+                      <Ionicons
+                        name="chevron-forward"
+                        size={18}
+                        color={colors.textMuted}
+                      />
+                    )}
+                  </Pressable>
+                );
+              })
+            )}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.52)",
+    justifyContent: "flex-end",
+  },
+  backdropDesktop: {
+    justifyContent: "center",
+    alignItems: "center",
+    padding: spacing.lg,
+  },
+  sheet: {
+    width: "100%",
+    maxHeight: "80%",
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    paddingBottom: spacing.xl,
+  },
+  sheetDesktop: {
+    maxWidth: 460,
+    borderRadius: radii.lg,
+    paddingBottom: spacing.lg,
+  },
+  handle: {
+    width: 38,
+    height: 4,
+    borderRadius: radii.pill,
+    backgroundColor: colors.borderStrong,
+    alignSelf: "center",
+    marginTop: spacing.sm,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  eyebrow: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.textMuted,
+    letterSpacing: 0.9,
+  },
+  title: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: colors.text,
+    marginTop: 2,
+  },
+  closeBtn: {
+    padding: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceMuted,
+  },
+  listScroll: {
+    maxHeight: 420,
+  },
+  listContent: {
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  optionCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+  },
+  pressed: {
+    opacity: 0.85,
+  },
+  dot: {
+    width: 14,
+    height: 14,
+    borderRadius: radii.pill,
+    flexShrink: 0,
+  },
+  optionBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
+  optionTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  optionSub: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textMuted,
+  },
+  activePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radii.pill,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: radii.pill,
+  },
+  activePillText: {
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  loadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    paddingVertical: spacing.lg,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: colors.textMuted,
+    fontWeight: "500",
+  },
+});
