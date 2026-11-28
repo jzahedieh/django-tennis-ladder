@@ -6,6 +6,7 @@ from api.routers.account import router as account_router
 from api.routers.auth import router as auth_router
 from api.routers.ladder import router as ladder_router
 from api.routers.players import router as players_router
+from competitions.api import router as competitions_router
 from ladder.services.result_entry import (
     ResultMutationError,
     ResultNotFoundError,
@@ -52,3 +53,4 @@ api.add_router("/auth", auth_router, tags=["Auth"])
 api.add_router("/account", account_router, tags=["Account"])
 api.add_router("/players", players_router, tags=["Players"])
 api.add_router("/ladder", ladder_router, tags=["Ladder"])
+api.add_router("/competitions", competitions_router, tags=["Competitions"])
