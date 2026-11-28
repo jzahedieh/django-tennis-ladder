@@ -4,6 +4,7 @@ import React from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useCompetitions } from "../competitions/CompetitionContext";
 import { colors, radii, spacing } from "../theme/tokens";
 import { PlayerSearchBar } from "./PlayerSearchBar";
 
@@ -81,10 +82,22 @@ const MOBILE_TABS: MobileTabDef[] = [
 export function MobileTopBar() {
   const router = useRouter();
   const pathname = usePathname();
+  const { hasActiveEdition, activeTheme, currentCompetitionSlug, openSwitcher } =
+    useCompetitions();
   const showBack = !ROOT_TAB_PATHS.has(pathname || "/") && router.canGoBack();
+  const isCompetitionView = currentCompetitionSlug !== null;
+  const headerBg = isCompetitionView ? activeTheme.headerBg : colors.clubBlue;
+  const headerBorder = isCompetitionView ? activeTheme.headerBorder : "#8EA4CE";
+  const iconColor = isCompetitionView ? colors.white : colors.navyDark;
 
   return (
-    <SafeAreaView edges={["top"]} style={styles.topSafe}>
+    <SafeAreaView
+      edges={["top"]}
+      style={[
+        styles.topSafe,
+        { backgroundColor: headerBg, borderBottomColor: headerBorder },
+      ]}
+    >
       <View style={styles.topRow}>
         {showBack ? (
           <Pressable
@@ -96,22 +109,32 @@ export function MobileTopBar() {
             hitSlop={8}
             accessibilityLabel="Go back"
           >
-            <Ionicons name="arrow-back" size={24} color={colors.navyDark} />
+            <Ionicons name="arrow-back" size={24} color={iconColor} />
           </Pressable>
         ) : null}
 
         <Pressable
-          onPress={() => router.navigate("/" as never)}
+          onPress={openSwitcher}
           style={({ pressed }) => [
-            styles.logoBtn,
+            styles.logoSwitcherBtn,
+            isCompetitionView && styles.logoSwitcherBtnDark,
             pressed && styles.pressedFade,
           ]}
-          accessibilityLabel="Highgate Home"
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel="Switch competition"
         >
           <Image
             source={require("../../assets/highgate-logo.png")}
             style={styles.logo}
             resizeMode="contain"
+          />
+          {hasActiveEdition ? <View style={styles.activeDot} /> : null}
+          <Ionicons
+            name="chevron-down"
+            size={14}
+            color={iconColor}
+            style={{ marginLeft: 1 }}
           />
         </Pressable>
 
@@ -192,14 +215,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  logoBtn: {
+  logoSwitcherBtn: {
     flexShrink: 0,
-    paddingVertical: 2,
-    paddingHorizontal: 2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: radii.md,
+    backgroundColor: "rgba(255, 255, 255, 0.35)",
+  },
+  logoSwitcherBtnDark: {
+    backgroundColor: "rgba(255, 255, 255, 0.16)",
+  },
+  activeDot: {
+    width: 7,
+    height: 7,
+    borderRadius: radii.pill,
+    backgroundColor: "#F59E0B",
+    marginLeft: 1,
   },
   logo: {
-    width: 34,
-    height: 30,
+    width: 30,
+    height: 26,
   },
   searchWrap: {
     flex: 1,
