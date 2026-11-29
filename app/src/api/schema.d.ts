@@ -449,6 +449,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/admin/schema/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Import Schema */
+        get: operations["competitions_api_admin_import_schema"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/admin/identities/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Apply Identities */
+        post: operations["competitions_api_admin_apply_identities"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/admin/import/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Import Competition */
+        post: operations["competitions_api_admin_import_competition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/admin/editions/{slug}/{year}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Admin Update Edition */
+        patch: operations["competitions_api_admin_update_edition"];
+        trace?: never;
+    };
     "/v1/competitions/{slug}/{year}/": {
         parameters: {
             query?: never;
@@ -1632,6 +1700,11 @@ export interface components {
             is_public: boolean;
             /** Has Handicap Ruleset */
             has_handicap_ruleset: boolean;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
         };
         /** CompetitionOut */
         CompetitionOut: {
@@ -1814,6 +1887,72 @@ export interface components {
             /** Finals */
             finals: number;
         };
+        /** AdminSchemaOut */
+        AdminSchemaOut: {
+            /** Edition Schema */
+            edition_schema: {
+                [key: string]: unknown;
+            };
+            /** Draw Schema */
+            draw_schema: {
+                [key: string]: unknown;
+            };
+            /** Identities Schema */
+            identities_schema: {
+                [key: string]: unknown;
+            };
+            /** Example Draw */
+            example_draw: {
+                [key: string]: unknown;
+            };
+        };
+        /** AdminIdentitiesResultOut */
+        AdminIdentitiesResultOut: {
+            /** Dry Run */
+            dry_run: boolean;
+            /** Stats */
+            stats: {
+                [key: string]: number;
+            };
+            /** Warnings */
+            warnings: string[];
+        };
+        /** AdminImportResultOut */
+        AdminImportResultOut: {
+            /** Import Run Id */
+            import_run_id?: number | null;
+            /** Dry Run */
+            dry_run: boolean;
+            /** Status */
+            status: string;
+            /** Payload Hash */
+            payload_hash: string;
+            /** Edition Id */
+            edition_id?: number | null;
+            /** Competition Slug */
+            competition_slug: string;
+            /** Year */
+            year: number;
+            /** Stats */
+            stats: {
+                [key: string]: number;
+            };
+            /** Warnings */
+            warnings: string[];
+            /** Unresolved Identities */
+            unresolved_identities: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** AdminEditionUpdateIn */
+        AdminEditionUpdateIn: {
+            /** Is Public */
+            is_public?: boolean | null;
+            /** Status */
+            status?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
         /** DrawSummaryOut */
         DrawSummaryOut: {
             /** Id */
@@ -1871,6 +2010,11 @@ export interface components {
             has_handicap_ruleset: boolean;
             /** Handicap Ruleset Id */
             handicap_ruleset_id?: number | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
             /** Is Authenticated View */
             is_authenticated_view: boolean;
             /** Draws */
@@ -2827,6 +2971,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompetitorProfileOut"];
+                };
+            };
+        };
+    };
+    competitions_api_admin_import_schema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSchemaOut"];
+                };
+            };
+        };
+    };
+    competitions_api_admin_apply_identities: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminIdentitiesResultOut"];
+                };
+            };
+        };
+    };
+    competitions_api_admin_import_competition: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+                force_draft?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminImportResultOut"];
+                };
+            };
+        };
+    };
+    competitions_api_admin_update_edition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminEditionUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitionEditionSummaryOut"];
                 };
             };
         };

@@ -81,7 +81,7 @@ class CompetitionEditionAdmin(admin.ModelAdmin):
         "finals_date",
     )
     list_filter = ("competition", "status", "is_public", "year")
-    search_fields = ("name", "slug", "competition__name")
+    search_fields = ("name", "slug", "competition__name", "notes")
     raw_id_fields = ("handicap_ruleset",)
 
 

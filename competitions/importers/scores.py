@@ -11,11 +11,12 @@ _DEFAULT_RE = re.compile(r"\b(default|def\.?)\b", re.IGNORECASE)
 _BYE_RE = re.compile(r"^\s*bye\s*$", re.IGNORECASE)
 
 # Matches a single set score with -, :, or / as game separator, optional tiebreak e.g. 7-6(4)
+# Also allows optional outer brackets around match tiebreaks such as [10-7].
 _SET_HYPHEN_OR_COLON_RE = re.compile(
-    r"^(\d{1,2})\s*[-:]\s*(\d{1,2})(?:\s*\((\d{1,2})\))?$"
+    r"^\[?(\d{1,2})\s*[-:]\s*(\d{1,2})(?:\s*\((\d{1,2})\))?\]?$"
 )
 _SET_SLASH_RE = re.compile(
-    r"^(\d{1,2})\s*/\s*(\d{1,2})(?:\s*\((\d{1,2})\))?$"
+    r"^\[?(\d{1,2})\s*/\s*(\d{1,2})(?:\s*\((\d{1,2})\))?\]?$"
 )
 
 

@@ -33,6 +33,8 @@ from competitions.normalization import (
     normalize_name,
     split_name,
 )
+from competitions.services.brookside_2026_tables import TBC_GRADE
+from competitions.services.handicap import combine_doubles_grade
 from ladder.models import Player as LadderPlayer
 
 
@@ -294,12 +296,89 @@ class _IdentityResolver:
         return None
 
 
+def _build_edition_rating_lookup(
+    edition: CompetitionEdition,
+) -> tuple[dict[tuple[str, int], str], dict[tuple[int, int], str]]:
+    single_grades: dict[tuple[str, int], str] = {}
+    mixed_grades: dict[tuple[int, int], str] = {}
+    for r in EditionRating.objects.filter(edition=edition):
+        if r.category == EditionRating.Category.MIXED:
+            if r.competitor_a_id and r.competitor_b_id:
+                low_id, high_id = sorted((r.competitor_a_id, r.competitor_b_id))
+                mixed_grades[(low_id, high_id)] = r.grade
+        elif r.competitor_id:
+            single_grades[(r.category, r.competitor_id)] = r.grade
+    return single_grades, mixed_grades
+
+
+def _hydrate_draw_entrant_grades(
+    *,
+    edition: CompetitionEdition,
+    draw: Draw,
+    entrants: list[DrawEntrant],
+    single_grades: dict[tuple[str, int], str],
+    mixed_grades: dict[tuple[int, int], str],
+) -> int:
+    """
+    When an edition has a HandicapRuleSet and an entrant has blank effective_grade
+    (e.g. imported from a bracket PDF without grade labels), derive effective_grade
+    deterministically from EditionRating + Table 3 (or standalone Mixed rating).
+    """
+    ruleset = edition.handicap_ruleset
+    if ruleset is None:
+        return 0
+
+    if draw.gender_category not in {
+        Draw.GenderCategory.MEN,
+        Draw.GenderCategory.WOMEN,
+        Draw.GenderCategory.MIXED,
+    }:
+        return 0
+
+    hydrated = 0
+    for entrant in entrants:
+        if entrant.is_bye or entrant.effective_grade:
+            continue
+
+        comp_ids = [
+            m.competitor_id
+            for m in entrant.members.order_by("slot")
+            if m.competitor_id is not None
+        ]
+
+        if draw.gender_category == Draw.GenderCategory.MIXED:
+            if len(comp_ids) == 2:
+                low_id, high_id = sorted((comp_ids[0], comp_ids[1]))
+                grade = mixed_grades.get((low_id, high_id), TBC_GRADE)
+            else:
+                grade = TBC_GRADE
+        elif draw.is_doubles:
+            if len(comp_ids) == 2:
+                g1 = single_grades.get((draw.gender_category, comp_ids[0]), TBC_GRADE)
+                g2 = single_grades.get((draw.gender_category, comp_ids[1]), TBC_GRADE)
+                grade = combine_doubles_grade(g1, g2, ruleset)
+            else:
+                grade = TBC_GRADE
+        else:
+            grade = (
+                single_grades.get((draw.gender_category, comp_ids[0]), TBC_GRADE)
+                if comp_ids
+                else TBC_GRADE
+            )
+
+        entrant.effective_grade = grade
+        entrant.save(update_fields=["effective_grade"])
+        hydrated += 1
+    return hydrated
+
+
 def run_import(
     payload: CanonicalEditionImport | CanonicalDrawImport,
     *,
     provider_name: str,
     source_ref: str = "",
     dry_run: bool = False,
+    force_draft: bool = False,
 ) -> ImportPipelineResult:
     """
     Transactional, idempotent ingestion pipeline.
@@ -331,6 +410,7 @@ def run_import(
         "matches_updated": 0,
         "ratings_upserted": 0,
         "ratings_skipped_unresolved": 0,
+        "grades_hydrated": 0,
     }
 
     with transaction.atomic():
@@ -378,8 +458,10 @@ def run_import(
                 "end_date": ed_meta.end_date,
                 "finals_date": ed_meta.finals_date,
                 "status": ed_meta.status,
-                "is_public": ed_meta.is_public,
+                "is_public": False if force_draft else ed_meta.is_public,
             }
+            if ed_meta.notes:
+                edition_defaults["notes"] = ed_meta.notes
             if ruleset is not None:
                 edition_defaults["handicap_ruleset"] = ruleset
 
@@ -468,6 +550,7 @@ def run_import(
                     stats["ratings_upserted"] += 1
 
             # 2. Upsert Draws (main draws first so plate parent_draw_slug resolves cleanly)
+            single_grades, mixed_grades = _build_edition_rating_lookup(edition)
             sorted_draws = sorted(
                 edition_payload.draws, key=lambda d: (1 if d.is_plate else 0, d.slug)
             )
@@ -571,6 +654,14 @@ def run_import(
                         ).delete()
 
                     entrant.recompute_pair_key(save=True)
+
+                stats["grades_hydrated"] += _hydrate_draw_entrant_grades(
+                    edition=edition,
+                    draw=draw,
+                    entrants=list(entrants_by_key.values()),
+                    single_grades=single_grades,
+                    mixed_grades=mixed_grades,
+                )
 
                 # 2b. Upsert Rounds
                 rounds_by_num: dict[int, Round] = {}
