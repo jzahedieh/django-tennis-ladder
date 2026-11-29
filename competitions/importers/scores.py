@@ -5,18 +5,32 @@ from typing import Literal
 from competitions.models import TournamentMatch
 
 _PREFIX_RE = re.compile(r"^\s*score\s*:?\s*", re.IGNORECASE)
-_WALKOVER_RE = re.compile(r"\b(walk\s*over|w\s*/\s*o|wo)\b", re.IGNORECASE)
-_RETIRED_RE = re.compile(r"\b(retired|ret\.?|rt\.?)\b", re.IGNORECASE)
-_DEFAULT_RE = re.compile(r"\b(default|def\.?)\b", re.IGNORECASE)
+_WALKOVER_RE = re.compile(r"\b(?:walk\s*over|w\s*/\s*o|wo)\b", re.IGNORECASE)
+_RETIRED_RE = re.compile(
+    r"\b(?:retired|ret\.?|rt\.?|conceded|concede|withdrawn|withdraw|injured(?:\s+during\s+(?:the\s+)?play)?)\b",
+    re.IGNORECASE,
+)
+_EMPTY_PARENS_RE = re.compile(r"\(\s*[.,;:-]*\s*\)")
+_TWO_NUM_TB_AFTER_76_RE = re.compile(
+    r"\b((?:7\s*[-:/]\s*6)|(?:6\s*[-:/]\s*7))\s*\(\s*(\d{1,2})\s*[-:/]\s*(\d{1,2})\s*\)"
+)
+_SINGLE_NUM_TB_SPACE_RE = re.compile(
+    r"\b(\d{1,2}\s*[-:/]\s*\d{1,2})\s+\(\s*(\d{1,2})\s*\)"
+)
+_COMMA_GAME_TYPO_RE = re.compile(
+    r"(?:^|(?<=[\s,;/]))(\d{1,2}),(\d{1,2})(?=$|[\s;/])"
+)
+_SPACE_PAIRS_RE = re.compile(r"^[0-7](?:\s+[0-7]){3}(?:\s+[0-7]\s+[0-7])?$")
+_DEFAULT_RE = re.compile(r"\b(?:default|def\.?)\b", re.IGNORECASE)
 _BYE_RE = re.compile(r"^\s*bye\s*$", re.IGNORECASE)
 
 # Matches a single set score with -, :, or / as game separator, optional tiebreak e.g. 7-6(4)
-# Also allows optional outer brackets around match tiebreaks such as [10-7].
+# Also allows optional outer brackets [10-7] or parens (10-6) around match tiebreaks.
 _SET_HYPHEN_OR_COLON_RE = re.compile(
-    r"^\[?(\d{1,2})\s*[-:]\s*(\d{1,2})(?:\s*\((\d{1,2})\))?\]?$"
+    r"^[\[(]?(\d{1,2})\s*[-:]\s*(\d{1,2})(?:\s*\((\d{1,2})\))?[\])]?$"
 )
 _SET_SLASH_RE = re.compile(
-    r"^\[?(\d{1,2})\s*/\s*(\d{1,2})(?:\s*\((\d{1,2})\))?\]?$"
+    r"^[\[(]?(\d{1,2})\s*/\s*(\d{1,2})(?:\s*\((\d{1,2})\))?[\])]?$"
 )
 
 
@@ -121,9 +135,25 @@ def parse_tennis_score(
         )
 
     is_retired = bool(_RETIRED_RE.search(stripped))
-    score_body = _RETIRED_RE.sub("", stripped).strip(" /,;:-")
+    has_withdrawn_only = bool(re.search(r"\bwithdr[ae]wn?\b", stripped, re.IGNORECASE)) and not bool(
+        re.search(r"\b(?:retired|ret\.?|rt\.?|conced|injured)\b", stripped, re.IGNORECASE)
+    )
+    score_body = _RETIRED_RE.sub("", stripped)
+    score_body = _EMPTY_PARENS_RE.sub("", score_body).strip(" /,;:-")
+    # Attach 7-6 (7-5) -> 7-6(5) and 7-6 (5) -> 7-6(5)
+    score_body = _TWO_NUM_TB_AFTER_76_RE.sub(
+        lambda m: f"{m.group(1)}({min(int(m.group(2)), int(m.group(3)))})",
+        score_body,
+    )
+    score_body = _SINGLE_NUM_TB_SPACE_RE.sub(r"\1(\2)", score_body)
+    score_body = _COMMA_GAME_TYPO_RE.sub(r"\1-\2", score_body)
+    if _SPACE_PAIRS_RE.match(score_body):
+        digits = score_body.split()
+        score_body = " ".join(
+            f"{digits[i]}-{digits[i + 1]}" for i in range(0, len(digits), 2)
+        )
 
-    tokens = _extract_set_tokens(score_body)
+    tokens = [tok for tok in _extract_set_tokens(score_body) if tok not in {"-", ".", ","}]
     sets: list[dict] = []
     unparsed_tokens: list[str] = []
 
@@ -143,7 +173,10 @@ def parse_tennis_score(
         )
 
     if is_retired:
-        outcome = explicit_outcome_type or TournamentMatch.OutcomeType.RETIRED
+        if has_withdrawn_only and not sets:
+            outcome = explicit_outcome_type or TournamentMatch.OutcomeType.WALKOVER
+        else:
+            outcome = explicit_outcome_type or TournamentMatch.OutcomeType.RETIRED
     elif sets:
         outcome = explicit_outcome_type or TournamentMatch.OutcomeType.COMPLETED
     elif explicit_outcome_type:
