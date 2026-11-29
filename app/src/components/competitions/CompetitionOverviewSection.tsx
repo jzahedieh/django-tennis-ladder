@@ -289,6 +289,25 @@ export function CompetitionOverviewSection({
         </View>
       </Card>
 
+      {edition.notes ? (
+        <Card
+          style={[
+            styles.notesNotice,
+            {
+              backgroundColor: theme.accentSoft,
+              borderColor: `${theme.accent}44`,
+            },
+          ]}
+        >
+          <Ionicons
+            name="information-circle-outline"
+            size={20}
+            color={theme.badgeText}
+          />
+          <Text style={styles.notesNoticeText}>{edition.notes}</Text>
+        </Card>
+      ) : null}
+
       {isRollOfHonourOnly ? (
         <Card style={styles.archiveNotice}>
           <Ionicons name="trophy-outline" size={20} color={theme.badgeText} />
@@ -350,6 +369,18 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     color: "#92400E",
+  },
+  notesNotice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  notesNoticeText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.textSecondary,
   },
   sectionBlock: {
     gap: spacing.md,

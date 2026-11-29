@@ -126,6 +126,10 @@ STORAGES = {
 # Make this unique, and don't share it with anybody.
 SECRET_KEY = os.environ["SECRET_KEY"]
 
+# Optional scoped API key enabling automated / LLM competition imports via
+# X-API-Key or Authorization: Bearer <key> on /v1/competitions/admin/...
+COMPETITIONS_IMPORT_API_KEY = os.environ.get("COMPETITIONS_IMPORT_API_KEY", "").strip()
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'corsheaders.middleware.CorsMiddleware',

@@ -1173,6 +1173,211 @@
         ]
       }
     },
+    "/v1/competitions/admin/schema/": {
+      "get": {
+        "operationId": "competitions_api_admin_import_schema",
+        "summary": "Admin Import Schema",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSchemaOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/admin/identities/": {
+      "post": {
+        "operationId": "competitions_api_admin_apply_identities",
+        "summary": "Admin Apply Identities",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminIdentitiesResultOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/admin/import/": {
+      "post": {
+        "operationId": "competitions_api_admin_import_competition",
+        "summary": "Admin Import Competition",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "force_draft",
+            "schema": {
+              "default": false,
+              "title": "Force Draft",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminImportResultOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/admin/editions/{slug}/{year}/": {
+      "patch": {
+        "operationId": "competitions_api_admin_update_edition",
+        "summary": "Admin Update Edition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionEditionSummaryOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminEditionUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
     "/v1/competitions/{slug}/{year}/": {
       "get": {
         "operationId": "competitions_api_edition_detail",
@@ -4684,6 +4889,11 @@
           "has_handicap_ruleset": {
             "title": "Has Handicap Ruleset",
             "type": "boolean"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
           }
         },
         "required": [
@@ -5215,6 +5425,186 @@
         "title": "DoublesPartnershipOut",
         "type": "object"
       },
+      "AdminSchemaOut": {
+        "properties": {
+          "edition_schema": {
+            "additionalProperties": true,
+            "title": "Edition Schema",
+            "type": "object"
+          },
+          "draw_schema": {
+            "additionalProperties": true,
+            "title": "Draw Schema",
+            "type": "object"
+          },
+          "identities_schema": {
+            "additionalProperties": true,
+            "title": "Identities Schema",
+            "type": "object"
+          },
+          "example_draw": {
+            "additionalProperties": true,
+            "title": "Example Draw",
+            "type": "object"
+          }
+        },
+        "required": [
+          "edition_schema",
+          "draw_schema",
+          "identities_schema",
+          "example_draw"
+        ],
+        "title": "AdminSchemaOut",
+        "type": "object"
+      },
+      "AdminIdentitiesResultOut": {
+        "properties": {
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "stats": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Stats",
+            "type": "object"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dry_run",
+          "stats",
+          "warnings"
+        ],
+        "title": "AdminIdentitiesResultOut",
+        "type": "object"
+      },
+      "AdminImportResultOut": {
+        "properties": {
+          "import_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Run Id"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "payload_hash": {
+            "title": "Payload Hash",
+            "type": "string"
+          },
+          "edition_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition Id"
+          },
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "stats": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Stats",
+            "type": "object"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "unresolved_identities": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Unresolved Identities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dry_run",
+          "status",
+          "payload_hash",
+          "competition_slug",
+          "year",
+          "stats",
+          "warnings",
+          "unresolved_identities"
+        ],
+        "title": "AdminImportResultOut",
+        "type": "object"
+      },
+      "AdminEditionUpdateIn": {
+        "properties": {
+          "is_public": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Public"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "title": "AdminEditionUpdateIn",
+        "type": "object"
+      },
       "DrawSummaryOut": {
         "properties": {
           "id": {
@@ -5397,6 +5787,11 @@
               }
             ],
             "title": "Handicap Ruleset Id"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
           },
           "is_authenticated_view": {
             "title": "Is Authenticated View",
@@ -6339,6 +6734,15 @@
         "scheme": "bearer"
       },
       "OptionalJWTAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "ImportAPIKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      },
+      "StaffJWTAuth": {
         "type": "http",
         "scheme": "bearer"
       }

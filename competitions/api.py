@@ -1,10 +1,23 @@
+import secrets
+from typing import Any
+
+from django.conf import settings
 from django.db.models import Count, Prefetch
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from ninja import Router
+from ninja import Body, Router
 from ninja.errors import HttpError
+from ninja.security import APIKeyHeader
+from pydantic import ValidationError
 
-from api.auth import OptionalJWTAuth, is_authenticated_request
+from api.auth import JWTAuth, OptionalJWTAuth, is_authenticated_request
+from competitions.importers.pipeline import run_import
+from competitions.importers.providers import CanonicalJSONProvider
+from competitions.importers.schemas import (
+    CanonicalDrawImport,
+    CanonicalEditionImport,
+    build_example_draw_import,
+)
 from competitions.models import (
     Competition,
     CompetitionEdition,
@@ -24,6 +37,11 @@ from competitions.privacy import (
     serialize_entrant_members,
 )
 from competitions.schemas import (
+    AdminEditionUpdateIn,
+    AdminIdentitiesResultOut,
+    AdminImportResultOut,
+    AdminSchemaOut,
+    CompetitionEditionSummaryOut,
     CompetitionsListOut,
     CompetitorProfileOut,
     CompetitorSearchOut,
@@ -38,9 +56,39 @@ from competitions.services.handicap import (
     calculate_handicap,
     calculate_handicap_for_competitors,
 )
+from competitions.services.identities import (
+    IdentitiesManifestIn,
+    apply_identities_manifest,
+)
 from competitions.services.profiles import build_competitor_profile_for_request
 
 router = Router(auth=OptionalJWTAuth())
+
+
+class ImportAPIKeyAuth(APIKeyHeader):
+    param_name = "X-API-Key"
+
+    def authenticate(self, request, key: str):
+        configured = getattr(settings, "COMPETITIONS_IMPORT_API_KEY", "").strip()
+        if not configured or not key:
+            return None
+        if secrets.compare_digest(key.strip(), configured):
+            return {"auth_type": "api_key"}
+        return None
+
+
+class StaffJWTAuth(JWTAuth):
+    def authenticate(self, request, token: str):
+        configured = getattr(settings, "COMPETITIONS_IMPORT_API_KEY", "").strip()
+        if configured and token and secrets.compare_digest(token.strip(), configured):
+            return {"auth_type": "api_key"}
+        user = super().authenticate(request, token)
+        if user is not None and (user.is_staff or user.is_superuser):
+            return user
+        return None
+
+
+_ADMIN_IMPORT_AUTH = [ImportAPIKeyAuth(), StaffJWTAuth()]
 
 
 def _serialize_edition_summary(ed: CompetitionEdition) -> dict:
@@ -57,6 +105,7 @@ def _serialize_edition_summary(ed: CompetitionEdition) -> dict:
         "status": ed.status,
         "is_public": bool(ed.is_public),
         "has_handicap_ruleset": ed.handicap_ruleset_id is not None,
+        "notes": ed.notes or "",
     }
 
 
@@ -194,6 +243,102 @@ def competitor_by_ladder_player(request, player_id: int):
     )
 
 
+@router.get("/admin/schema/", response=AdminSchemaOut, auth=_ADMIN_IMPORT_AUTH)
+def admin_import_schema(request):
+    return {
+        "edition_schema": CanonicalEditionImport.model_json_schema(),
+        "draw_schema": CanonicalDrawImport.model_json_schema(),
+        "identities_schema": IdentitiesManifestIn.model_json_schema(),
+        "example_draw": build_example_draw_import(),
+    }
+
+
+@router.post(
+    "/admin/identities/",
+    response=AdminIdentitiesResultOut,
+    auth=_ADMIN_IMPORT_AUTH,
+)
+def admin_apply_identities(
+    request, dry_run: bool = False, payload: dict[str, Any] = Body(...)
+):
+    try:
+        manifest = IdentitiesManifestIn.model_validate(payload)
+    except ValidationError as exc:
+        raise HttpError(422, str(exc)) from exc
+    return apply_identities_manifest(manifest, dry_run=dry_run)
+
+
+@router.post(
+    "/admin/import/",
+    response=AdminImportResultOut,
+    auth=_ADMIN_IMPORT_AUTH,
+)
+def admin_import_competition(
+    request,
+    dry_run: bool = False,
+    force_draft: bool = False,
+    payload: dict[str, Any] = Body(...),
+):
+    provider = CanonicalJSONProvider()
+    try:
+        canonical = provider.load(payload)
+    except (ValidationError, ValueError, TypeError) as exc:
+        raise HttpError(422, str(exc)) from exc
+
+    result = run_import(
+        canonical,
+        provider_name=provider.name,
+        source_ref="api_admin_import",
+        dry_run=dry_run,
+        force_draft=force_draft,
+    )
+    return {
+        "import_run_id": result.import_run_id,
+        "dry_run": result.dry_run,
+        "status": result.status,
+        "payload_hash": result.payload_hash,
+        "edition_id": result.edition_id,
+        "competition_slug": canonical.competition.slug,
+        "year": canonical.edition.year,
+        "stats": result.stats,
+        "warnings": result.warnings,
+        "unresolved_identities": result.unresolved_identities,
+    }
+
+
+@router.patch(
+    "/admin/editions/{slug}/{year}/",
+    response=CompetitionEditionSummaryOut,
+    auth=_ADMIN_IMPORT_AUTH,
+)
+def admin_update_edition(
+    request, slug: str, year: int, body: AdminEditionUpdateIn
+):
+    edition = get_object_or_404(
+        CompetitionEdition.objects.select_related("competition"),
+        competition__slug=slug,
+        year=year,
+    )
+    updated_fields: list[str] = []
+    if body.is_public is not None:
+        edition.is_public = body.is_public
+        updated_fields.append("is_public")
+    if body.status is not None:
+        if body.status not in CompetitionEdition.Status.values:
+            raise HttpError(
+                400,
+                f"Invalid status {body.status!r}. Expected one of: {', '.join(CompetitionEdition.Status.values)}.",
+            )
+        edition.status = body.status
+        updated_fields.append("status")
+    if body.notes is not None:
+        edition.notes = body.notes
+        updated_fields.append("notes")
+    if updated_fields:
+        edition.save(update_fields=[*updated_fields, "updated_at"])
+    return _serialize_edition_summary(edition)
+
+
 @router.get("/{slug}/{year}/", response=EditionDetailOut)
 def edition_detail(request, slug: str, year: int):
     edition = _get_visible_edition_or_404(request, slug, year)
@@ -268,6 +413,7 @@ def edition_detail(request, slug: str, year: int):
         "is_public": bool(edition.is_public),
         "has_handicap_ruleset": edition.handicap_ruleset_id is not None,
         "handicap_ruleset_id": edition.handicap_ruleset_id,
+        "notes": edition.notes or "",
         "is_authenticated_view": authenticated,
         "draws": draws_out,
         "roll_of_honour": roll_of_honour,
