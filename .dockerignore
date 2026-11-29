@@ -21,6 +21,10 @@ venv/
 
 # Node
 node_modules/
+**/node_modules/
+app/.expo/
+app/dist/
+app/web-build/
 
 # Project data not needed at build time
 data/
