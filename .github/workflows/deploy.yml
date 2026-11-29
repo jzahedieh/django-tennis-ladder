@@ -4,12 +4,119 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      target:
+        description: "Which image(s) to rebuild and promote"
+        type: choice
+        default: all
+        options:
+          - all
+          - web
+          - expo-web
+          - nginx
+          - db
+          - backup-sync
 
 concurrency:
   group: deploy-master
   cancel-in-progress: false
 
 jobs:
+  changes:
+    name: Detect Changed Images
+    runs-on: ubuntu-latest
+    outputs:
+      has_changes: ${{ steps.detect.outputs.has_changes }}
+      targets: ${{ steps.detect.outputs.targets }}
+      matrix: ${{ steps.detect.outputs.matrix }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Select changed image targets
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_TARGET: ${{ inputs.target || 'all' }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+
+          CATALOG = {
+              "web": {"name": "web", "context": ".", "file": "docker/web/Dockerfile"},
+              "expo-web": {"name": "expo-web", "context": ".", "file": "docker/expo-web/Dockerfile"},
+              "nginx": {"name": "nginx", "context": "docker/nginx", "file": "docker/nginx/Dockerfile"},
+              "db": {"name": "db", "context": ".", "file": "docker/db/Dockerfile"},
+              "backup-sync": {"name": "backup-sync", "context": "docker/backup-sync", "file": "docker/backup-sync/Dockerfile"},
+          }
+          ORDER = ["web", "expo-web", "nginx", "db", "backup-sync"]
+
+          def classify(paths: list[str]) -> list[str]:
+              hits: set[str] = set()
+              for p in paths:
+                  if p.startswith(("app/", "docker/expo-web/")) or p == ".dockerignore":
+                      hits.add("expo-web")
+                  if p.startswith("docker/nginx/"):
+                      hits.add("nginx")
+                  if p.startswith("docker/db/"):
+                      hits.add("db")
+                  if p.startswith("docker/backup-sync/"):
+                      hits.add("backup-sync")
+                  if (
+                      p.startswith((
+                          "tennis/",
+                          "ladder/",
+                          "api/",
+                          "social/",
+                          "competitions/",
+                          "tournaments/",
+                          "scheduling/",
+                          "templates/",
+                          "static/",
+                          "docker/web/",
+                      ))
+                      or p in {"manage.py", "requirements.txt", ".dockerignore"}
+                      or (p.endswith(".py") and not p.startswith(("docs/", "app/")))
+                  ):
+                      hits.add("web")
+              return [name for name in ORDER if name in hits]
+
+          event_name = os.environ["EVENT_NAME"]
+          if event_name == "workflow_dispatch":
+              req = os.environ.get("DISPATCH_TARGET", "all")
+              selected = list(ORDER) if req == "all" else [req]
+              print(f"workflow_dispatch target={req} -> selected={selected}")
+          else:
+              before = os.environ.get("BEFORE_SHA", "").strip()
+              head = os.environ.get("HEAD_SHA", "").strip()
+              has_before = bool(before) and before != "0" * 40 and subprocess.run(
+                  ["git", "cat-file", "-e", f"{before}^{{commit}}"],
+                  stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL,
+              ).returncode == 0
+              if not has_before:
+                  selected = list(ORDER)
+                  print(f"Missing/unreachable before SHA ({before!r}) -> building all: {selected}")
+              else:
+                  diff_out = subprocess.check_output(
+                      ["git", "diff", "--name-only", before, head], text=True
+                  )
+                  changed_files = [line.strip() for line in diff_out.splitlines() if line.strip()]
+                  selected = classify(changed_files)
+                  print("Changed files:", changed_files)
+                  print("Selected targets:", selected)
+
+          matrix_list = [CATALOG[name] for name in selected]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"has_changes={'true' if selected else 'false'}\n")
+              fh.write(f"targets={','.join(selected)}\n")
+              fh.write(f"matrix={json.dumps(matrix_list, separators=(',', ':'))}\n")
+          PY
+
   test:
     name: Test & Typecheck
     runs-on: ubuntu-latest
@@ -90,7 +197,8 @@ jobs:
 
   build:
     name: Build (${{ matrix.name }})
-    needs: test
+    needs: [changes, test]
+    if: needs.changes.outputs.has_changes == 'true'
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
@@ -98,22 +206,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        include:
-          - name: web
-            context: .
-            file: docker/web/Dockerfile
-          - name: expo-web
-            context: .
-            file: docker/expo-web/Dockerfile
-          - name: nginx
-            context: docker/nginx
-            file: docker/nginx/Dockerfile
-          - name: db
-            context: .
-            file: docker/db/Dockerfile
-          - name: backup-sync
-            context: docker/backup-sync
-            file: docker/backup-sync/Dockerfile
+        include: ${{ fromJson(needs.changes.outputs.matrix) }}
 
     steps:
       - name: Checkout repository
@@ -150,8 +243,8 @@ jobs:
 
   promote:
     name: Promote Tags to GitOps
-    needs: build
-    if: github.ref == 'refs/heads/master'
+    needs: [changes, build]
+    if: needs.changes.outputs.has_changes == 'true' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     environment: production
     permissions:
@@ -175,6 +268,7 @@ jobs:
           OCI_OPS_DEPLOY_KEY: ${{ secrets.OCI_OPS_DEPLOY_KEY }}
           OCI_OPS_REPO: ${{ vars.OCI_OPS_REPO }}
           OWNER: ${{ github.repository_owner }}
+          TARGETS: ${{ needs.changes.outputs.targets }}
         run: |
           SHORT_SHA="$(git rev-parse --short=7 HEAD)"
           IMAGE_TAG="sha-${SHORT_SHA}"
@@ -189,23 +283,38 @@ jobs:
           export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/oci_ops_deploy -o IdentitiesOnly=yes"
           git clone --depth 1 --branch main "git@github.com:${OCI_OPS_REPO}.git" _oci_ops
 
-          python3 - "$OWNER_LOWER" "$IMAGE_TAG" <<'PY'
+          python3 - "$OWNER_LOWER" "$IMAGE_TAG" "$TARGETS" <<'PY'
           import pathlib, re, sys
 
-          owner, tag = sys.argv[1], sys.argv[2]
+          owner, tag, raw_targets = sys.argv[1], sys.argv[2], sys.argv[3]
+          targets = [t.strip() for t in raw_targets.split(",") if t.strip()]
+          expected_counts = {
+              "web": 2,
+              "expo-web": 1,
+              "nginx": 1,
+              "db": 1,
+              "backup-sync": 1,
+          }
+
           compose_path = pathlib.Path("_oci_ops/main-oci/django-tennis-ladder/docker-compose.yml")
           content = compose_path.read_text(encoding="utf-8")
 
-          pattern = re.compile(
-              r"ghcr\.io/[^/\s]+/django-tennis-ladder-(web|expo-web|nginx|db|backup-sync):[^\s]+"
-          )
-          updated, count = pattern.subn(
-              lambda m: f"ghcr.io/{owner}/django-tennis-ladder-{m.group(1)}:{tag}",
-              content,
-          )
-          if count != 6:
-              raise SystemExit(f"Expected 6 django-tennis-ladder image references, found {count}")
-          compose_path.write_text(updated, encoding="utf-8")
+          for target in targets:
+              if target not in expected_counts:
+                  raise SystemExit(f"Unknown target: {target}")
+              pattern = re.compile(
+                  rf"ghcr\.io/[^/\s]+/django-tennis-ladder-{re.escape(target)}:[^\s]+"
+              )
+              content, count = pattern.subn(
+                  f"ghcr.io/{owner}/django-tennis-ladder-{target}:{tag}",
+                  content,
+              )
+              if count != expected_counts[target]:
+                  raise SystemExit(
+                      f"Expected {expected_counts[target]} references for {target}, found {count}"
+                  )
+
+          compose_path.write_text(content, encoding="utf-8")
           PY
 
           cd _oci_ops
@@ -213,7 +322,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add main-oci/django-tennis-ladder/docker-compose.yml
-            git commit -m "chore(main-oci): bump django-tennis-ladder to ${IMAGE_TAG}"
+            git commit -m "chore(main-oci): bump django-tennis-ladder (${TARGETS}) to ${IMAGE_TAG}"
             git pull --rebase origin main
             git push origin HEAD:main
           fi
