@@ -24,6 +24,7 @@ class CompetitionEditionSummaryOut(Schema):
     status: str
     is_public: bool
     has_handicap_ruleset: bool
+    notes: str = ""
 
 
 class CompetitionOut(Schema):
@@ -101,6 +102,7 @@ class EditionDetailOut(Schema):
     is_public: bool
     has_handicap_ruleset: bool
     handicap_ruleset_id: int | None = None
+    notes: str = ""
     is_authenticated_view: bool
     draws: list[DrawSummaryOut]
     roll_of_honour: list[RollOfHonourEntryOut]
@@ -310,3 +312,35 @@ class CompetitorProfileOut(Schema):
     ratings_history: list[CompetitorRatingHistoryOut]
     doubles_partnerships: list[DoublesPartnershipOut]
     tournament_history: list[CompetitorDrawHistoryOut]
+
+
+class AdminSchemaOut(Schema):
+    edition_schema: dict[str, Any]
+    draw_schema: dict[str, Any]
+    identities_schema: dict[str, Any]
+    example_draw: dict[str, Any]
+
+
+class AdminIdentitiesResultOut(Schema):
+    dry_run: bool
+    stats: dict[str, int]
+    warnings: list[str]
+
+
+class AdminImportResultOut(Schema):
+    import_run_id: int | None = None
+    dry_run: bool
+    status: str
+    payload_hash: str
+    edition_id: int | None = None
+    competition_slug: str
+    year: int
+    stats: dict[str, int]
+    warnings: list[str]
+    unresolved_identities: list[dict[str, Any]]
+
+
+class AdminEditionUpdateIn(Schema):
+    is_public: bool | None = None
+    status: str | None = None
+    notes: str | None = None

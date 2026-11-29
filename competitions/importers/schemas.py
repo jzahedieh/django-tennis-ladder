@@ -23,6 +23,7 @@ class CanonicalEditionMeta(BaseModel):
     is_public: bool = True
     handicap_ruleset_year: int | None = None
     handicap_ruleset_name: str | None = None
+    notes: str = ""
 
 
 class CanonicalRatingInput(BaseModel):
