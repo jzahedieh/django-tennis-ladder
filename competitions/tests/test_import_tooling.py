@@ -84,6 +84,27 @@ class ImportToolingAndAdminApiTests(TestCase):
             ],
         )
 
+    def test_real_world_club_score_formats(self):
+        cases = [
+            ("4-2 (Retired)", "b", TournamentMatch.OutcomeType.RETIRED, [{"a": 4, "b": 2, "tb": None}]),
+            ("7-5 5-0 (ret.)", "b", TournamentMatch.OutcomeType.RETIRED, [{"a": 7, "b": 5, "tb": None}, {"a": 5, "b": 0, "tb": None}]),
+            ("2-6/0-5 conceded", "a", TournamentMatch.OutcomeType.RETIRED, [{"a": 2, "b": 6, "tb": None}, {"a": 0, "b": 5, "tb": None}]),
+            ("6-4 - 3-0 Ret", "b", TournamentMatch.OutcomeType.RETIRED, [{"a": 6, "b": 4, "tb": None}, {"a": 3, "b": 0, "tb": None}]),
+            ("6-3 / Withdrawn", "a", TournamentMatch.OutcomeType.RETIRED, [{"a": 6, "b": 3, "tb": None}]),
+            ("Injured during the play, withdraw", "a", TournamentMatch.OutcomeType.RETIRED, []),
+            ("4-6 6-1 7-6 (7-5)", "a", TournamentMatch.OutcomeType.COMPLETED, [{"a": 4, "b": 6, "tb": None}, {"a": 6, "b": 1, "tb": None}, {"a": 7, "b": 6, "tb": 5}]),
+            ("6-0 7-6 (5)", "b", TournamentMatch.OutcomeType.COMPLETED, [{"a": 0, "b": 6, "tb": None}, {"a": 6, "b": 7, "tb": 5}]),
+            ("5-7 6-4 (10-6)", "a", TournamentMatch.OutcomeType.COMPLETED, [{"a": 5, "b": 7, "tb": None}, {"a": 6, "b": 4, "tb": None}, {"a": 10, "b": 6, "tb": None}]),
+            ("6-1, 6,0", "a", TournamentMatch.OutcomeType.COMPLETED, [{"a": 6, "b": 1, "tb": None}, {"a": 6, "b": 0, "tb": None}]),
+            ("6 1 6 1", "a", TournamentMatch.OutcomeType.COMPLETED, [{"a": 6, "b": 1, "tb": None}, {"a": 6, "b": 1, "tb": None}]),
+        ]
+        for raw, winner_side, expected_outcome, expected_sets in cases:
+            with self.subTest(raw=raw):
+                parsed = parse_tennis_score(raw, winner_side=winner_side)
+                self.assertEqual(parsed.warnings, [])
+                self.assertEqual(parsed.outcome_type, expected_outcome)
+                self.assertEqual(parsed.sets, expected_sets)
+
     def test_reset_competitions_guards_and_preserves_ladder_and_rulesets(self):
         call_command("seed_competitions_dev", force=True, stdout=StringIO())
         self.assertGreater(Competition.objects.count(), 0)
@@ -498,3 +519,58 @@ class ImportToolingAndAdminApiTests(TestCase):
 
         pub_list_after = self.client.get("/v1/competitions/").json()
         self.assertEqual(len(pub_list_after["competitions"][0]["editions"]), 1)
+
+    def test_run_import_auto_seeds_brookside_2026_ruleset_when_missing(self):
+        HandicapRuleSet.objects.all().delete()
+        self.assertEqual(HandicapRuleSet.objects.count(), 0)
+
+        payload = {
+            "competition": {
+                "slug": "brookside-handicap",
+                "name": "Brookside Handicap",
+                "competition_type": "handicap",
+            },
+            "edition": {
+                "year": 2026,
+                "name": "Brookside Handicap 2026",
+                "status": "completed",
+                "is_public": True,
+                "handicap_ruleset_year": 2026,
+            },
+            "ratings": [
+                {"category": "men", "grade": "B", "members": ["Antonio Agresta"]},
+                {"category": "men", "grade": "G", "members": ["Jonathan Zahedieh"]},
+            ],
+            "draws": [
+                {
+                    "slug": "mens-singles",
+                    "name": "Men's Singles",
+                    "gender_category": "men",
+                    "entrants": [
+                        {"key": "e1", "members": ["Antonio Agresta"]},
+                        {"key": "e2", "members": ["Jonathan Zahedieh"]},
+                    ],
+                    "rounds": [{"round_number": 1, "name": "Final"}],
+                    "matches": [
+                        {
+                            "source_key": "f-1",
+                            "round_number": 1,
+                            "position_in_round": 1,
+                            "entrant_a_key": "e1",
+                            "entrant_b_key": "e2",
+                            "winner_key": "e1",
+                            "raw_score": "6-4 6-3",
+                        }
+                    ],
+                }
+            ],
+        }
+        canonical = CanonicalJSONProvider().load(payload)
+        res = run_import(canonical, provider_name="json", source_ref="test", dry_run=False)
+        self.assertEqual(HandicapRuleSet.objects.filter(year=2026).count(), 1)
+        self.assertFalse(any("not found" in w for w in res.warnings))
+        self.assertEqual(res.stats["grades_hydrated"], 2)
+        ant_ent = DrawEntrant.objects.get(
+            draw__edition__year=2026, draw__slug="mens-singles", source_key="e1"
+        )
+        self.assertEqual(ant_ent.effective_grade, "B")
