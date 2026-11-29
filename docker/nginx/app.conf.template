@@ -1,0 +1,104 @@
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;  # silently drop
+}
+
+# Catch-all for HTTPS traffic with invalid Host headers
+server {
+    listen 443 ssl default_server;
+    server_name _;
+
+    ssl_certificate     /etc/letsencrypt/live/${NGINX_HOST}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${NGINX_HOST}/privkey.pem;
+
+    return 444;
+}
+
+server {
+    listen 80;
+    server_name ${NGINX_HOST} www.${NGINX_HOST} api.${NGINX_HOST} beta.${NGINX_HOST};
+    location / {
+        return 301 https://$host$request_uri;
+    }
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+}
+
+# Dedicated API subdomain (Django Ninja /v1/)
+server {
+    listen 443 ssl;
+    server_name api.${NGINX_HOST};
+
+    ssl_certificate /etc/letsencrypt/live/${NGINX_HOST}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${NGINX_HOST}/privkey.pem;
+
+    resolver 127.0.0.11 valid=30s ipv6=off;
+
+    location /v1/ {
+        set $web_upstream http://web:8000;
+        proxy_pass $web_upstream;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Host $host;
+        proxy_redirect off;
+    }
+
+    location / {
+        return 404;
+    }
+}
+
+# Parallel preview subdomain for Expo Web PWA (root / with zero baseUrl rewrite)
+server {
+    listen 443 ssl;
+    server_name beta.${NGINX_HOST};
+
+    ssl_certificate /etc/letsencrypt/live/${NGINX_HOST}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${NGINX_HOST}/privkey.pem;
+
+    resolver 127.0.0.11 valid=30s ipv6=off;
+
+    location / {
+        set $expo_upstream http://expo-web:80;
+        proxy_pass $expo_upstream;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Host $host;
+        proxy_redirect off;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name ${NGINX_HOST} www.${NGINX_HOST};
+
+    ssl_certificate /etc/letsencrypt/live/${NGINX_HOST}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${NGINX_HOST}/privkey.pem;
+
+    resolver 127.0.0.11 valid=30s ipv6=off;
+
+    location / {
+        set $web_upstream http://web:8000;
+        proxy_pass $web_upstream;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Host $host;
+        proxy_redirect off;
+    }
+
+    location /${ADMINER_PATH}/ {
+        set $adminer_upstream adminer:9000;
+        fastcgi_index index.php;
+        include /etc/nginx/fastcgi_params;
+        fastcgi_param  SCRIPT_FILENAME /var/www/html/index.php;
+        fastcgi_param  DOCUMENT_ROOT   /var/www/html/;
+        fastcgi_pass $adminer_upstream;
+
+        auth_basic "Database Admin";
+        auth_basic_user_file /etc/nginx/.adminer.htpasswd;
+
+        client_max_body_size 50M;
+    }
+}
