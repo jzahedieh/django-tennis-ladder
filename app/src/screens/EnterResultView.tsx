@@ -264,7 +264,7 @@ export function EnterResultView() {
             <Text style={styles.title}>Enter Result</Text>
             <Text style={styles.subtitle}>
               {ladder.season_name} · Division {ladder.division} ·{" "}
-              {entered.length} of {total_opponents} played
+              {`${entered.length}\u00A0of\u00A0${total_opponents}\u00A0played`}
             </Text>
           </View>
           <Button
