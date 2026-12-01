@@ -1,0 +1,224 @@
+name: Build & Deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-master
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test & Typecheck
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: tennis
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      DJANGO_DEBUG: "False"
+      SECRET_KEY: "ci-test-secret-key-not-for-production"
+      SQL_DATABASE: "tennis"
+      SQL_USER: "root"
+      SQL_PASSWORD: "root"
+      SQL_HOST: "127.0.0.1"
+      SQL_PORT: "3306"
+      EMAIL_USE_TLS: "False"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run Ruff (syntax & undefined names check)
+        uses: astral-sh/ruff-action@v4
+        with:
+          args: "check --select E9,F63,F7,F82"
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y default-libmysqlclient-dev build-essential pkg-config
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Django system checks
+        run: python manage.py check
+
+      - name: Check for missing migrations
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Collect static files
+        run: python manage.py collectstatic --noinput
+
+      - name: Run Django test suite
+        run: python manage.py test ladder api
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "app/package-lock.json"
+
+      - name: Typecheck Expo app
+        working-directory: app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: test
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: web
+            context: .
+            file: docker/web/Dockerfile
+          - name: expo-web
+            context: .
+            file: docker/expo-web/Dockerfile
+          - name: nginx
+            context: docker/nginx
+            file: docker/nginx/Dockerfile
+          - name: db
+            context: .
+            file: docker/db/Dockerfile
+          - name: backup-sync
+            context: docker/backup-sync
+            file: docker/backup-sync/Dockerfile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Compute image tag
+        id: meta
+        run: |
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          IMAGE_REPO="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/django-tennis-ladder-${{ matrix.name }}"
+          IMAGE_TAG="sha-${SHORT_SHA}"
+          echo "image_ref=${IMAGE_REPO}:${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push linux/arm64 image
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.image_ref }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  promote:
+    name: Promote Tags to GitOps
+    needs: build
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Validate GitOps promotion configuration
+        env:
+          OCI_OPS_DEPLOY_KEY: ${{ secrets.OCI_OPS_DEPLOY_KEY }}
+          OCI_OPS_REPO: ${{ vars.OCI_OPS_REPO }}
+        run: |
+          if [ -z "$OCI_OPS_DEPLOY_KEY" ] || [ -z "$OCI_OPS_REPO" ]; then
+            echo "::error::Missing OCI_OPS_DEPLOY_KEY secret or OCI_OPS_REPO variable in the 'production' GitHub Environment."
+            exit 1
+          fi
+
+      - name: Bump image tags in GitOps repo
+        env:
+          OCI_OPS_DEPLOY_KEY: ${{ secrets.OCI_OPS_DEPLOY_KEY }}
+          OCI_OPS_REPO: ${{ vars.OCI_OPS_REPO }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          IMAGE_TAG="sha-${SHORT_SHA}"
+          OWNER_LOWER="${OWNER,,}"
+
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$OCI_OPS_DEPLOY_KEY" > "$HOME/.ssh/oci_ops_deploy"
+          chmod 600 "$HOME/.ssh/oci_ops_deploy"
+          ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts"
+
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/oci_ops_deploy -o IdentitiesOnly=yes"
+          git clone --depth 1 --branch main "git@github.com:${OCI_OPS_REPO}.git" _oci_ops
+
+          python3 - "$OWNER_LOWER" "$IMAGE_TAG" <<'PY'
+          import pathlib, re, sys
+
+          owner, tag = sys.argv[1], sys.argv[2]
+          compose_path = pathlib.Path("_oci_ops/main-oci/django-tennis-ladder/docker-compose.yml")
+          content = compose_path.read_text(encoding="utf-8")
+
+          pattern = re.compile(
+              r"ghcr\.io/[^/\s]+/django-tennis-ladder-(web|expo-web|nginx|db|backup-sync):[^\s]+"
+          )
+          updated, count = pattern.subn(
+              lambda m: f"ghcr.io/{owner}/django-tennis-ladder-{m.group(1)}:{tag}",
+              content,
+          )
+          if count != 6:
+              raise SystemExit(f"Expected 6 django-tennis-ladder image references, found {count}")
+          compose_path.write_text(updated, encoding="utf-8")
+          PY
+
+          cd _oci_ops
+          if ! git diff --quiet main-oci/django-tennis-ladder/docker-compose.yml; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add main-oci/django-tennis-ladder/docker-compose.yml
+            git commit -m "chore(main-oci): bump django-tennis-ladder to ${IMAGE_TAG}"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+
+      - name: Clean up temporary deploy state
+        if: always()
+        run: |
+          rm -rf _oci_ops "$HOME/.ssh/oci_ops_deploy"
