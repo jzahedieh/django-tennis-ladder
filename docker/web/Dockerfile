@@ -17,6 +17,10 @@ RUN pip install -r requirements.txt
 
 ADD . /code/
 
+RUN SECRET_KEY="build-time-collectstatic-placeholder" \
+    DJANGO_DEBUG="False" \
+    python manage.py collectstatic --no-input
+
 # Copy cron job definition
 COPY docker/web/subscription-cron /etc/cron.d/subscription-cron
 RUN chmod 0644 /etc/cron.d/subscription-cron && \

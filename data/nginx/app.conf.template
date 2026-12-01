@@ -26,10 +26,6 @@ server {
     }
 }
 
-upstream web_gunicorn {
-    server web:8000;
-}
-
 # Dedicated API subdomain (Django Ninja /v1/)
 server {
     listen 443 ssl;
@@ -38,8 +34,11 @@ server {
     ssl_certificate /etc/letsencrypt/live/${NGINX_HOST}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${NGINX_HOST}/privkey.pem;
 
+    resolver 127.0.0.11 valid=30s ipv6=off;
+
     location /v1/ {
-        proxy_pass http://web_gunicorn;
+        set $web_upstream http://web:8000;
+        proxy_pass $web_upstream;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Host $host;
@@ -59,20 +58,15 @@ server {
     ssl_certificate /etc/letsencrypt/live/${NGINX_HOST}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${NGINX_HOST}/privkey.pem;
 
-    root /var/www/expo-web;
-    index index.html;
-
-    location = /index.html {
-        add_header Cache-Control "no-cache, no-store, must-revalidate";
-    }
-
-    location /_expo/static/ {
-        expires 1y;
-        add_header Cache-Control "public, max-age=31536000, immutable";
-    }
+    resolver 127.0.0.11 valid=30s ipv6=off;
 
     location / {
-        try_files $uri $uri/ /index.html;
+        set $expo_upstream http://expo-web:80;
+        proxy_pass $expo_upstream;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Host $host;
+        proxy_redirect off;
     }
 }
 
@@ -83,32 +77,28 @@ server {
     ssl_certificate /etc/letsencrypt/live/${NGINX_HOST}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${NGINX_HOST}/privkey.pem;
 
+    resolver 127.0.0.11 valid=30s ipv6=off;
+
     location / {
-        proxy_pass http://web_gunicorn;
+        set $web_upstream http://web:8000;
+        proxy_pass $web_upstream;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Host $host;
         proxy_redirect off;
     }
 
-    location /static/ {
-        autoindex on;
-        alias /var/www/static/;
-        expires max;
-        add_header Cache-Control "public";
-    }
-
     location /${ADMINER_PATH}/ {
+        set $adminer_upstream adminer:9000;
         fastcgi_index index.php;
         include /etc/nginx/fastcgi_params;
         fastcgi_param  SCRIPT_FILENAME /var/www/html/index.php;
         fastcgi_param  DOCUMENT_ROOT   /var/www/html/;
-        fastcgi_pass adminer:9000;
+        fastcgi_pass $adminer_upstream;
 
         auth_basic "Database Admin";
-        auth_basic_user_file /etc/nginx/conf.d/.adminer.htpasswd;
+        auth_basic_user_file /etc/nginx/.adminer.htpasswd;
 
         client_max_body_size 50M;
     }
 }
-
