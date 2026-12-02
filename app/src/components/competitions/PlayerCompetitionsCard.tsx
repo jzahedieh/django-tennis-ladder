@@ -49,7 +49,7 @@ export function PlayerCompetitionsCard({ playerId }: { playerId: number }) {
     <Card style={styles.card}>
       <SectionHeader
         title="Club Competitions"
-        subtitle="Brookside Handicap & Summer Club Champs"
+        subtitle="Summer Championships & Brookside"
         right={
           <Pressable
             onPress={() => router.push(`/competitor/${competitor.id}` as never)}

@@ -32,8 +32,13 @@ export function DesktopNavBar() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, login, logout } = useAuth();
-  const { hasActiveEdition, activeTheme, currentCompetitionSlug, openSwitcher } =
-    useCompetitions();
+  const {
+    hasActiveEdition,
+    activeTheme,
+    currentCompetitionSlug,
+    currentCompetition,
+    openSwitcher,
+  } = useCompetitions();
   const isCompetitionView = currentCompetitionSlug !== null;
 
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
@@ -80,8 +85,10 @@ export function DesktopNavBar() {
   const isEnterActive =
     pathname.startsWith("/result/entry") || pathname === "/enter";
   const isStatsActive = pathname.startsWith("/stats");
-  const headerFg = isCompetitionView ? colors.white : colors.navyDark;
-  const headerSubFg = isCompetitionView ? "rgba(255,255,255,0.78)" : colors.navy;
+  const headerFg = activeTheme.headerText;
+  const headerSubFg = activeTheme.isDarkHeader
+    ? "rgba(255,255,255,0.82)"
+    : colors.navy;
 
   const navigate = (href: string) => {
     setOpenMenu(null);
@@ -112,7 +119,7 @@ export function DesktopNavBar() {
     <View
       style={[
         styles.bar,
-        isCompetitionView && {
+        {
           backgroundColor: activeTheme.headerBg,
           borderBottomColor: activeTheme.headerBorder,
         },
@@ -140,7 +147,7 @@ export function DesktopNavBar() {
           style={[
             styles.brand,
             styles.brandSwitcher,
-            isCompetitionView && styles.brandSwitcherDark,
+            activeTheme.isDarkHeader && styles.brandSwitcherDark,
           ]}
           accessibilityRole="button"
           accessibilityLabel="Switch competition"
@@ -157,7 +164,9 @@ export function DesktopNavBar() {
               <Ionicons name="chevron-down" size={14} color={headerFg} />
             </View>
             <Text style={[styles.brandSub, { color: headerSubFg }]}>
-              {isCompetitionView ? activeTheme.name.toUpperCase() : "COMPETITIONS"}
+              {isCompetitionView
+                ? (currentCompetition?.name ?? activeTheme.name).toUpperCase()
+                : "COMPETITIONS"}
             </Text>
           </View>
         </Pressable>

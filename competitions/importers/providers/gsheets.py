@@ -366,7 +366,7 @@ class GoogleSheetsGridProvider(BaseDrawProvider):
         **kwargs,
     ) -> CanonicalEditionImport:
         competition_slug = kwargs.get("competition_slug") or "brookside-handicap"
-        competition_name = kwargs.get("competition_name") or "Brookside Handicap"
+        competition_name = kwargs.get("competition_name") or "Brookside"
         competition_type = kwargs.get("competition_type") or "handicap"
         year = int(kwargs.get("year") or datetime.date.today().year)
         edition_status = kwargs.get("status") or "completed"

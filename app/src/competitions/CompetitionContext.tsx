@@ -26,6 +26,7 @@ interface CompetitionContextValue {
   hasActiveEdition: boolean;
   isLoading: boolean;
   currentCompetitionSlug: string | null;
+  currentCompetition: CompetitionOut | null;
   activeTheme: CompetitionTheme;
   switcherOpen: boolean;
   openSwitcher: () => void;
@@ -67,15 +68,19 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
     return match ? decodeURIComponent(match[1]) : null;
   }, [pathname]);
 
+  const currentCompetition = useMemo(() => {
+    if (!currentCompetitionSlug) return null;
+    return competitions.find((c) => c.slug === currentCompetitionSlug) ?? null;
+  }, [competitions, currentCompetitionSlug]);
+
   const activeTheme = useMemo(() => {
     if (!currentCompetitionSlug) return LADDER_THEME;
-    const comp = competitions.find((c) => c.slug === currentCompetitionSlug);
     return getCompetitionTheme(
       currentCompetitionSlug,
-      comp?.competition_type,
-      comp?.accent_color
+      currentCompetition?.competition_type,
+      currentCompetition?.accent_color
     );
-  }, [competitions, currentCompetitionSlug]);
+  }, [currentCompetition, currentCompetitionSlug]);
 
   const activeKey = useMemo(
     () =>
@@ -104,6 +109,7 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
         hasActiveEdition,
         isLoading,
         currentCompetitionSlug,
+        currentCompetition,
         activeTheme,
         switcherOpen,
         openSwitcher,
