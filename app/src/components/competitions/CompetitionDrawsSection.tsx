@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { apiClient, extractApiError } from "../../api/client";
@@ -78,9 +78,22 @@ export function CompetitionDrawsSection({
   );
   const [selectedMatch, setSelectedMatch] = useState<MatchOut | null>(null);
 
-  // Sync when edition or initialDrawSlug changes
+  const lastSyncedRef = useRef<{ editionId: number; initialDrawSlug: string | null }>({
+    editionId: edition.id,
+    initialDrawSlug: initialDrawSlug ?? null,
+  });
+
+  // Sync only when edition or initialDrawSlug changes (never override user chip clicks)
   useEffect(() => {
-    if (initialDrawSlug) {
+    const prev = lastSyncedRef.current;
+    const editionChanged = prev.editionId !== edition.id;
+    const initialChanged = prev.initialDrawSlug !== (initialDrawSlug ?? null);
+    lastSyncedRef.current = {
+      editionId: edition.id,
+      initialDrawSlug: initialDrawSlug ?? null,
+    };
+
+    if ((editionChanged || initialChanged) && initialDrawSlug) {
       const target = orderedDraws.find((d) => d.slug === initialDrawSlug);
       if (target) {
         setSelectedMainSlug(
@@ -92,11 +105,12 @@ export function CompetitionDrawsSection({
         return;
       }
     }
-    if (!orderedDraws.some((d) => d.slug === selectedMainSlug)) {
+    if (editionChanged || !orderedDraws.some((d) => d.slug === selectedMainSlug)) {
       setSelectedMainSlug(mainDraws[0]?.slug ?? orderedDraws[0]?.slug ?? "");
       setPlateMode("main");
     }
-  }, [edition.id, orderedDraws, initialDrawSlug, mainDraws, selectedMainSlug]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [edition.id, orderedDraws, initialDrawSlug, mainDraws]);
 
   const linkedPlate = plateByParentSlug.get(selectedMainSlug) ?? null;
   const activeDrawSlug =
