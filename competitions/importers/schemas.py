@@ -113,12 +113,12 @@ def build_example_draw_import() -> dict:
     return {
         "competition": {
             "slug": "brookside-handicap",
-            "name": "Brookside Handicap",
+            "name": "Brookside",
             "competition_type": "handicap",
         },
         "edition": {
             "year": 2026,
-            "name": "Brookside Handicap 2026",
+            "name": "Brookside 2026",
             "status": "completed",
             "is_public": True,
             "handicap_ruleset_year": 2026,

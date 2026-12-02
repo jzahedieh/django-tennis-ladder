@@ -428,3 +428,91 @@ class CompetitionsApiAndAdminTests(TestCase):
         self.assertEqual(anon_resp.status_code, 200)
         self.elena.refresh_from_db()
         self.assertTrue(self.elena.is_anonymized)
+
+    def test_edition_detail_and_profile_order_draws_canonically(self):
+        comp = Competition.objects.create(
+            name="Summer Championships",
+            slug="summer-club-champs",
+            competition_type=Competition.CompetitionType.CHAMPIONSHIP,
+            accent_color="#184a2c",
+        )
+        ed = CompetitionEdition.objects.create(
+            competition=comp,
+            year=2026,
+            slug="2026",
+            name="Summer Championships 2026",
+            status=CompetitionEdition.Status.COMPLETED,
+            is_public=True,
+        )
+        c_player = Competitor.objects.create(first_name="Order", last_name="Tester")
+
+        specs = [
+            ("mixed-doubles", "Mixed Doubles", Draw.GenderCategory.MIXED, True),
+            ("womens-doubles", "Women's Doubles", Draw.GenderCategory.WOMEN, True),
+            ("mens-doubles", "Men's Doubles", Draw.GenderCategory.MEN, True),
+            ("womens-singles", "Women's Singles", Draw.GenderCategory.WOMEN, False),
+            ("mens-singles", "Men's Singles", Draw.GenderCategory.MEN, False),
+        ]
+        # Create plates first and main draws in reversed order to verify sorting beats insertion/alpha order.
+        main_by_slug = {}
+        for slug, name, cat, is_dbl in specs:
+            main = Draw.objects.create(
+                edition=ed,
+                name=name,
+                slug=slug,
+                gender_category=cat,
+                is_doubles=is_dbl,
+                is_plate=False,
+            )
+            main_by_slug[slug] = main
+            ent = DrawEntrant.objects.create(
+                draw=main, source_key=f"{slug}-e1", raw_label="Order Tester"
+            )
+            DrawEntrantMember.objects.create(
+                entrant=ent, competitor=c_player, slot=1, raw_name="Order Tester"
+            )
+            main.champion_entrant = ent
+            main.save(update_fields=["champion_entrant"])
+
+        for slug, name, cat, is_dbl in specs:
+            plate = Draw.objects.create(
+                edition=ed,
+                name=f"{name} Plate",
+                slug=f"{slug}-plate",
+                gender_category=cat,
+                is_doubles=is_dbl,
+                is_plate=True,
+                parent_draw=main_by_slug[slug],
+            )
+            ent = DrawEntrant.objects.create(
+                draw=plate, source_key=f"{slug}-plate-e1", raw_label="Plate Champ"
+            )
+            plate.champion_entrant = ent
+            plate.save(update_fields=["champion_entrant"])
+
+        expected_main = [
+            "mens-singles",
+            "womens-singles",
+            "mens-doubles",
+            "womens-doubles",
+            "mixed-doubles",
+        ]
+        expected_all = expected_main + [f"{s}-plate" for s in expected_main]
+
+        res = self.client.get("/v1/competitions/summer-club-champs/2026/")
+        self.assertEqual(res.status_code, 200)
+        payload = res.json()
+        self.assertEqual([d["slug"] for d in payload["draws"]], expected_all)
+        self.assertEqual(
+            [r["draw_slug"] for r in payload["roll_of_honour"]], expected_all
+        )
+
+        prof_res = self.client.get(
+            f"/v1/competitions/competitors/{c_player.id}/",
+            **self._auth_header(),
+        )
+        self.assertEqual(prof_res.status_code, 200)
+        self.assertEqual(
+            [item["draw_slug"] for item in prof_res.json()["tournament_history"]],
+            expected_main,
+        )

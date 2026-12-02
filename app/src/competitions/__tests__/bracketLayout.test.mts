@@ -194,4 +194,63 @@ describe("bracketLayout", () => {
     assert.ok(Math.abs(mappedAfterZoomX - viewW / 2) < 1e-6);
     assert.ok(Math.abs(mappedAfterZoomY - viewH / 2) < 1e-6);
   });
+
+  it("lays out 8-player split bracket with left/right halves converging on center final", () => {
+    const matches: MatchOut[] = [
+      makeMatch({ id: 1, round_number: 1, position_in_round: 1, entrant_a_id: 10, entrant_b_id: 11, winner_id: 10 }),
+      makeMatch({ id: 2, round_number: 1, position_in_round: 2, entrant_a_id: 12, entrant_b_id: 13, winner_id: 13 }),
+      makeMatch({ id: 3, round_number: 1, position_in_round: 3, entrant_a_id: 14, entrant_b_id: 15, winner_id: 14 }),
+      makeMatch({ id: 4, round_number: 1, position_in_round: 4, entrant_a_id: 16, entrant_b_id: 17, winner_id: 17 }),
+      makeMatch({
+        id: 5,
+        round_number: 2,
+        position_in_round: 1,
+        entrant_a_id: 10,
+        entrant_b_id: 13,
+        winner_id: 13,
+        source_match_a_id: 1,
+        source_match_b_id: 2,
+      }),
+      makeMatch({
+        id: 6,
+        round_number: 2,
+        position_in_round: 2,
+        entrant_a_id: 14,
+        entrant_b_id: 17,
+        winner_id: 14,
+        source_match_a_id: 3,
+        source_match_b_id: 4,
+      }),
+      makeMatch({
+        id: 7,
+        round_number: 3,
+        position_in_round: 1,
+        entrant_a_id: 13,
+        entrant_b_id: 14,
+        winner_id: 13,
+        source_match_a_id: 5,
+        source_match_b_id: 6,
+      }),
+    ];
+
+    const layout = computeBracketLayout(rounds, matches, "split");
+    assert.equal(layout.columns.length, 5);
+    assert.equal(layout.nodes.length, 7);
+    assert.equal(layout.connectors.length, 6);
+
+    const qfLeft = layout.nodeByMatchId.get(1)!;
+    const sfLeft = layout.nodeByMatchId.get(5)!;
+    const finalNode = layout.nodeByMatchId.get(7)!;
+    const sfRight = layout.nodeByMatchId.get(6)!;
+    const qfRight = layout.nodeByMatchId.get(3)!;
+
+    // Left -> Center -> Right horizontal ordering
+    assert.ok(qfLeft.x < sfLeft.x);
+    assert.ok(sfLeft.x < finalNode.x);
+    assert.ok(finalNode.x < sfRight.x);
+    assert.ok(sfRight.x < qfRight.x);
+
+    // Final centered vertically between SF1 and SF2
+    assert.equal(finalNode.y, (sfLeft.y + sfRight.y) / 2);
+  });
 });

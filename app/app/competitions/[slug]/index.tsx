@@ -105,14 +105,12 @@ export default function CompetitionHubScreen() {
   useEffect(() => {
     if (paramTab === "draws") setActiveTab("draws");
     else if (paramTab === "rules") setActiveTab("rules");
-    else if (!paramTab) setActiveTab("overview");
+    else setActiveTab("overview");
   }, [slug, paramTab]);
 
   useEffect(() => {
-    if (paramDraw) {
-      setFocusedDrawSlug(paramDraw);
-    }
-  }, [paramDraw]);
+    setFocusedDrawSlug(paramDraw);
+  }, [slug, paramDraw]);
 
   const editionQuery = useQuery({
     queryKey: [

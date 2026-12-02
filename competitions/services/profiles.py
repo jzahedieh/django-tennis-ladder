@@ -7,6 +7,7 @@ from competitions.models import (
     DrawEntrant,
     EditionRating,
     TournamentMatch,
+    draw_sort_key,
 )
 from competitions.privacy import (
     can_view_non_public_editions,
@@ -62,13 +63,12 @@ def build_competitor_profile(
 
     partnerships: dict[str, dict] = {}
 
-    # Sort entrants newest year first, then competition/draw name
+    # Sort entrants newest year first, then competition name and canonical draw order
     entrants.sort(
         key=lambda e: (
             -e.draw.edition.year,
             e.draw.edition.competition.name,
-            e.draw.is_plate,
-            e.draw.name,
+            *draw_sort_key(e.draw),
         )
     )
 

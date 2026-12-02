@@ -723,7 +723,7 @@ def _build_brookside_2026_payload(
     return {
         "competition": {
             "slug": "brookside-handicap",
-            "name": "Brookside Handicap",
+            "name": "Brookside",
             "description": "Highgate's annual graded handicap singles and doubles tournament.",
             "competition_type": "handicap",
             "accent_color": "#8f3a24",
@@ -731,7 +731,7 @@ def _build_brookside_2026_payload(
         "edition": {
             "year": 2026,
             "slug": "2026",
-            "name": "Brookside Handicap 2026",
+            "name": "Brookside 2026",
             "start_date": "2026-04-20",
             "end_date": "2026-06-21",
             "finals_date": "2026-06-21",
@@ -1080,7 +1080,7 @@ def _build_brookside_2025_payload(roster: dict[str, str]) -> dict:
     return {
         "competition": {
             "slug": "brookside-handicap",
-            "name": "Brookside Handicap",
+            "name": "Brookside",
             "description": "Highgate's annual graded handicap singles and doubles tournament.",
             "competition_type": "handicap",
             "accent_color": "#8f3a24",
@@ -1088,7 +1088,7 @@ def _build_brookside_2025_payload(roster: dict[str, str]) -> dict:
         "edition": {
             "year": 2025,
             "slug": "2025",
-            "name": "Brookside Handicap 2025",
+            "name": "Brookside 2025",
             "start_date": "2025-04-21",
             "end_date": "2025-06-22",
             "finals_date": "2025-06-22",
@@ -1173,7 +1173,7 @@ def _build_brookside_roh_payload(
     return {
         "competition": {
             "slug": "brookside-handicap",
-            "name": "Brookside Handicap",
+            "name": "Brookside",
             "description": "Highgate's annual graded handicap singles and doubles tournament.",
             "competition_type": "handicap",
             "accent_color": "#8f3a24",
@@ -1181,7 +1181,7 @@ def _build_brookside_roh_payload(
         "edition": {
             "year": year,
             "slug": str(year),
-            "name": f"Brookside Handicap {year}",
+            "name": f"Brookside {year}",
             "finals_date": finals_date,
             "status": "archived",
             "is_public": True,
@@ -1468,7 +1468,7 @@ def _build_summer_2026_payload(roster: dict[str, str]) -> dict:
     return {
         "competition": {
             "slug": "summer-club-champs",
-            "name": "Summer Club Champs",
+            "name": "Summer Championships",
             "description": "Highgate's open club championships culminating on Finals Day.",
             "competition_type": "championship",
             "accent_color": "#184a2c",
@@ -1476,7 +1476,7 @@ def _build_summer_2026_payload(roster: dict[str, str]) -> dict:
         "edition": {
             "year": 2026,
             "slug": "2026",
-            "name": "Summer Club Champs 2026",
+            "name": "Summer Championships 2026",
             "start_date": "2026-06-01",
             "end_date": "2026-07-19",
             "finals_date": "2026-07-19",
@@ -1571,7 +1571,7 @@ def _build_summer_roh_payload(
     return {
         "competition": {
             "slug": "summer-club-champs",
-            "name": "Summer Club Champs",
+            "name": "Summer Championships",
             "description": "Highgate's open club championships culminating on Finals Day.",
             "competition_type": "championship",
             "accent_color": "#184a2c",
@@ -1579,7 +1579,7 @@ def _build_summer_roh_payload(
         "edition": {
             "year": year,
             "slug": str(year),
-            "name": f"Summer Club Champs {year}",
+            "name": f"Summer Championships {year}",
             "finals_date": finals_date,
             "status": "archived",
             "is_public": True,
@@ -1592,7 +1592,7 @@ def _build_summer_roh_payload(
 
 class Command(BaseCommand):
     help = (
-        "Idempotently seed multi-year Brookside Handicap & Summer Club Champs dev data "
+        "Idempotently seed multi-year Summer Championships & Brookside dev data "
         "via CanonicalJSONProvider (only when DEBUG=True unless --force is supplied)."
     )
 
@@ -1642,7 +1642,7 @@ class Command(BaseCommand):
         if has_real_gsheets_2026:
             self.stdout.write(
                 self.style.WARNING(
-                    "Preserving existing Brookside Handicap 2026 gsheets import (skipping 2026 dev seed)."
+                    "Preserving existing Brookside 2026 gsheets import (skipping 2026 dev seed)."
                 )
             )
         else:

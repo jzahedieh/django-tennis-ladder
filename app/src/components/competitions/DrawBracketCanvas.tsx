@@ -15,7 +15,7 @@ import {
   usePinchGesture,
   useSimultaneousGestures,
 } from "react-native-gesture-handler";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Line, Path } from "react-native-svg";
 
 import type { DrawEntrantOut, MatchOut, RoundOut } from "../../api/types";
 import {
@@ -35,7 +35,7 @@ import {
   formatSetScores,
   formatShortDeadline,
 } from "../../theme/competitionThemes";
-import { cardShadow, colors, radii, spacing } from "../../theme/tokens";
+import { cardShadow, colors, radii, spacing, useResponsive } from "../../theme/tokens";
 
 export function DrawBracketCanvas({
   rounds,
@@ -54,9 +54,11 @@ export function DrawBracketCanvas({
   currentLadderPlayerId?: number | null;
   onSelectMatch: (match: MatchOut) => void;
 }) {
+  const { isDesktop } = useResponsive();
+  const layoutMode = isDesktop ? "split" : "linear";
   const layout = useMemo(
-    () => computeBracketLayout(rounds, matches),
-    [rounds, matches]
+    () => computeBracketLayout(rounds, matches, layoutMode),
+    [rounds, matches, layoutMode]
   );
 
   const userMatchNode = useMemo(
@@ -65,7 +67,7 @@ export function DrawBracketCanvas({
     [layout.nodes, entrantsById, currentLadderPlayerId]
   );
 
-  const [viewSize, setViewSize] = useState({ w: 360, h: 460 });
+  const [viewSize, setViewSize] = useState<{ w: number; h: number } | null>(null);
   const [zoomPct, setZoomPct] = useState(100);
   const hasAutoFittedRef = useRef(false);
 
@@ -119,6 +121,7 @@ export function DrawBracketCanvas({
 
   const handleFit = useCallback(
     (animate = true) => {
+      if (!viewSize) return;
       const fit = computeFitTransform(
         layout.canvasWidth,
         layout.canvasHeight,
@@ -127,34 +130,41 @@ export function DrawBracketCanvas({
       );
       applyTransform(fit, animate);
     },
-    [layout.canvasWidth, layout.canvasHeight, viewSize.w, viewSize.h, applyTransform]
+    [layout.canvasWidth, layout.canvasHeight, viewSize, applyTransform]
   );
 
   useEffect(() => {
-    if (viewSize.w > 0 && viewSize.h > 0 && !hasAutoFittedRef.current) {
+    if (viewSize && viewSize.w > 0 && viewSize.h > 0 && !hasAutoFittedRef.current) {
       hasAutoFittedRef.current = true;
       handleFit(false);
     }
-  }, [viewSize.w, viewSize.h, handleFit]);
+  }, [viewSize, handleFit]);
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     if (width > 40 && height > 40) {
-      setViewSize((prev) =>
-        Math.abs(prev.w - width) > 2 || Math.abs(prev.h - height) > 2
-          ? { w: width, h: height }
-          : prev
-      );
+      setViewSize((prev) => {
+        if (!prev) return { w: width, h: height };
+        if (Math.abs(prev.w - width) > 2 || Math.abs(prev.h - height) > 2) {
+          if (Math.abs(prev.w - width) > 40) {
+            hasAutoFittedRef.current = false;
+          }
+          return { w: width, h: height };
+        }
+        return prev;
+      });
     }
   };
 
   const handleZoomStep = (delta: number) => {
+    const vw = viewSize?.w ?? 360;
+    const vh = viewSize?.h ?? 460;
     const next = computeZoomAroundCenterTransform(
       { tx: txRef.current, ty: tyRef.current, scale: scaleRef.current },
       layout.canvasWidth,
       layout.canvasHeight,
-      viewSize.w,
-      viewSize.h,
+      vw,
+      vh,
       scaleRef.current + delta
     );
     applyTransform(next, true);
@@ -162,13 +172,15 @@ export function DrawBracketCanvas({
 
   const handleFindMyMatch = () => {
     if (!userMatchNode) return;
+    const vw = viewSize?.w ?? 360;
+    const vh = viewSize?.h ?? 460;
     const cx = userMatchNode.x + BRACKET_CARD_W / 2;
     const cy = userMatchNode.y + BRACKET_CARD_H / 2;
     const centered = computeCenterOnPointTransform(
       layout.canvasWidth,
       layout.canvasHeight,
-      viewSize.w,
-      viewSize.h,
+      vw,
+      vh,
       cx,
       cy,
       Math.max(0.95, scaleRef.current)
@@ -197,8 +209,8 @@ export function DrawBracketCanvas({
       const prevS = scaleRef.current || 1;
       const factor = Number.isFinite(e.scaleChange) ? e.scaleChange : 1;
       const nextS = clampZoom(prevS * factor);
-      const fx = Number.isFinite(e.focalX) ? e.focalX : viewSize.w / 2;
-      const fy = Number.isFinite(e.focalY) ? e.focalY : viewSize.h / 2;
+      const fx = Number.isFinite(e.focalX) ? e.focalX : (viewSize?.w ?? 360) / 2;
+      const fy = Number.isFinite(e.focalY) ? e.focalY : (viewSize?.h ?? 460) / 2;
 
       const cx =
         layout.canvasWidth / 2 +
@@ -287,13 +299,31 @@ export function DrawBracketCanvas({
               ],
             }}
           >
-            {/* Orthogonal SVG Connectors */}
+            {/* Round Dividers & Orthogonal SVG Connectors */}
             <Svg
               width={layout.canvasWidth}
               height={layout.canvasHeight}
               style={StyleSheet.absoluteFill}
               pointerEvents="none"
             >
+              {layout.columns.slice(0, -1).map((col, idx) => {
+                const nextCol = layout.columns[idx + 1];
+                const dividerX =
+                  col.x + BRACKET_CARD_W + (nextCol.x - (col.x + BRACKET_CARD_W)) / 2;
+                return (
+                  <Line
+                    key={`div-${col.x}-${nextCol.x}`}
+                    x1={dividerX}
+                    y1={8}
+                    x2={dividerX}
+                    y2={layout.canvasHeight - 8}
+                    stroke="#CBD5E1"
+                    strokeWidth={1}
+                    strokeDasharray="4, 4"
+                    strokeOpacity={0.85}
+                  />
+                );
+              })}
               {layout.connectors.map((c) => (
                 <Path
                   key={c.id}
@@ -310,7 +340,7 @@ export function DrawBracketCanvas({
               const dl = formatShortDeadline(col.deadlineDate);
               return (
                 <View
-                  key={col.roundNumber}
+                  key={`${col.roundNumber}-${col.x}`}
                   style={[
                     styles.colHeader,
                     { left: col.x, width: BRACKET_CARD_W, height: BRACKET_HEADER_H },
@@ -509,6 +539,7 @@ const styles = StyleSheet.create({
   colHeader: {
     position: "absolute",
     top: 8,
+    alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 4,
   },
@@ -516,11 +547,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
     color: colors.text,
+    textAlign: "center",
   },
   colHeaderSub: {
     fontSize: 10,
     fontWeight: "600",
     color: colors.textMuted,
+    textAlign: "center",
   },
   nodeCard: {
     position: "absolute",

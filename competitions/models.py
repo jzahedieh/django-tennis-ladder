@@ -479,6 +479,51 @@ class Draw(models.Model):
         return f"{self.edition} — {self.name}"
 
 
+def draw_event_rank(
+    gender_category: str,
+    is_doubles: bool,
+    slug: str = "",
+    name: str = "",
+) -> int:
+    """Return canonical sort rank: Men's Singles, Women's Singles, Men's Doubles, Women's Doubles, Mixed Doubles."""
+    cat = (gender_category or "").strip().lower()
+    doubles = bool(is_doubles)
+    direct = {
+        ("men", False): 0,
+        ("women", False): 1,
+        ("men", True): 2,
+        ("women", True): 3,
+        ("mixed", True): 4,
+        ("mixed", False): 5,
+    }
+    if (cat, doubles) in direct:
+        return direct[(cat, doubles)]
+
+    text = f"{slug} {name}".lower()
+    if "mixed" in text:
+        return 4
+    if "women" in text or "ladies" in text:
+        return 3 if ("double" in text or doubles) else 1
+    if "men" in text:
+        return 2 if ("double" in text or doubles) else 0
+    return 7 if doubles else 6
+
+
+def draw_sort_key(draw: "Draw") -> tuple[int, int, str, int]:
+    """Return canonical draw sort key placing main draws before plates in 5-event order."""
+    return (
+        1 if draw.is_plate else 0,
+        draw_event_rank(
+            draw.gender_category,
+            bool(draw.is_doubles),
+            draw.slug,
+            draw.name,
+        ),
+        (draw.name or "").lower(),
+        draw.id or 0,
+    )
+
+
 class DrawEntrant(models.Model):
     draw = models.ForeignKey(
         Draw,
