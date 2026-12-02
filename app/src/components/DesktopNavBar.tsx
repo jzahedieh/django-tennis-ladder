@@ -37,11 +37,13 @@ export function DesktopNavBar() {
     activeTheme,
     currentCompetitionSlug,
     currentCompetition,
+    myCompetitorId,
     openSwitcher,
   } = useCompetitions();
   const isCompetitionView = currentCompetitionSlug !== null;
 
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+  const [hoveredTip, setHoveredTip] = useState<"enter" | "profile" | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -85,10 +87,16 @@ export function DesktopNavBar() {
   const isEnterActive =
     pathname.startsWith("/result/entry") || pathname === "/enter";
   const isStatsActive = pathname.startsWith("/stats");
+  const isCompProfileActive = Boolean(
+    myCompetitorId && pathname === `/competitor/${myCompetitorId}`
+  );
   const headerFg = activeTheme.headerText;
   const headerSubFg = activeTheme.isDarkHeader
     ? "rgba(255,255,255,0.82)"
     : colors.navy;
+  const navBorderStyle: ViewStyle = activeTheme.isDarkHeader
+    ? styles.navItemDarkHeader
+    : styles.navItemLightHeader;
 
   const navigate = (href: string) => {
     setOpenMenu(null);
@@ -166,95 +174,191 @@ export function DesktopNavBar() {
             <Text style={[styles.brandSub, { color: headerSubFg }]}>
               {isCompetitionView
                 ? (currentCompetition?.name ?? activeTheme.name).toUpperCase()
-                : "COMPETITIONS"}
+                : "LADDER"}
             </Text>
           </View>
         </Pressable>
 
         <View style={styles.navLinks}>
-          <Pressable
-            onPress={() => navigate("/result/entry")}
-            style={[styles.navItem, isEnterActive && styles.navItemActive]}
-          >
-            <Text style={[styles.navText, { color: headerFg }, isEnterActive && styles.navTextActive]}>
-              Enter Result
-            </Text>
-          </Pressable>
+          {isCompetitionView ? (
+            <>
+              <View style={styles.menuAnchor}>
+                <Pressable
+                  disabled
+                  onHoverIn={() => setHoveredTip("enter")}
+                  onHoverOut={() =>
+                    setHoveredTip((prev) => (prev === "enter" ? null : prev))
+                  }
+                  accessibilityState={{ disabled: true }}
+                  style={[
+                    styles.navItem,
+                    navBorderStyle,
+                    styles.navItemDisabled,
+                    Platform.OS === "web"
+                      ? ({ cursor: "not-allowed" } as unknown as ViewStyle)
+                      : null,
+                  ]}
+                >
+                  <Text style={[styles.navText, { color: headerFg }]}>
+                    Enter Result
+                  </Text>
+                </Pressable>
+                {hoveredTip === "enter" ? (
+                  <View style={styles.tooltip}>
+                    <Text style={styles.tooltipText}>
+                      Competition result entry coming soon
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
 
-          <Pressable
-            onPress={() => navigate(currentHref)}
-            style={[styles.navItem, isCurrentActive && styles.navItemActive]}
-          >
-            <Text
-              style={[styles.navText, { color: headerFg }, isCurrentActive && styles.navTextActive]}
-            >
-              Current Ladder
-            </Text>
-          </Pressable>
-
-          {/* Previous Ladders Dropdown */}
-          <View style={styles.menuAnchor}>
-            <Pressable
-              onPress={() =>
-                setOpenMenu((prev) => (prev === "prev" ? null : "prev"))
-              }
-              style={[styles.navItem, isPreviousActive && styles.navItemActive]}
-            >
-              <Text
+              <View style={styles.menuAnchor}>
+                <Pressable
+                  disabled={!myCompetitorId}
+                  onHoverIn={() => {
+                    if (!myCompetitorId) setHoveredTip("profile");
+                  }}
+                  onHoverOut={() =>
+                    setHoveredTip((prev) => (prev === "profile" ? null : prev))
+                  }
+                  accessibilityState={{ disabled: !myCompetitorId }}
+                  onPress={() => {
+                    if (myCompetitorId) {
+                      navigate(`/competitor/${myCompetitorId}`);
+                    }
+                  }}
+                  style={[
+                    styles.navItem,
+                    navBorderStyle,
+                    isCompProfileActive && styles.navItemActive,
+                    !myCompetitorId && styles.navItemDisabled,
+                    !myCompetitorId && Platform.OS === "web"
+                      ? ({ cursor: "not-allowed" } as unknown as ViewStyle)
+                      : null,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.navText,
+                      { color: headerFg },
+                      isCompProfileActive && styles.navTextActive,
+                    ]}
+                  >
+                    Competition Profile
+                  </Text>
+                </Pressable>
+                {hoveredTip === "profile" && !myCompetitorId ? (
+                  <View style={styles.tooltip}>
+                    <Text style={styles.tooltipText}>
+                      Log in with a linked player to view your competition profile
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            </>
+          ) : (
+            <>
+              <Pressable
+                onPress={() => navigate("/result/entry")}
                 style={[
-                  styles.navText,
-                  { color: headerFg },
-                  isPreviousActive && styles.navTextActive,
+                  styles.navItem,
+                  navBorderStyle,
+                  isEnterActive && styles.navItemActive,
                 ]}
               >
-                Previous Ladders ▾
-              </Text>
-            </Pressable>
+                <Text style={[styles.navText, { color: headerFg }, isEnterActive && styles.navTextActive]}>
+                  Enter Result
+                </Text>
+              </Pressable>
 
-            {openMenu === "prev" ? (
-              <View style={[styles.dropdown, styles.dropdownLeft]}>
-                {previousSeasons.length === 0 ? (
-                  <Text style={styles.dropdownHint}>Loading rounds...</Text>
-                ) : (
-                  previousSeasons.map((s) => (
+              <Pressable
+                onPress={() => navigate(currentHref)}
+                style={[
+                  styles.navItem,
+                  navBorderStyle,
+                  isCurrentActive && styles.navItemActive,
+                ]}
+              >
+                <Text
+                  style={[styles.navText, { color: headerFg }, isCurrentActive && styles.navTextActive]}
+                >
+                  Current Ladder
+                </Text>
+              </Pressable>
+
+              {/* Previous Ladders Dropdown */}
+              <View style={styles.menuAnchor}>
+                <Pressable
+                  onPress={() =>
+                    setOpenMenu((prev) => (prev === "prev" ? null : "prev"))
+                  }
+                  style={[
+                    styles.navItem,
+                    navBorderStyle,
+                    isPreviousActive && styles.navItemActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.navText,
+                      { color: headerFg },
+                      isPreviousActive && styles.navTextActive,
+                    ]}
+                  >
+                    Previous Ladders ▾
+                  </Text>
+                </Pressable>
+
+                {openMenu === "prev" ? (
+                  <View style={[styles.dropdown, styles.dropdownLeft]}>
+                    {previousSeasons.length === 0 ? (
+                      <Text style={styles.dropdownHint}>Loading rounds...</Text>
+                    ) : (
+                      previousSeasons.map((s) => (
+                        <Pressable
+                          key={s.id}
+                          onPress={() =>
+                            navigate(`/${s.year}/round/${s.season_round}`)
+                          }
+                          style={({ pressed }) => [
+                            styles.dropdownItem,
+                            pressed && styles.dropdownItemPressed,
+                          ]}
+                        >
+                          <Text style={styles.dropdownItemText}>{s.name}</Text>
+                        </Pressable>
+                      ))
+                    )}
+                    <View style={styles.dropdownDivider} />
                     <Pressable
-                      key={s.id}
-                      onPress={() =>
-                        navigate(`/${s.year}/round/${s.season_round}`)
-                      }
+                      onPress={() => navigate("/list")}
                       style={({ pressed }) => [
                         styles.dropdownItem,
                         pressed && styles.dropdownItemPressed,
                       ]}
                     >
-                      <Text style={styles.dropdownItemText}>{s.name}</Text>
+                      <Text style={styles.dropdownViewAll}>
+                        .. view all {seasons.length} ladders ..
+                      </Text>
                     </Pressable>
-                  ))
-                )}
-                <View style={styles.dropdownDivider} />
-                <Pressable
-                  onPress={() => navigate("/list")}
-                  style={({ pressed }) => [
-                    styles.dropdownItem,
-                    pressed && styles.dropdownItemPressed,
-                  ]}
-                >
-                  <Text style={styles.dropdownViewAll}>
-                    .. view all {seasons.length} ladders ..
-                  </Text>
-                </Pressable>
+                  </View>
+                ) : null}
               </View>
-            ) : null}
-          </View>
 
-          <Pressable
-            onPress={() => navigate("/stats")}
-            style={[styles.navItem, isStatsActive && styles.navItemActive]}
-          >
-            <Text style={[styles.navText, { color: headerFg }, isStatsActive && styles.navTextActive]}>
-              Stats
-            </Text>
-          </Pressable>
+              <Pressable
+                onPress={() => navigate("/stats")}
+                style={[
+                  styles.navItem,
+                  navBorderStyle,
+                  isStatsActive && styles.navItemActive,
+                ]}
+              >
+                <Text style={[styles.navText, { color: headerFg }, isStatsActive && styles.navTextActive]}>
+                  Stats
+                </Text>
+              </Pressable>
+            </>
+          )}
         </View>
 
         <View style={styles.rightCluster}>
@@ -326,7 +430,7 @@ export function DesktopNavBar() {
                   setLoginError(null);
                   setOpenMenu((prev) => (prev === "login" ? null : "login"));
                 }}
-                style={styles.navItem}
+                style={[styles.navItem, navBorderStyle]}
               >
                 <Text style={[styles.loginTriggerText, { color: headerFg }]}>Log In ▾</Text>
               </Pressable>
@@ -484,12 +588,44 @@ const styles = StyleSheet.create({
     overflow: "visible",
   },
   navItem: {
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: radii.sm,
+    borderWidth: 1,
+  },
+  navItemLightHeader: {
+    borderColor: "rgba(18, 35, 59, 0.22)",
+    backgroundColor: "rgba(255, 255, 255, 0.18)",
+  },
+  navItemDarkHeader: {
+    borderColor: "rgba(255, 255, 255, 0.28)",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
   },
   navItemActive: {
     backgroundColor: "rgba(255, 255, 255, 0.35)",
+    borderColor: "rgba(255, 255, 255, 0.6)",
+  },
+  navItemDisabled: {
+    opacity: 0.5,
+    borderStyle: "dashed",
+  },
+  tooltip: {
+    position: "absolute",
+    top: "100%",
+    left: 0,
+    marginTop: 6,
+    backgroundColor: colors.navyDark,
+    borderRadius: radii.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minWidth: 210,
+    zIndex: 1010,
+    ...cardShadow,
+  },
+  tooltipText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.white,
   },
   navText: {
     fontSize: 16,
