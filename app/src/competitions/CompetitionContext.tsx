@@ -4,6 +4,7 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -27,6 +28,7 @@ interface CompetitionContextValue {
   isLoading: boolean;
   currentCompetitionSlug: string | null;
   currentCompetition: CompetitionOut | null;
+  myCompetitorId: number | null;
   activeTheme: CompetitionTheme;
   switcherOpen: boolean;
   openSwitcher: () => void;
@@ -37,11 +39,15 @@ interface CompetitionContextValue {
 
 const CompetitionContext = createContext<CompetitionContextValue | null>(null);
 
+const LADDER_ROUTE_RE =
+  /^\/($|index$|ladder(\/|$)|current(\/|$)|list(\/|$)|enter(\/|$)|result(\/|$)|stats(\/|$)|player(\/|$)|head_to_head(\/|$)|\d{4}\/round(\/|$))/;
+
 export function CompetitionProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const pathname = usePathname() || "/";
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const [persistedSlug, setPersistedSlug] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["competitions-list", user?.id ?? "anon"],
@@ -63,10 +69,40 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
   const activeEditions = data?.active_editions ?? [];
   const hasActiveEdition = Boolean(data?.has_active_edition && activeEditions.length > 0);
 
-  const currentCompetitionSlug = useMemo(() => {
+  const { data: myCompetitorProfile } = useQuery({
+    queryKey: ["competitor-by-ladder-player", user?.player_id ?? 0, user?.id ?? "anon"],
+    enabled: Boolean(user?.player_id),
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async () => {
+      if (!user?.player_id) return null;
+      const { data, response } = await apiClient.GET(
+        "/v1/competitions/by-ladder-player/{player_id}/",
+        {
+          params: { path: { player_id: user.player_id } },
+        }
+      );
+      if (response.status === 404 || !data) return null;
+      return data;
+    },
+  });
+  const myCompetitorId = myCompetitorProfile?.competitor?.id ?? null;
+
+  const urlCompetitionSlug = useMemo(() => {
     const match = /^\/competitions\/([^/?#]+)/.exec(pathname);
     return match ? decodeURIComponent(match[1]) : null;
   }, [pathname]);
+
+  useEffect(() => {
+    if (urlCompetitionSlug) {
+      setPersistedSlug(urlCompetitionSlug);
+    } else if (LADDER_ROUTE_RE.test(pathname)) {
+      setPersistedSlug(null);
+    }
+  }, [pathname, urlCompetitionSlug]);
+
+  const currentCompetitionSlug =
+    urlCompetitionSlug ?? (LADDER_ROUTE_RE.test(pathname) ? null : persistedSlug);
 
   const currentCompetition = useMemo(() => {
     if (!currentCompetitionSlug) return null;
@@ -110,6 +146,7 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
         isLoading,
         currentCompetitionSlug,
         currentCompetition,
+        myCompetitorId,
         activeTheme,
         switcherOpen,
         openSwitcher,
