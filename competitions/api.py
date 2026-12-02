@@ -27,6 +27,7 @@ from competitions.models import (
     DrawEntrantMember,
     EditionRating,
     TournamentMatch,
+    draw_sort_key,
 )
 from competitions.privacy import (
     filter_visible_editions,
@@ -344,7 +345,7 @@ def edition_detail(request, slug: str, year: int):
     edition = _get_visible_edition_or_404(request, slug, year)
     authenticated = is_authenticated_request(request)
 
-    draws = list(
+    draws = sorted(
         edition.draws.select_related(
             "parent_draw", "champion_entrant", "runner_up_entrant"
         )
@@ -352,8 +353,8 @@ def edition_detail(request, slug: str, year: int):
             "champion_entrant__members__competitor",
             "runner_up_entrant__members__competitor",
         )
-        .annotate(matches_count=Count("matches"))
-        .order_by("is_plate", "name")
+        .annotate(matches_count=Count("matches")),
+        key=draw_sort_key,
     )
 
     draws_out = []

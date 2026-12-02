@@ -84,14 +84,20 @@ export function CompetitionSwitcherModal() {
               style={({ pressed }) => [
                 styles.optionCard,
                 isLadderActive && {
-                  borderColor: LADDER_THEME.primary,
-                  backgroundColor: colors.clubBlueSoft,
+                  borderColor: LADDER_THEME.headerBorder,
+                  backgroundColor: LADDER_THEME.accentSoft,
                 },
                 pressed && styles.pressed,
               ]}
             >
               <View
-                style={[styles.dot, { backgroundColor: LADDER_THEME.accent }]}
+                style={[
+                  styles.dot,
+                  {
+                    backgroundColor: LADDER_THEME.headerBg,
+                    borderColor: LADDER_THEME.headerBorder,
+                  },
+                ]}
               />
               <View style={styles.optionBody}>
                 <Text style={styles.optionTitle}>Singles Ladder</Text>
@@ -154,7 +160,13 @@ export function CompetitionSwitcherModal() {
                     ]}
                   >
                     <View
-                      style={[styles.dot, { backgroundColor: theme.accent }]}
+                      style={[
+                        styles.dot,
+                        {
+                          backgroundColor: theme.headerBg,
+                          borderColor: theme.headerBorder,
+                        },
+                      ]}
                     />
                     <View style={styles.optionBody}>
                       <View style={styles.titleRow}>
@@ -298,6 +310,7 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: radii.pill,
+    borderWidth: 1,
     flexShrink: 0,
   },
   optionBody: {

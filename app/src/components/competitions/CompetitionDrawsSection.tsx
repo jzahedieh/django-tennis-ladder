@@ -11,7 +11,7 @@ import type {
   RoundOut,
 } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
-import type { CompetitionTheme } from "../../theme/competitionThemes";
+import { type CompetitionTheme, sortDraws } from "../../theme/competitionThemes";
 import { colors, radii, spacing, useResponsive } from "../../theme/tokens";
 import { Badge, Card, EmptyState, ErrorState, LoadingState } from "../ui";
 import { DrawBracketCanvas } from "./DrawBracketCanvas";
@@ -33,36 +33,41 @@ export function CompetitionDrawsSection({
   const { user } = useAuth();
   const { isDesktop } = useResponsive();
 
-  const mainDraws = useMemo(
-    () => edition.draws.filter((d) => !d.is_plate),
+  const orderedDraws = useMemo(
+    () => sortDraws(edition.draws),
     [edition.draws]
   );
 
+  const mainDraws = useMemo(
+    () => orderedDraws.filter((d) => !d.is_plate),
+    [orderedDraws]
+  );
+
   const plateByParentSlug = useMemo(() => {
-    const map = new Map<string, (typeof edition.draws)[number]>();
-    for (const d of edition.draws) {
+    const map = new Map<string, (typeof orderedDraws)[number]>();
+    for (const d of orderedDraws) {
       if (d.is_plate && d.parent_draw_slug) {
         map.set(d.parent_draw_slug, d);
       }
     }
     return map;
-  }, [edition.draws]);
+  }, [orderedDraws]);
 
   const [selectedMainSlug, setSelectedMainSlug] = useState<string>(() => {
     if (initialDrawSlug) {
-      const target = edition.draws.find((d) => d.slug === initialDrawSlug);
+      const target = orderedDraws.find((d) => d.slug === initialDrawSlug);
       if (target) {
         return target.is_plate && target.parent_draw_slug
           ? target.parent_draw_slug
           : target.slug;
       }
     }
-    return mainDraws[0]?.slug ?? edition.draws[0]?.slug ?? "";
+    return mainDraws[0]?.slug ?? orderedDraws[0]?.slug ?? "";
   });
 
   const [plateMode, setPlateMode] = useState<"main" | "plate">(() => {
     if (initialDrawSlug) {
-      const target = edition.draws.find((d) => d.slug === initialDrawSlug);
+      const target = orderedDraws.find((d) => d.slug === initialDrawSlug);
       if (target?.is_plate) return "plate";
     }
     return "main";
@@ -76,7 +81,7 @@ export function CompetitionDrawsSection({
   // Sync when edition or initialDrawSlug changes
   useEffect(() => {
     if (initialDrawSlug) {
-      const target = edition.draws.find((d) => d.slug === initialDrawSlug);
+      const target = orderedDraws.find((d) => d.slug === initialDrawSlug);
       if (target) {
         setSelectedMainSlug(
           target.is_plate && target.parent_draw_slug
@@ -87,11 +92,11 @@ export function CompetitionDrawsSection({
         return;
       }
     }
-    if (!edition.draws.some((d) => d.slug === selectedMainSlug)) {
-      setSelectedMainSlug(mainDraws[0]?.slug ?? edition.draws[0]?.slug ?? "");
+    if (!orderedDraws.some((d) => d.slug === selectedMainSlug)) {
+      setSelectedMainSlug(mainDraws[0]?.slug ?? orderedDraws[0]?.slug ?? "");
       setPlateMode("main");
     }
-  }, [edition.id, edition.draws, initialDrawSlug, mainDraws, selectedMainSlug]);
+  }, [edition.id, orderedDraws, initialDrawSlug, mainDraws, selectedMainSlug]);
 
   const linkedPlate = plateByParentSlug.get(selectedMainSlug) ?? null;
   const activeDrawSlug =
@@ -142,7 +147,7 @@ export function CompetitionDrawsSection({
     return map;
   }, [drawQuery.data?.rounds]);
 
-  if (edition.draws.length === 0) {
+  if (orderedDraws.length === 0) {
     return (
       <EmptyState
         title="No Draws Yet"
@@ -182,7 +187,7 @@ export function CompetitionDrawsSection({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chipsContent}
       >
-        {(mainDraws.length > 0 ? mainDraws : edition.draws).map((d) => {
+        {(mainDraws.length > 0 ? mainDraws : orderedDraws).map((d) => {
           const active = d.slug === selectedMainSlug;
           return (
             <Pressable

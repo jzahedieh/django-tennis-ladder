@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type {
@@ -8,7 +8,7 @@ import type {
   EditionDetailOut,
   EntrantBriefOut,
 } from "../../api/types";
-import type { CompetitionTheme } from "../../theme/competitionThemes";
+import { type CompetitionTheme, sortDraws } from "../../theme/competitionThemes";
 import { colors, radii, spacing } from "../../theme/tokens";
 import { formatDate, formatDateRange } from "../../utils/dates";
 import { Badge, Button, Card, SectionHeader } from "../ui";
@@ -93,13 +93,18 @@ export function CompetitionOverviewSection({
 }) {
   const router = useRouter();
 
-  const totalMatches = edition.draws.reduce(
+  const orderedDraws = useMemo(
+    () => sortDraws(edition.draws),
+    [edition.draws]
+  );
+
+  const totalMatches = orderedDraws.reduce(
     (sum, d) => sum + (d.matches_count || 0),
     0
   );
-  const isRollOfHonourOnly = edition.draws.length > 0 && totalMatches === 0;
+  const isRollOfHonourOnly = orderedDraws.length > 0 && totalMatches === 0;
   const plateCountsByParent = new Map<string, number>();
-  for (const d of edition.draws) {
+  for (const d of orderedDraws) {
     if (d.is_plate && d.parent_draw_slug) {
       plateCountsByParent.set(
         d.parent_draw_slug,
@@ -254,7 +259,7 @@ export function CompetitionOverviewSection({
 
         <View style={styles.kpiRow}>
           <Badge
-            label={`${edition.draws.length} Draw${edition.draws.length === 1 ? "" : "s"}`}
+            label={`${orderedDraws.length} Draw${orderedDraws.length === 1 ? "" : "s"}`}
           />
           {totalMatches > 0 ? (
             <Badge label={`${totalMatches} Matches`} variant="green" />
@@ -270,11 +275,16 @@ export function CompetitionOverviewSection({
         </View>
 
         <View style={styles.heroActions}>
-          {edition.draws.length > 0 && !isRollOfHonourOnly ? (
+          {orderedDraws.length > 0 && !isRollOfHonourOnly ? (
             <Button
               label="Browse Draws →"
               size="sm"
-              onPress={() => onOpenDraw(edition.draws[0].slug)}
+              onPress={() =>
+                onOpenDraw(
+                  (orderedDraws.find((d) => d.matches_count > 0) ?? orderedDraws[0])
+                    .slug
+                )
+              }
               style={{ backgroundColor: theme.accent, borderColor: theme.accent }}
             />
           ) : null}
@@ -324,14 +334,14 @@ export function CompetitionOverviewSection({
         <Text style={styles.sectionTitle}>
           {isRollOfHonourOnly ? "Roll of Honour" : "Draws & Roll of Honour"}
         </Text>
-        {edition.draws.length === 0 ? (
+        {orderedDraws.length === 0 ? (
           <Card>
             <Text style={styles.pendingText}>
               No draws published for {edition.name} yet.
             </Text>
           </Card>
         ) : (
-          edition.draws.map(renderDrawCard)
+          orderedDraws.map(renderDrawCard)
         )}
       </View>
     </View>

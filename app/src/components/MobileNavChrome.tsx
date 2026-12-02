@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { usePathname, useRouter } from "expo-router";
+import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import React from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -24,6 +24,7 @@ interface MobileTabDef {
   icon: keyof typeof Ionicons.glyphMap;
   iconActive: keyof typeof Ionicons.glyphMap;
   accessibilityLabel?: string;
+  disabled?: boolean;
   isActive: (pathname: string) => boolean;
 }
 
@@ -82,13 +83,11 @@ const MOBILE_TABS: MobileTabDef[] = [
 export function MobileTopBar() {
   const router = useRouter();
   const pathname = usePathname();
-  const { hasActiveEdition, activeTheme, currentCompetitionSlug, openSwitcher } =
-    useCompetitions();
+  const { hasActiveEdition, activeTheme, openSwitcher } = useCompetitions();
   const showBack = !ROOT_TAB_PATHS.has(pathname || "/") && router.canGoBack();
-  const isCompetitionView = currentCompetitionSlug !== null;
-  const headerBg = isCompetitionView ? activeTheme.headerBg : colors.clubBlue;
-  const headerBorder = isCompetitionView ? activeTheme.headerBorder : "#8EA4CE";
-  const iconColor = isCompetitionView ? colors.white : colors.navyDark;
+  const headerBg = activeTheme.headerBg;
+  const headerBorder = activeTheme.headerBorder;
+  const iconColor = activeTheme.headerText;
 
   return (
     <SafeAreaView
@@ -117,7 +116,7 @@ export function MobileTopBar() {
           onPress={openSwitcher}
           style={({ pressed }) => [
             styles.logoSwitcherBtn,
-            isCompetitionView && styles.logoSwitcherBtnDark,
+            activeTheme.isDarkHeader && styles.logoSwitcherBtnDark,
             pressed && styles.pressedFade,
           ]}
           hitSlop={4}
@@ -149,24 +148,93 @@ export function MobileTopBar() {
 export function MobileBottomNav() {
   const router = useRouter();
   const pathname = usePathname() || "/";
+  const searchParams = useGlobalSearchParams<{ tab?: string }>();
+  const { activeTheme, currentCompetitionSlug, myCompetitorId } =
+    useCompetitions();
+  const isCompetitionView = currentCompetitionSlug !== null;
+  const activeTabParam = Array.isArray(searchParams.tab)
+    ? searchParams.tab[0]
+    : searchParams.tab;
+
+  const tabs: MobileTabDef[] = isCompetitionView
+    ? [
+        {
+          key: "comp-overview",
+          label: "Overview",
+          href: `/competitions/${currentCompetitionSlug}?tab=overview`,
+          icon: "home-outline",
+          iconActive: "home",
+          isActive: () =>
+            activeTabParam !== "draws" && activeTabParam !== "rules",
+        },
+        {
+          key: "comp-draws",
+          label: "Draws",
+          href: `/competitions/${currentCompetitionSlug}?tab=draws`,
+          icon: "git-branch-outline",
+          iconActive: "git-branch",
+          isActive: () => activeTabParam === "draws",
+        },
+        {
+          key: "comp-enter",
+          label: "Enter",
+          href: "",
+          icon: "add-circle-outline",
+          iconActive: "add-circle",
+          accessibilityLabel: "Enter Result (Unavailable)",
+          disabled: true,
+          isActive: () => false,
+        },
+        {
+          key: "comp-profile",
+          label: "Profile",
+          href: myCompetitorId ? `/competitor/${myCompetitorId}` : "",
+          icon: "trophy-outline",
+          iconActive: "trophy",
+          accessibilityLabel: "Competition Profile",
+          disabled: !myCompetitorId,
+          isActive: (p) => p.startsWith("/competitor/"),
+        },
+        {
+          key: "account",
+          label: "Account",
+          href: "/account",
+          icon: "person-outline",
+          iconActive: "person",
+          isActive: (p) =>
+            p.startsWith("/account") ||
+            p.startsWith("/login") ||
+            p.startsWith("/accounts") ||
+            p.startsWith("/reset-password"),
+        },
+      ]
+    : MOBILE_TABS;
+
+  const activeAccent = isCompetitionView ? activeTheme.accent : colors.navy;
 
   return (
     <SafeAreaView edges={["bottom"]} style={styles.bottomSafe}>
       <View style={styles.bottomBar}>
-        {MOBILE_TABS.map((tab) => {
-          const active = tab.isActive(pathname);
-          const color = active ? colors.navy : colors.textMuted;
+        {tabs.map((tab) => {
+          const active = !tab.disabled && tab.isActive(pathname);
+          const color = active ? activeAccent : colors.textMuted;
           return (
             <Pressable
               key={tab.key}
-              onPress={() => router.navigate(tab.href as never)}
+              disabled={tab.disabled}
+              onPress={() => {
+                if (!tab.disabled && tab.href) {
+                  router.navigate(tab.href as never);
+                }
+              }}
               style={({ pressed }) => [
                 styles.tabBtn,
-                pressed && styles.pressedFade,
+                tab.disabled && styles.tabBtnDisabled,
+                pressed && !tab.disabled && styles.pressedFade,
               ]}
               accessibilityRole="tab"
               accessibilityLabel={tab.accessibilityLabel ?? tab.label}
-              accessibilityState={{ selected: active }}
+              accessibilityState={{ selected: active, disabled: Boolean(tab.disabled) }}
             >
               <Ionicons
                 name={active ? tab.iconActive : tab.icon}
@@ -262,6 +330,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingVertical: 6,
     gap: 2,
+  },
+  tabBtnDisabled: {
+    opacity: 0.35,
   },
   tabLabel: {
     fontSize: 12,
