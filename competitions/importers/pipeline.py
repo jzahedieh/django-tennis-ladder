@@ -33,7 +33,12 @@ from competitions.normalization import (
     normalize_name,
     split_name,
 )
-from competitions.services.brookside_2026_tables import TBC_GRADE
+from competitions.services.brookside_2026_tables import (
+    BROOKSIDE_2026_NAME,
+    BROOKSIDE_2026_YEAR,
+    TBC_GRADE,
+    get_brookside_2026_tables,
+)
 from competitions.services.handicap import combine_doubles_grade
 from ladder.models import Player as LadderPlayer
 
@@ -444,6 +449,24 @@ def run_import(
                 if ed_meta.handicap_ruleset_name:
                     rs_qs = rs_qs.filter(name=ed_meta.handicap_ruleset_name)
                 ruleset = rs_qs.first()
+                if (
+                    ruleset is None
+                    and ed_meta.handicap_ruleset_year == BROOKSIDE_2026_YEAR
+                    and not ed_meta.handicap_ruleset_name
+                ):
+                    tables = get_brookside_2026_tables()
+                    ruleset, _ = HandicapRuleSet.objects.update_or_create(
+                        name=BROOKSIDE_2026_NAME,
+                        year=BROOKSIDE_2026_YEAR,
+                        defaults={
+                            "men_mixed_table_json": tables["men_mixed_table_json"],
+                            "women_table_json": tables["women_table_json"],
+                            "doubles_combined_table_json": tables[
+                                "doubles_combined_table_json"
+                            ],
+                            "notes": tables.get("notes", ""),
+                        },
+                    )
                 if ruleset is None:
                     warnings.append(
                         f"Requested HandicapRuleSet (year={ed_meta.handicap_ruleset_year}) not found."
