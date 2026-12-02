@@ -18,9 +18,9 @@ export const LADDER_THEME: CompetitionTheme = {
   id: "ladder",
   name: "Singles Ladder",
   primary: "#1D3557",
-  accent: "#1F7A4C",
-  accentSoft: "#E6F4EC",
-  badgeText: "#166534",
+  accent: "#5A79B0",
+  accentSoft: "#EBF0F8",
+  badgeText: "#1D3557",
   winGreen: "#217844",
   headerBg: "#A2B5D7",
   headerBorder: "#8EA4CE",
@@ -30,28 +30,28 @@ export const LADDER_THEME: CompetitionTheme = {
 
 export const BROOKSIDE_THEME: CompetitionTheme = {
   id: "brookside-handicap",
-  name: "Brookside Handicap",
-  primary: "#1b3352",
-  accent: "#8f3a24",
-  accentSoft: "#fbeee9",
-  badgeText: "#8f3a24",
+  name: "Brookside",
+  primary: "#8F3A24",
+  accent: "#8F3A24",
+  accentSoft: "#FBEEE9",
+  badgeText: "#7C311D",
   winGreen: "#217844",
-  headerBg: "#1b3352",
-  headerBorder: "#12233B",
+  headerBg: "#8F3A24",
+  headerBorder: "#6E2B19",
   headerText: "#FFFFFF",
   isDarkHeader: true,
 };
 
 export const SUMMER_THEME: CompetitionTheme = {
   id: "summer-club-champs",
-  name: "Summer Club Champs",
-  primary: "#184a2c",
-  accent: "#b45309",
-  accentSoft: "#fef3c7",
-  badgeText: "#92400e",
+  name: "Summer Championships",
+  primary: "#184A2C",
+  accent: "#184A2C",
+  accentSoft: "#E6F4EC",
+  badgeText: "#143D24",
   winGreen: "#217844",
-  headerBg: "#184a2c",
-  headerBorder: "#10351f",
+  headerBg: "#184A2C",
+  headerBorder: "#10351F",
   headerText: "#FFFFFF",
   isDarkHeader: true,
 };
@@ -65,9 +65,7 @@ export function getCompetitionTheme(
   const t = (competitionType ?? "").toLowerCase();
 
   if (s.includes("brookside") || t === "handicap") {
-    return accentColor && /^#/.test(accentColor)
-      ? { ...BROOKSIDE_THEME, accent: accentColor, badgeText: accentColor }
-      : BROOKSIDE_THEME;
+    return BROOKSIDE_THEME;
   }
   if (s.includes("summer") || t === "championship") {
     return SUMMER_THEME;
@@ -75,16 +73,67 @@ export function getCompetitionTheme(
   if (!s) {
     return LADDER_THEME;
   }
+  const customColor =
+    accentColor && /^#/.test(accentColor) ? accentColor : BROOKSIDE_THEME.accent;
   return {
     ...BROOKSIDE_THEME,
     id: s,
     name: s,
-    accent: accentColor && /^#/.test(accentColor) ? accentColor : BROOKSIDE_THEME.accent,
+    primary: customColor,
+    accent: customColor,
+    badgeText: customColor,
+    headerBg: customColor,
+    headerBorder: customColor,
   };
 }
 
+export interface SortableDraw {
+  id?: number | null;
+  slug?: string | null;
+  name?: string | null;
+  gender_category?: string | null;
+  is_doubles?: boolean | null;
+  is_plate?: boolean | null;
+}
+
+export function getDrawEventRank(draw: SortableDraw): number {
+  const cat = (draw.gender_category ?? "").trim().toLowerCase();
+  const isDoubles = Boolean(draw.is_doubles);
+
+  if (cat === "men") return isDoubles ? 2 : 0;
+  if (cat === "women") return isDoubles ? 3 : 1;
+  if (cat === "mixed") return isDoubles ? 4 : 5;
+
+  const text = `${draw.slug ?? ""} ${draw.name ?? ""}`.toLowerCase();
+  if (text.includes("mixed")) return 4;
+  if (text.includes("women") || text.includes("ladies")) {
+    return text.includes("double") || isDoubles ? 3 : 1;
+  }
+  if (text.includes("men")) {
+    return text.includes("double") || isDoubles ? 2 : 0;
+  }
+  return isDoubles ? 7 : 6;
+}
+
+export function sortDraws<T extends SortableDraw>(draws: readonly T[]): T[] {
+  return [...draws].sort((a, b) => {
+    const plateDiff = (a.is_plate ? 1 : 0) - (b.is_plate ? 1 : 0);
+    if (plateDiff !== 0) return plateDiff;
+
+    const rankDiff = getDrawEventRank(a) - getDrawEventRank(b);
+    if (rankDiff !== 0) return rankDiff;
+
+    const nameA = (a.name ?? "").toLowerCase();
+    const nameB = (b.name ?? "").toLowerCase();
+    if (nameA < nameB) return -1;
+    if (nameA > nameB) return 1;
+
+    return (a.id ?? 0) - (b.id ?? 0);
+  });
+}
+
 export function formatHandicapPoints(points: number): string {
-  if (points === 0) return "Scr";
+  if (points === 0) return "0";
   return points > 0 ? `+${points}` : `${points}`;
 }
 

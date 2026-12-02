@@ -82,6 +82,37 @@ class SeedCompetitionsDevTests(TestCase):
         )
         self.assertEqual(Competitor.objects.filter(is_anonymized=True).count(), 1)
 
+        # Verify competition names and canonical draw ordering
+        self.assertEqual(
+            set(Competition.objects.values_list("name", flat=True)),
+            {"Brookside", "Summer Championships"},
+        )
+        self.assertEqual(
+            CompetitionEdition.objects.get(
+                competition__slug="brookside-handicap", year=2026
+            ).name,
+            "Brookside 2026",
+        )
+        self.assertEqual(
+            CompetitionEdition.objects.get(
+                competition__slug="summer-club-champs", year=2026
+            ).name,
+            "Summer Championships 2026",
+        )
+        ed_res = self.client.get("/v1/competitions/brookside-handicap/2026/")
+        self.assertEqual(ed_res.status_code, 200)
+        self.assertEqual(
+            [d["slug"] for d in ed_res.json()["draws"]],
+            [
+                "mens-singles",
+                "womens-singles",
+                "mens-doubles",
+                "womens-doubles",
+                "mixed-doubles",
+                "mens-singles-plate",
+            ],
+        )
+
     @override_settings(DEBUG=True)
     def test_runs_when_debug_true_without_force(self):
         out = StringIO()

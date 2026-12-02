@@ -82,13 +82,11 @@ const MOBILE_TABS: MobileTabDef[] = [
 export function MobileTopBar() {
   const router = useRouter();
   const pathname = usePathname();
-  const { hasActiveEdition, activeTheme, currentCompetitionSlug, openSwitcher } =
-    useCompetitions();
+  const { hasActiveEdition, activeTheme, openSwitcher } = useCompetitions();
   const showBack = !ROOT_TAB_PATHS.has(pathname || "/") && router.canGoBack();
-  const isCompetitionView = currentCompetitionSlug !== null;
-  const headerBg = isCompetitionView ? activeTheme.headerBg : colors.clubBlue;
-  const headerBorder = isCompetitionView ? activeTheme.headerBorder : "#8EA4CE";
-  const iconColor = isCompetitionView ? colors.white : colors.navyDark;
+  const headerBg = activeTheme.headerBg;
+  const headerBorder = activeTheme.headerBorder;
+  const iconColor = activeTheme.headerText;
 
   return (
     <SafeAreaView
@@ -117,7 +115,7 @@ export function MobileTopBar() {
           onPress={openSwitcher}
           style={({ pressed }) => [
             styles.logoSwitcherBtn,
-            isCompetitionView && styles.logoSwitcherBtnDark,
+            activeTheme.isDarkHeader && styles.logoSwitcherBtnDark,
             pressed && styles.pressedFade,
           ]}
           hitSlop={4}

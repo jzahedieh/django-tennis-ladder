@@ -109,10 +109,8 @@ export default function CompetitionHubScreen() {
   }, [slug, paramTab]);
 
   useEffect(() => {
-    if (paramDraw) {
-      setFocusedDrawSlug(paramDraw);
-    }
-  }, [paramDraw]);
+    setFocusedDrawSlug(paramDraw);
+  }, [slug, paramDraw]);
 
   const editionQuery = useQuery({
     queryKey: [
