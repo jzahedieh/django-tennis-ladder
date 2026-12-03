@@ -23,25 +23,25 @@ import {
 } from "../../src/theme/competitionThemes";
 import { cardShadow, colors, radii, spacing } from "../../src/theme/tokens";
 
-function paramNum(v: string | string[] | undefined): number {
+function paramStr(v: string | string[] | undefined): string {
   const s = Array.isArray(v) ? v[0] : v;
-  return Number(s || 0);
+  return (s || "").trim();
 }
 
 export default function CompetitorProfileScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const params = useLocalSearchParams<{ id: string }>();
-  const competitorId = paramNum(params.id);
+  const competitorKey = paramStr(params.id);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["competitor-profile", competitorId, user?.id ?? "anon"],
-    enabled: competitorId > 0,
+    queryKey: ["competitor-profile", competitorKey, user?.id ?? "anon"],
+    enabled: Boolean(competitorKey),
     queryFn: async () => {
       const { data, error } = await apiClient.GET(
         "/v1/competitions/competitors/{competitor_id}/",
         {
-          params: { path: { competitor_id: competitorId } },
+          params: { path: { competitor_id: competitorKey } },
         }
       );
       if (error || !data) {
@@ -133,7 +133,7 @@ export default function CompetitorProfileScreen() {
             variant="secondary"
             size="sm"
             onPress={() =>
-              router.push(`/player/${competitor.ladder_player_id!}` as never)
+              router.push(`/player/${competitor.ladder_player_slug || competitor.ladder_player_id!}` as never)
             }
             style={{ alignSelf: "flex-start" }}
           />
@@ -177,7 +177,7 @@ export default function CompetitorProfileScreen() {
               key={`${h.competition_slug}-${h.year}-${h.draw_slug}-${idx}`}
               onPress={() =>
                 router.push(
-                  `/competitions/${h.competition_slug}?year=${h.year}&tab=draws&draw=${h.draw_slug}` as never
+                  `/competitions/${h.competition_slug}/${h.year}/${h.draw_slug}` as never
                 )
               }
               style={[
@@ -225,7 +225,7 @@ export default function CompetitorProfileScreen() {
                 {r.partner ? (
                   <Pressable
                     onPress={() =>
-                      router.push(`/competitor/${r.partner!.id}` as never)
+                      router.push(`/competitor/${r.partner!.slug || r.partner!.id}` as never)
                     }
                   >
                     <Text style={styles.partnerLink}>
@@ -272,7 +272,7 @@ export default function CompetitorProfileScreen() {
             >
               <Pressable
                 onPress={() =>
-                  router.push(`/competitor/${p.partner.id}` as never)
+                  router.push(`/competitor/${p.partner.slug || p.partner.id}` as never)
                 }
                 style={{ flex: 1 }}
               >
@@ -308,7 +308,7 @@ export default function CompetitorProfileScreen() {
                 key={`${item.draw_id}-${idx}`}
                 onPress={() =>
                   router.push(
-                    `/competitions/${item.competition_slug}?year=${item.year}&tab=draws&draw=${item.draw_slug}` as never
+                    `/competitions/${item.competition_slug}/${item.year}/${item.draw_slug}` as never
                   )
                 }
                 style={[

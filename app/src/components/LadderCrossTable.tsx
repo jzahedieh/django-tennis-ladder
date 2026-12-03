@@ -197,7 +197,7 @@ export function LadderCrossTable({
               </View>
 
               <Pressable
-                onPress={() => router.push(`/player/${row.player_id}`)}
+                onPress={() => router.push(`/player/${row.player_slug || row.player_id}` as never)}
                 style={[styles.desktopNameCell, borderStyle]}
               >
                 <Text
@@ -257,8 +257,8 @@ export function LadderCrossTable({
                     }
                     onPress={() =>
                       onPressCell({
-                        playerId: row.player_id,
-                        opponentId: colRow.player_id,
+                        playerId: row.player_slug || String(row.player_id),
+                        opponentId: colRow.player_slug || String(colRow.player_id),
                         title: `${row.player_name} vs ${colRow.player_name}`,
                       })
                     }
@@ -347,8 +347,8 @@ export function LadderCrossTable({
         onPress={() => {
           if (closeBeforeAction) setLandscapeOpen(false);
           onPressCell({
-            playerId: row.player_id,
-            opponentId: colRow.player_id,
+            playerId: row.player_slug || String(row.player_id),
+            opponentId: colRow.player_slug || String(colRow.player_id),
             title: `${row.player_name} vs ${colRow.player_name}`,
           });
         }}
@@ -400,7 +400,7 @@ export function LadderCrossTable({
             key={row.player_id}
             onPress={() => {
               if (closeBeforeAction) setLandscapeOpen(false);
-              router.push(`/player/${row.player_id}`);
+              router.push(`/player/${row.player_slug || row.player_id}` as never);
             }}
             style={[
               styles.stickyNameCell,

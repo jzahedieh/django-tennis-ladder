@@ -21,9 +21,9 @@ import {
 import { cardShadow, colors, radii, spacing, useResponsive } from "../../src/theme/tokens";
 import { formatDate } from "../../src/utils/dates";
 
-function paramNum(v: string | string[] | undefined): number {
+function paramStr(v: string | string[] | undefined): string {
   const s = Array.isArray(v) ? v[0] : v;
-  return Number(s || 0);
+  return (s || "").trim();
 }
 
 export default function PlayerProfileScreen() {
@@ -31,7 +31,7 @@ export default function PlayerProfileScreen() {
   const { user } = useAuth();
   const { isDesktop } = useResponsive();
   const params = useLocalSearchParams<{ id: string }>();
-  const playerId = paramNum(params.id);
+  const playerSlug = paramStr(params.id);
 
   const [h2hTarget, setH2HTarget] = useState<H2HTarget | null>(null);
   const [h2hFilter, setH2hFilter] = useState("");
@@ -39,11 +39,11 @@ export default function PlayerProfileScreen() {
   const [histLimit, setHistLimit] = useState(10);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["player-profile", playerId, user?.id ?? "anon"],
-    enabled: playerId > 0,
+    queryKey: ["player-profile", playerSlug, user?.id ?? "anon"],
+    enabled: Boolean(playerSlug),
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/v1/players/{player_id}/", {
-        params: { path: { player_id: playerId } },
+        params: { path: { player_id: playerSlug } },
       });
       if (error || !data) {
         throw new Error(extractApiError(error, "Player not found."));
@@ -173,7 +173,7 @@ export default function PlayerProfileScreen() {
       </View>
 
       {/* Club Competitions (hidden silently if player has no tournament history) */}
-      <PlayerCompetitionsCard playerId={playerId} />
+      <PlayerCompetitionsCard playerId={data.player_id} />
 
       {/* Insights & Highlights (3 cards matching mobile/desktop web) */}
       {insights.has_matches ? (
@@ -191,8 +191,8 @@ export default function PlayerProfileScreen() {
                     key={`${m.date_added}-${idx}`}
                     onPress={() =>
                       setH2HTarget({
-                        playerId,
-                        opponentId: m.opponent_id,
+                        playerId: data.player_slug || playerSlug,
+                        opponentId: m.opponent_slug || String(m.opponent_id),
                         title: `${data.player_name} vs ${m.opponent_name}`,
                       })
                     }
@@ -320,8 +320,8 @@ export default function PlayerProfileScreen() {
               pillVariant="neutral"
               onPress={(rival) =>
                 setH2HTarget({
-                  playerId,
-                  opponentId: rival.opponent_id,
+                  playerId: data.player_slug || playerSlug,
+                  opponentId: rival.opponent_slug || String(rival.opponent_id),
                   title: `${data.player_name} vs ${rival.opponent_name}`,
                 })
               }
@@ -332,8 +332,8 @@ export default function PlayerProfileScreen() {
               pillVariant="green"
               onPress={(rival) =>
                 setH2HTarget({
-                  playerId,
-                  opponentId: rival.opponent_id,
+                  playerId: data.player_slug || playerSlug,
+                  opponentId: rival.opponent_slug || String(rival.opponent_id),
                   title: `${data.player_name} vs ${rival.opponent_name}`,
                 })
               }
@@ -344,8 +344,8 @@ export default function PlayerProfileScreen() {
               pillVariant="neutral"
               onPress={(rival) =>
                 setH2HTarget({
-                  playerId,
-                  opponentId: rival.opponent_id,
+                  playerId: data.player_slug || playerSlug,
+                  opponentId: rival.opponent_slug || String(rival.opponent_id),
                   title: `${data.player_name} vs ${rival.opponent_name}`,
                 })
               }
@@ -402,7 +402,7 @@ export default function PlayerProfileScreen() {
                 ]}
               >
                 <Pressable
-                  onPress={() => router.push(`/player/${h.opponent_id}`)}
+                  onPress={() => router.push(`/player/${h.opponent_slug || h.opponent_id}` as never)}
                   style={{ flex: 1 }}
                 >
                   <Text style={styles.h2hName} numberOfLines={2}>
@@ -412,8 +412,8 @@ export default function PlayerProfileScreen() {
                 <Pressable
                   onPress={() =>
                     setH2HTarget({
-                      playerId,
-                      opponentId: h.opponent_id,
+                      playerId: data.player_slug || playerSlug,
+                      opponentId: h.opponent_slug || String(h.opponent_id),
                       title: `${data.player_name} vs ${h.opponent_name}`,
                     })
                   }

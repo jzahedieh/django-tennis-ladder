@@ -29,6 +29,7 @@ interface CompetitionContextValue {
   currentCompetitionSlug: string | null;
   currentCompetition: CompetitionOut | null;
   myCompetitorId: number | null;
+  myCompetitorSlug: string | null;
   activeTheme: CompetitionTheme;
   switcherOpen: boolean;
   openSwitcher: () => void;
@@ -87,6 +88,7 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
     },
   });
   const myCompetitorId = myCompetitorProfile?.competitor?.id ?? null;
+  const myCompetitorSlug = myCompetitorProfile?.competitor?.slug || null;
 
   const urlCompetitionSlug = useMemo(() => {
     const match = /^\/competitions\/([^/?#]+)/.exec(pathname);
@@ -147,6 +149,7 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
         currentCompetitionSlug,
         currentCompetition,
         myCompetitorId,
+        myCompetitorSlug,
         activeTheme,
         switcherOpen,
         openSwitcher,

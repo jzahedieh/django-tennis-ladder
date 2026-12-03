@@ -531,7 +531,8 @@ export function BrooksideRulesSection({
             <View style={styles.rankingsList}>
               {filteredRankings.map((entry, idx) => {
                 const isTbc = entry.grade === "TBC";
-                const singleCompId = entry.competitor?.id ?? null;
+                const singleCompKey =
+                  entry.competitor?.slug || entry.competitor?.id || null;
 
                 return (
                   <View
@@ -548,7 +549,7 @@ export function BrooksideRulesSection({
                           <Pressable
                             onPress={() =>
                               router.push(
-                                `/competitor/${entry.competitor_a!.id}` as never
+                                `/competitor/${entry.competitor_a!.slug || entry.competitor_a!.id}` as never
                               )
                             }
                           >
@@ -564,7 +565,7 @@ export function BrooksideRulesSection({
                           <Pressable
                             onPress={() =>
                               router.push(
-                                `/competitor/${entry.competitor_b!.id}` as never
+                                `/competitor/${entry.competitor_b!.slug || entry.competitor_b!.id}` as never
                               )
                             }
                           >
@@ -574,10 +575,10 @@ export function BrooksideRulesSection({
                           </Pressable>
                         ) : null}
                       </View>
-                    ) : singleCompId !== null ? (
+                    ) : singleCompKey !== null ? (
                       <Pressable
                         onPress={() =>
-                          router.push(`/competitor/${singleCompId}` as never)
+                          router.push(`/competitor/${singleCompKey}` as never)
                         }
                         style={{ flex: 1 }}
                       >

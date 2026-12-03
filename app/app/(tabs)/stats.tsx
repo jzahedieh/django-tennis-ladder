@@ -286,7 +286,7 @@ export default function ClubStatsScreen() {
           renderRow={(row, rank, isLast) => (
             <Pressable
               key={row.player_id}
-              onPress={() => router.push(`/player/${row.player_id}`)}
+              onPress={() => router.push(`/player/${row.player_slug || row.player_id}` as never)}
               style={[styles.tr, isLast && styles.trLast]}
             >
               <Text style={styles.rankCell}>{rank}</Text>
@@ -327,7 +327,7 @@ export default function ClubStatsScreen() {
           renderRow={(row, rank, isLast) => (
             <Pressable
               key={row.player_id}
-              onPress={() => router.push(`/player/${row.player_id}`)}
+              onPress={() => router.push(`/player/${row.player_slug || row.player_id}` as never)}
               style={[styles.tr, isLast && styles.trLast]}
             >
               <Text style={styles.rankCell}>{rank}</Text>
@@ -368,7 +368,7 @@ export default function ClubStatsScreen() {
           renderRow={(row, rank, isLast) => (
             <Pressable
               key={row.player_id}
-              onPress={() => router.push(`/player/${row.player_id}`)}
+              onPress={() => router.push(`/player/${row.player_slug || row.player_id}` as never)}
               style={[styles.tr, isLast && styles.trLast]}
             >
               <Text style={styles.rankCell}>{rank}</Text>
@@ -406,7 +406,7 @@ export default function ClubStatsScreen() {
           renderRow={(row, rank, isLast) => (
             <Pressable
               key={row.player_id}
-              onPress={() => router.push(`/player/${row.player_id}`)}
+              onPress={() => router.push(`/player/${row.player_slug || row.player_id}` as never)}
               style={[styles.tr, isLast && styles.trLast]}
             >
               <Text style={styles.rankCell}>{rank}</Text>
@@ -457,7 +457,7 @@ export default function ClubStatsScreen() {
           renderRow={(row, rank, isLast) => (
             <Pressable
               key={row.player_id}
-              onPress={() => router.push(`/player/${row.player_id}`)}
+              onPress={() => router.push(`/player/${row.player_slug || row.player_id}` as never)}
               style={[styles.tr, isLast && styles.trLast]}
             >
               <Text style={styles.rankCell}>{rank}</Text>
@@ -504,8 +504,8 @@ export default function ClubStatsScreen() {
                 key={`${row.player_a_id}-${row.player_b_id}`}
                 onPress={() =>
                   setH2HTarget({
-                    playerId: row.player_a_id,
-                    opponentId: row.player_b_id,
+                    playerId: row.player_a_slug || String(row.player_a_id),
+                    opponentId: row.player_b_slug || String(row.player_b_id),
                     title: `${row.player_a_name} vs ${row.player_b_name}`,
                   })
                 }
@@ -561,7 +561,7 @@ export default function ClubStatsScreen() {
             >
               <Text style={styles.rankCell}>{rank}</Text>
               <View style={{ flex: 1 }}>
-                <Pressable onPress={() => router.push(`/player/${row.player_id}`)}>
+                <Pressable onPress={() => router.push(`/player/${row.player_slug || row.player_id}` as never)}>
                   <Text style={styles.playerLink} numberOfLines={1}>
                     {row.player_name}
                   </Text>

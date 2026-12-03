@@ -192,7 +192,7 @@ export default function AccountScreen() {
                 label="My Profile"
                 variant="secondary"
                 size="sm"
-                onPress={() => router.push(`/player/${data.player_id}`)}
+                onPress={() => router.push(`/player/${data.player_slug || data.player_id}` as never)}
               />
             ) : null}
             <Button

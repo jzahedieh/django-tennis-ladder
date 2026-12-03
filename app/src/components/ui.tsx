@@ -280,8 +280,8 @@ export function RecentResultsList({
   matches: RecentMatchOut[];
   showDivisionBadge?: boolean;
   onSelectH2H: (target: {
-    playerId: number;
-    opponentId: number;
+    playerId: string;
+    opponentId: string;
     title?: string;
   }) => void;
 }) {
@@ -313,7 +313,7 @@ export function RecentResultsList({
               ) : null}
               <Text style={styles.recentPlayersLine} numberOfLines={1}>
                 <Text
-                  onPress={() => router.push(`/player/${m.winner_id}`)}
+                  onPress={() => router.push(`/player/${m.winner_slug || m.winner_id}` as never)}
                   style={styles.recentWinnerName}
                 >
                   {m.winner_name}
@@ -322,7 +322,7 @@ export function RecentResultsList({
                   {m.is_incomplete ? "vs" : "def."}
                 </Text>{" "}
                 <Text
-                  onPress={() => router.push(`/player/${m.loser_id}`)}
+                  onPress={() => router.push(`/player/${m.loser_slug || m.loser_id}` as never)}
                   style={
                     m.is_incomplete
                       ? styles.recentWinnerName
@@ -339,8 +339,8 @@ export function RecentResultsList({
           <Pressable
             onPress={() =>
               onSelectH2H({
-                playerId: m.winner_id,
-                opponentId: m.loser_id,
+                playerId: m.winner_slug || String(m.winner_id),
+                opponentId: m.loser_slug || String(m.loser_id),
                 title: `${m.winner_name} vs ${m.loser_name}`,
               })
             }

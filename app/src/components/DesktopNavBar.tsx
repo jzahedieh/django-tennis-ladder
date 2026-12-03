@@ -38,6 +38,7 @@ export function DesktopNavBar() {
     currentCompetitionSlug,
     currentCompetition,
     myCompetitorId,
+    myCompetitorSlug,
     openSwitcher,
   } = useCompetitions();
   const isCompetitionView = currentCompetitionSlug !== null;
@@ -87,8 +88,10 @@ export function DesktopNavBar() {
   const isEnterActive =
     pathname.startsWith("/result/entry") || pathname === "/enter";
   const isStatsActive = pathname.startsWith("/stats");
+  const myCompetitorKey = myCompetitorSlug ?? (myCompetitorId ? String(myCompetitorId) : null);
   const isCompProfileActive = Boolean(
-    myCompetitorId && pathname === `/competitor/${myCompetitorId}`
+    (myCompetitorSlug && pathname === `/competitor/${myCompetitorSlug}`) ||
+      (myCompetitorId && pathname === `/competitor/${myCompetitorId}`)
   );
   const headerFg = activeTheme.headerText;
   const headerSubFg = activeTheme.isDarkHeader
@@ -223,8 +226,8 @@ export function DesktopNavBar() {
                   }
                   accessibilityState={{ disabled: !myCompetitorId }}
                   onPress={() => {
-                    if (myCompetitorId) {
-                      navigate(`/competitor/${myCompetitorId}`);
+                    if (myCompetitorKey) {
+                      navigate(`/competitor/${myCompetitorKey}`);
                     }
                   }}
                   style={[
@@ -401,7 +404,7 @@ export function DesktopNavBar() {
                   </Pressable>
                   {user.player_id ? (
                     <Pressable
-                      onPress={() => navigate(`/player/${user.player_id}`)}
+                      onPress={() => navigate(`/player/${user.player_slug || user.player_id}`)}
                       style={({ pressed }) => [
                         styles.dropdownItem,
                         pressed && styles.dropdownItemPressed,

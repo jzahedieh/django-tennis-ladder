@@ -20,7 +20,7 @@ function EntrantNamesLinks({
 }: {
   entrant: EntrantBriefOut;
   bold?: boolean;
-  onPressCompetitor: (competitorId: number) => void;
+  onPressCompetitor: (competitorKey: string | number) => void;
 }) {
   if (entrant.members.length === 0) {
     return (
@@ -39,7 +39,7 @@ function EntrantNamesLinks({
         <React.Fragment key={`${m.slot}-${m.display_name}`}>
           {idx > 0 ? <Text style={styles.ampText}> &amp; </Text> : null}
           {m.competitor_id !== null && m.competitor_id !== undefined ? (
-            <Pressable onPress={() => onPressCompetitor(m.competitor_id!)}>
+            <Pressable onPress={() => onPressCompetitor(m.competitor_slug || m.competitor_id!)}>
               <Text
                 style={[
                   styles.honourName,
