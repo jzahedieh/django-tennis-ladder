@@ -22,11 +22,13 @@ export function CompetitionDrawsSection({
   edition,
   theme,
   initialDrawSlug,
+  onDrawChange,
   onJumpToFormula,
 }: {
   edition: EditionDetailOut;
   theme: CompetitionTheme;
   initialDrawSlug?: string | null;
+  onDrawChange?: (drawSlug: string) => void;
   onJumpToFormula: (tableUsed: string, rowKey: string) => void;
 }) {
   const router = useRouter();
@@ -116,6 +118,12 @@ export function CompetitionDrawsSection({
   const activeDrawSlug =
     plateMode === "plate" && linkedPlate ? linkedPlate.slug : selectedMainSlug;
 
+  useEffect(() => {
+    if (activeDrawSlug && orderedDraws.some((d) => d.slug === activeDrawSlug)) {
+      onDrawChange?.(activeDrawSlug);
+    }
+  }, [activeDrawSlug, orderedDraws, onDrawChange]);
+
   const drawQuery = useQuery({
     queryKey: [
       "competition-draw",
@@ -181,7 +189,7 @@ export function CompetitionDrawsSection({
           <React.Fragment key={`${m.slot}-${m.display_name}`}>
             {idx > 0 ? <Text style={styles.rohAmp}> &amp; </Text> : null}
             {m.competitor_id !== null && m.competitor_id !== undefined ? (
-              <Pressable onPress={() => router.push(`/competitor/${m.competitor_id!}`)}>
+              <Pressable onPress={() => router.push(`/competitor/${m.competitor_slug || m.competitor_id!}` as never)}>
                 <Text style={[styles.rohVal, styles.rohLink]}>{m.display_name}</Text>
               </Pressable>
             ) : (

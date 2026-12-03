@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -11,12 +11,12 @@ import {
   View,
 } from "react-native";
 
-import { apiClient, extractApiError } from "../../../src/api/client";
-import { useAuth } from "../../../src/auth/AuthContext";
-import { useCompetitions } from "../../../src/competitions/CompetitionContext";
-import { BrooksideRulesSection } from "../../../src/components/competitions/BrooksideRulesSection";
-import { CompetitionDrawsSection } from "../../../src/components/competitions/CompetitionDrawsSection";
-import { CompetitionOverviewSection } from "../../../src/components/competitions/CompetitionOverviewSection";
+import { apiClient, extractApiError } from "../../src/api/client";
+import { useAuth } from "../../src/auth/AuthContext";
+import { useCompetitions } from "../../src/competitions/CompetitionContext";
+import { BrooksideRulesSection } from "../../src/components/competitions/BrooksideRulesSection";
+import { CompetitionDrawsSection } from "../../src/components/competitions/CompetitionDrawsSection";
+import { CompetitionOverviewSection } from "../../src/components/competitions/CompetitionOverviewSection";
 import {
   Badge,
   Card,
@@ -24,9 +24,9 @@ import {
   ErrorState,
   LoadingState,
   PageScroll,
-} from "../../../src/components/ui";
-import { getCompetitionTheme } from "../../../src/theme/competitionThemes";
-import { colors, radii, spacing } from "../../../src/theme/tokens";
+} from "../../src/components/ui";
+import { getCompetitionTheme } from "../../src/theme/competitionThemes";
+import { colors, radii, spacing } from "../../src/theme/tokens";
 
 type HubTab = "overview" | "draws" | "rules";
 
@@ -36,10 +36,11 @@ function paramStr(v: string | string[] | undefined): string | null {
 }
 
 export default function CompetitionHubScreen() {
+  const router = useRouter();
   const { user } = useAuth();
   const { competitions } = useCompetitions();
   const params = useLocalSearchParams<{
-    slug: string;
+    path?: string | string[];
     year?: string;
     tab?: string;
     draw?: string;
@@ -47,11 +48,25 @@ export default function CompetitionHubScreen() {
     highlightRow?: string;
   }>();
 
-  const slug = paramStr(params.slug) ?? "";
-  const paramYearStr = paramStr(params.year);
+  const pathSegments = useMemo(() => {
+    const raw = params.path;
+    const arr = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    return arr
+      .flatMap((seg) => seg.split("/"))
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }, [params.path]);
+
+  const slug = pathSegments[0] ? decodeURIComponent(pathSegments[0]) : "";
+  const rawPathYear = pathSegments[1] ? decodeURIComponent(pathSegments[1]) : null;
+  const pathYearStr = rawPathYear && /^\d{4}$/.test(rawPathYear) ? rawPathYear : null;
+  const pathDraw = pathSegments[2] ? decodeURIComponent(pathSegments[2]) : null;
+
+  const queryYearStr = paramStr(params.year);
+  const paramYearStr = pathYearStr ?? queryYearStr;
   const paramYear = paramYearStr ? Number(paramYearStr) : null;
-  const paramTab = paramStr(params.tab);
-  const paramDraw = paramStr(params.draw);
+  const paramDraw = pathDraw ?? paramStr(params.draw);
+  const paramTab = pathDraw ? "draws" : paramStr(params.tab);
 
   const compMeta = useMemo(
     () => competitions.find((c) => c.slug === slug) ?? null,
@@ -77,7 +92,7 @@ export default function CompetitionHubScreen() {
   const [yearPickerOpen, setYearPickerOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState<HubTab>(() => {
-    if (paramTab === "draws") return "draws";
+    if (paramTab === "draws" || paramDraw) return "draws";
     if (paramTab === "rules") return "rules";
     return "overview";
   });
@@ -97,20 +112,93 @@ export default function CompetitionHubScreen() {
   );
   const [deepLinkNonce, setDeepLinkNonce] = useState(0);
 
-  // Reset selected year & tabs when switching competitions or URL query params
+  const buildCompetitionUrl = useCallback(
+    (
+      year: number,
+      tab: HubTab,
+      drawSlug?: string | null,
+      extraQuery?: { formulaTable?: string | null; highlightRow?: string | null }
+    ) => {
+      const encodedSlug = encodeURIComponent(slug);
+      let base = `/competitions/${encodedSlug}/${year}`;
+      const query = new URLSearchParams();
+
+      if (tab === "draws") {
+        if (drawSlug) {
+          base = `${base}/${encodeURIComponent(drawSlug)}`;
+        } else {
+          query.set("tab", "draws");
+        }
+      } else if (tab === "rules") {
+        query.set("tab", "rules");
+        if (extraQuery?.formulaTable) {
+          query.set("formulaTable", extraQuery.formulaTable);
+        }
+        if (extraQuery?.highlightRow) {
+          query.set("highlightRow", extraQuery.highlightRow);
+        }
+      }
+
+      const qs = query.toString();
+      return qs ? `${base}?${qs}` : base;
+    },
+    [slug]
+  );
+
+  const replaceUrl = useCallback(
+    (
+      year: number | null,
+      tab: HubTab,
+      drawSlug?: string | null,
+      extraQuery?: { formulaTable?: string | null; highlightRow?: string | null }
+    ) => {
+      if (!slug || !year) return;
+      router.replace(buildCompetitionUrl(year, tab, drawSlug, extraQuery) as never);
+    },
+    [slug, router, buildCompetitionUrl]
+  );
+
+  // Reset selected year & tabs when switching competitions or URL params
   useEffect(() => {
     setSelectedYear(defaultYear);
   }, [slug, defaultYear]);
 
   useEffect(() => {
-    if (paramTab === "draws") setActiveTab("draws");
+    if (paramTab === "draws" || paramDraw) setActiveTab("draws");
     else if (paramTab === "rules") setActiveTab("rules");
     else setActiveTab("overview");
-  }, [slug, paramTab]);
+  }, [slug, paramTab, paramDraw]);
 
   useEffect(() => {
     setFocusedDrawSlug(paramDraw);
   }, [slug, paramDraw]);
+
+  // Canonicalize URLs missing the year segment or using legacy ?year= / ?draw= query params
+  useEffect(() => {
+    if (!slug || !selectedYear) return;
+    const needsCanonicalize =
+      !pathYearStr ||
+      Number(pathYearStr) !== selectedYear ||
+      Boolean(queryYearStr) ||
+      Boolean(paramStr(params.draw));
+    if (!needsCanonicalize) return;
+
+    replaceUrl(selectedYear, activeTab, focusedDrawSlug, {
+      formulaTable: highlightTable,
+      highlightRow: highlightRowKey,
+    });
+  }, [
+    slug,
+    selectedYear,
+    pathYearStr,
+    queryYearStr,
+    params.draw,
+    activeTab,
+    focusedDrawSlug,
+    highlightTable,
+    highlightRowKey,
+    replaceUrl,
+  ]);
 
   const editionQuery = useQuery({
     queryKey: [
@@ -150,13 +238,40 @@ export default function CompetitionHubScreen() {
   useEffect(() => {
     if (edition && !edition.has_handicap_ruleset && activeTab === "rules") {
       setActiveTab("overview");
+      replaceUrl(selectedYear, "overview", null);
     }
-  }, [edition, activeTab]);
+  }, [edition, activeTab, selectedYear, replaceUrl]);
+
+  const handleSelectTab = (tab: HubTab) => {
+    setActiveTab(tab);
+    if (tab === "draws") {
+      replaceUrl(selectedYear, "draws", focusedDrawSlug);
+    } else if (tab === "rules") {
+      replaceUrl(selectedYear, "rules", null, {
+        formulaTable: highlightTable,
+        highlightRow: highlightRowKey,
+      });
+    } else {
+      setFocusedDrawSlug(null);
+      replaceUrl(selectedYear, "overview", null);
+    }
+  };
 
   const handleOpenDraw = (drawSlug: string) => {
     setFocusedDrawSlug(drawSlug);
     setActiveTab("draws");
+    replaceUrl(selectedYear, "draws", drawSlug);
   };
+
+  const handleDrawChange = useCallback(
+    (drawSlug: string) => {
+      if (activeTab !== "draws") return;
+      if (pathDraw === drawSlug && focusedDrawSlug === drawSlug) return;
+      setFocusedDrawSlug(drawSlug);
+      replaceUrl(selectedYear, "draws", drawSlug);
+    },
+    [activeTab, pathDraw, focusedDrawSlug, selectedYear, replaceUrl]
+  );
 
   const handleJumpToFormula = (tableUsed: string, rowKey: string) => {
     setRulesSubTab("formulas");
@@ -164,6 +279,10 @@ export default function CompetitionHubScreen() {
     setHighlightRowKey(rowKey);
     setDeepLinkNonce((n) => n + 1);
     setActiveTab("rules");
+    replaceUrl(selectedYear, "rules", null, {
+      formulaTable: tableUsed,
+      highlightRow: rowKey,
+    });
   };
 
   return (
@@ -218,7 +337,7 @@ export default function CompetitionHubScreen() {
               return (
                 <Pressable
                   key={t.id}
-                  onPress={() => setActiveTab(t.id)}
+                  onPress={() => handleSelectTab(t.id)}
                   style={[
                     styles.tabBtn,
                     active && {
@@ -268,6 +387,7 @@ export default function CompetitionHubScreen() {
                   setRulesSubTab("calculator");
                   setDeepLinkNonce((n) => n + 1);
                   setActiveTab("rules");
+                  replaceUrl(selectedYear, "rules");
                 }
               : undefined
           }
@@ -277,6 +397,7 @@ export default function CompetitionHubScreen() {
           edition={edition}
           theme={theme}
           initialDrawSlug={focusedDrawSlug}
+          onDrawChange={handleDrawChange}
           onJumpToFormula={handleJumpToFormula}
         />
       ) : (
@@ -325,6 +446,7 @@ export default function CompetitionHubScreen() {
                       setSelectedYear(ed.year);
                       setFocusedDrawSlug(null);
                       setYearPickerOpen(false);
+                      replaceUrl(ed.year, activeTab, null);
                     }}
                     style={[
                       styles.yearOptionRow,

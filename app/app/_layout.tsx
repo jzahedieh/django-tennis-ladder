@@ -46,7 +46,7 @@ function RootShell() {
             options={{ title: "Head-to-Head" }}
           />
           <Stack.Screen
-            name="competitions/[slug]/index"
+            name="competitions/[...path]"
             options={{ title: "Competition" }}
           />
           <Stack.Screen
