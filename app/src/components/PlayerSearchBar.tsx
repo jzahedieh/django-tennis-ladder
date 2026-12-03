@@ -53,7 +53,7 @@ export function PlayerSearchBar({
     setDebounced("");
     setFocused(false);
     onSelect?.();
-    router.push(`/player/${opt.id}`);
+    router.push(`/player/${opt.slug || opt.id}` as never);
   };
 
   return (

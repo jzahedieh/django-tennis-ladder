@@ -118,7 +118,7 @@ export default function HomeScreen() {
               <Pressable
                 onPress={() =>
                   router.push(
-                    `/competitions/${activeEdition.competition_slug}?year=${activeEdition.year}&tab=draws` as never
+                    `/competitions/${activeEdition.competition_slug}/${activeEdition.year}?tab=draws` as never
                   )
                 }
                 style={[
@@ -286,7 +286,7 @@ export default function HomeScreen() {
                   disabled={!leader.player_id}
                   onPress={() => {
                     if (leader.player_id) {
-                      router.push(`/player/${leader.player_id}`);
+                      router.push(`/player/${leader.player_slug || leader.player_id}` as never);
                     }
                   }}
                   style={{ flex: 1 }}

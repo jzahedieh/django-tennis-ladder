@@ -44,7 +44,7 @@ function EntrantDetailBlock({
   isWinner: boolean;
   hasHandicap: boolean;
   theme: CompetitionTheme;
-  onNavigateCompetitor: (competitorId: number) => void;
+  onNavigateCompetitor: (competitorKey: string | number) => void;
 }) {
   if (!entrant) {
     return (
@@ -68,7 +68,7 @@ function EntrantDetailBlock({
                   {idx > 0 ? <Text style={styles.amp}> &amp; </Text> : null}
                   {m.competitor_id !== null && m.competitor_id !== undefined ? (
                     <Pressable
-                      onPress={() => onNavigateCompetitor(m.competitor_id!)}
+                      onPress={() => onNavigateCompetitor(m.competitor_slug || m.competitor_id!)}
                     >
                       <Text
                         style={[
@@ -249,9 +249,9 @@ export function MatchDetailSheet({
     derivA?.used_table_3 || derivB?.used_table_3
   );
 
-  const handleOpenCompetitor = (competitorId: number) => {
+  const handleOpenCompetitor = (competitorKey: string | number) => {
     onClose();
-    router.push(`/competitor/${competitorId}`);
+    router.push(`/competitor/${competitorKey}` as never);
   };
 
   const higherSideName =

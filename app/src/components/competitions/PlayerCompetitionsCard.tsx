@@ -52,7 +52,7 @@ export function PlayerCompetitionsCard({ playerId }: { playerId: number }) {
         subtitle="Summer Championships & Brookside"
         right={
           <Pressable
-            onPress={() => router.push(`/competitor/${competitor.id}` as never)}
+            onPress={() => router.push(`/competitor/${competitor.slug || competitor.id}` as never)}
           >
             <Text style={styles.fullProfileLink}>Full Profile →</Text>
           </Pressable>
@@ -112,7 +112,7 @@ export function PlayerCompetitionsCard({ playerId }: { playerId: number }) {
               <View key={p.pair_key} style={styles.partnerRow}>
                 <Pressable
                   onPress={() =>
-                    router.push(`/competitor/${p.partner.id}` as never)
+                    router.push(`/competitor/${p.partner.slug || p.partner.id}` as never)
                   }
                   style={{ flex: 1 }}
                 >

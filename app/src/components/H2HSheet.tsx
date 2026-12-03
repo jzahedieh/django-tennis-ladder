@@ -16,8 +16,8 @@ import { colors, radii, spacing } from "../theme/tokens";
 import { Button, ErrorState, LoadingState, OutcomeBadge } from "./ui";
 
 export interface H2HTarget {
-  playerId: number;
-  opponentId: number;
+  playerId: string;
+  opponentId: string;
   title?: string;
 }
 

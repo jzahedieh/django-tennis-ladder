@@ -16,9 +16,9 @@ import {
 } from "../../../../src/components/ui";
 import { colors, radii, spacing } from "../../../../src/theme/tokens";
 
-function paramNum(v: string | string[] | undefined): number {
+function paramStr(v: string | string[] | undefined): string {
   const s = Array.isArray(v) ? v[0] : v;
-  return Number(s || 0);
+  return (s || "").trim();
 }
 
 export default function HeadToHeadScreen() {
@@ -28,18 +28,18 @@ export default function HeadToHeadScreen() {
     playerId: string;
     opponentId: string;
   }>();
-  const playerId = paramNum(params.playerId);
-  const opponentId = paramNum(params.opponentId);
+  const playerSlug = paramStr(params.playerId);
+  const opponentSlug = paramStr(params.opponentId);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["h2h", playerId, opponentId, user?.id ?? "anon"],
-    enabled: playerId > 0 && opponentId > 0,
+    queryKey: ["h2h", playerSlug, opponentSlug, user?.id ?? "anon"],
+    enabled: Boolean(playerSlug && opponentSlug),
     queryFn: async () => {
       const { data, error } = await apiClient.GET(
         "/v1/players/{player_id}/vs/{opponent_id}/",
         {
           params: {
-            path: { player_id: playerId, opponent_id: opponentId },
+            path: { player_id: playerSlug, opponent_id: opponentSlug },
           },
         }
       );
@@ -75,7 +75,7 @@ export default function HeadToHeadScreen() {
         <Text style={styles.eyebrow}>HEAD-TO-HEAD HISTORY</Text>
         <View style={styles.matchupHeader}>
           <Pressable
-            onPress={() => router.push(`/player/${data.player_id}`)}
+            onPress={() => router.push(`/player/${data.player_slug || data.player_id}` as never)}
             style={styles.playerBox}
           >
             <Text style={styles.bigCount}>{data.stats.won}</Text>
@@ -89,7 +89,7 @@ export default function HeadToHeadScreen() {
           </View>
 
           <Pressable
-            onPress={() => router.push(`/player/${data.opponent_id}`)}
+            onPress={() => router.push(`/player/${data.opponent_slug || data.opponent_id}` as never)}
             style={styles.playerBox}
           >
             <Text style={styles.bigCount}>{data.stats.lost}</Text>

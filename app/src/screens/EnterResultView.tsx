@@ -362,8 +362,8 @@ export function EnterResultView() {
                               onPress={(e) => {
                                 e.stopPropagation();
                                 setH2HTarget({
-                                  playerId: player_id,
-                                  opponentId: opp.id,
+                                  playerId: data.player_slug || String(player_id),
+                                  opponentId: opp.slug || String(opp.id),
                                 });
                               }}
                             >
@@ -373,7 +373,7 @@ export function EnterResultView() {
                           <Pressable
                             onPress={(e) => {
                               e.stopPropagation();
-                              router.push(`/player/${opp.id}`);
+                              router.push(`/player/${opp.slug || opp.id}` as never);
                             }}
                           >
                             <Badge label="Profile ↗" />
