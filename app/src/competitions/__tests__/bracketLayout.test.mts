@@ -8,7 +8,9 @@ import {
   computeBracketLayout,
   computeCenterOnPointTransform,
   computeFitTransform,
+  computeWheelZoomScale,
   computeZoomAroundCenterTransform,
+  computeZoomAroundPointTransform,
   findUserDeepestMatch,
 } from "../bracketLayout.ts";
 
@@ -252,5 +254,92 @@ describe("bracketLayout", () => {
 
     // Final centered vertically between SF1 and SF2
     assert.equal(finalNode.y, (sfLeft.y + sfRight.y) / 2);
+  });
+
+  it("keeps arbitrary off-center focal point anchored during zoom and avoids clamp drift", () => {
+    const canvasW = 1000;
+    const canvasH = 600;
+    const initial = { tx: -120, ty: 45, scale: 0.75 };
+    const focalX = 285;
+    const focalY = 190;
+
+    const canvasCoordX = canvasW / 2 + (focalX - canvasW / 2 - initial.tx) / initial.scale;
+    const canvasCoordY = canvasH / 2 + (focalY - canvasH / 2 - initial.ty) / initial.scale;
+
+    const zoomedIn = computeZoomAroundPointTransform(
+      initial,
+      canvasW,
+      canvasH,
+      focalX,
+      focalY,
+      1.25
+    );
+    const screenInX = zoomedIn.tx + canvasW / 2 + (canvasCoordX - canvasW / 2) * zoomedIn.scale;
+    const screenInY = zoomedIn.ty + canvasH / 2 + (canvasCoordY - canvasH / 2) * zoomedIn.scale;
+    assert.ok(Math.abs(screenInX - focalX) < 1e-6);
+    assert.ok(Math.abs(screenInY - focalY) < 1e-6);
+
+    const zoomedOut = computeZoomAroundPointTransform(
+      zoomedIn,
+      canvasW,
+      canvasH,
+      focalX,
+      focalY,
+      0.5
+    );
+    const screenOutX = zoomedOut.tx + canvasW / 2 + (canvasCoordX - canvasW / 2) * zoomedOut.scale;
+    const screenOutY = zoomedOut.ty + canvasH / 2 + (canvasCoordY - canvasH / 2) * zoomedOut.scale;
+    assert.ok(Math.abs(screenOutX - focalX) < 1e-6);
+    assert.ok(Math.abs(screenOutY - focalY) < 1e-6);
+
+    // At minScale and maxScale bounds, further zoom produces identical tx/ty without drift
+    const atMax = { tx: 14.5, ty: -33.25, scale: 1.65 };
+    const beyondMax = computeZoomAroundPointTransform(atMax, canvasW, canvasH, focalX, focalY, 2.2);
+    assert.deepEqual(beyondMax, atMax);
+
+    const atMin = { tx: -40.75, ty: 88.5, scale: 0.2 };
+    const beyondMin = computeZoomAroundPointTransform(atMin, canvasW, canvasH, focalX, focalY, 0.05);
+    assert.deepEqual(beyondMin, atMin);
+  });
+
+  it("computes symmetric, mode-normalized, and clamped wheel zoom scales", () => {
+    const start = 0.8;
+
+    // Negative deltaY zooms in; positive deltaY zooms out
+    const zoomedIn = computeWheelZoomScale(start, -100);
+    assert.ok(zoomedIn > start);
+    const zoomedOut = computeWheelZoomScale(start, 100);
+    assert.ok(zoomedOut < start);
+
+    // Multiplicative symmetry: up then down by equal deltaY returns to start
+    const roundTrip = computeWheelZoomScale(zoomedIn, 100);
+    assert.ok(Math.abs(roundTrip - start) < 1e-9);
+
+    // DOM_DELTA_LINE (Firefox mouse wheel) and DOM_DELTA_PAGE normalization
+    const lineZoom = computeWheelZoomScale(start, -3, 1);
+    const pixelApprox = computeWheelZoomScale(start, -96, 0);
+    assert.ok(Math.abs(lineZoom - pixelApprox) < 1e-9);
+
+    const pageZoom = computeWheelZoomScale(start, -0.5, 2, { pageHeight: 500 });
+    const pagePixel = computeWheelZoomScale(start, -250, 0);
+    assert.ok(Math.abs(pageZoom - pagePixel) < 1e-9);
+
+    // Trackpad pinch (ctrlKey: true) has higher sensitivity than regular scroll
+    const normalDelta = computeWheelZoomScale(start, -10, 0, { ctrlKey: false });
+    const ctrlDelta = computeWheelZoomScale(start, -10, 0, { ctrlKey: true });
+    assert.ok(ctrlDelta > normalDelta);
+
+    // Clamps single-event spikes and [0.2, 1.65] scale bounds
+    const spikedUp = computeWheelZoomScale(1.0, -50000);
+    assert.ok(spikedUp <= Math.exp(0.28) + 1e-9);
+    const spikedDown = computeWheelZoomScale(1.0, 50000);
+    assert.ok(spikedDown >= Math.exp(-0.28) - 1e-9);
+
+    assert.equal(computeWheelZoomScale(1.6, -5000), 1.65);
+    assert.equal(computeWheelZoomScale(0.21, 5000), 0.2);
+
+    // No-op for zero or NaN deltaY
+    assert.equal(computeWheelZoomScale(0.85, 0), 0.85);
+    assert.equal(computeWheelZoomScale(0.85, Number.NaN), 0.85);
   });
 });
