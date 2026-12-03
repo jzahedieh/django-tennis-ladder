@@ -536,6 +536,61 @@ export function computeFitTransform(
   );
 }
 
+/**
+ * Computes a new viewport transform with `nextScaleRaw` while keeping the canvas
+ * point under `(focalX, focalY)` anchored at the same viewport coordinates.
+ */
+export function computeZoomAroundPointTransform(
+  current: ViewportTransform,
+  canvasW: number,
+  canvasH: number,
+  focalX: number,
+  focalY: number,
+  nextScaleRaw: number
+): ViewportTransform {
+  const nextScale = clampZoom(nextScaleRaw);
+  const s0 = current.scale || 1;
+  if (Math.abs(nextScale - s0) < 1e-9) {
+    return { tx: current.tx, ty: current.ty, scale: nextScale };
+  }
+  const cx = canvasW / 2 + (focalX - canvasW / 2 - current.tx) / s0;
+  const cy = canvasH / 2 + (focalY - canvasH / 2 - current.ty) / s0;
+  return {
+    tx: focalX - canvasW / 2 - (cx - canvasW / 2) * nextScale,
+    ty: focalY - canvasH / 2 - (cy - canvasH / 2) * nextScale,
+    scale: nextScale,
+  };
+}
+
+/**
+ * Normalizes a DOM wheel event delta into a clamped multiplicative zoom scale.
+ */
+export function computeWheelZoomScale(
+  currentScale: number,
+  deltaY: number,
+  deltaMode = 0,
+  options?: { ctrlKey?: boolean; pageHeight?: number }
+): number {
+  const baseScale =
+    Number.isFinite(currentScale) && currentScale > 0 ? currentScale : 1;
+  if (!Number.isFinite(deltaY) || deltaY === 0) {
+    return clampZoom(baseScale);
+  }
+  const pageH =
+    options?.pageHeight && options.pageHeight > 0 ? options.pageHeight : 460;
+  let deltaPx = deltaY;
+  if (deltaMode === 1) {
+    // DOM_DELTA_LINE (e.g. Firefox mouse wheel, typically ~3 lines per notch)
+    deltaPx = deltaY * 32;
+  } else if (deltaMode === 2) {
+    // DOM_DELTA_PAGE
+    deltaPx = deltaY * pageH;
+  }
+  const sensitivity = options?.ctrlKey ? 0.01 : 0.0012;
+  const exponent = Math.max(-0.28, Math.min(0.28, -deltaPx * sensitivity));
+  return clampZoom(baseScale * Math.exp(exponent));
+}
+
 export function computeZoomAroundCenterTransform(
   current: ViewportTransform,
   canvasW: number,
@@ -544,19 +599,13 @@ export function computeZoomAroundCenterTransform(
   viewH: number,
   nextScaleRaw: number
 ): ViewportTransform {
-  const nextScale = clampZoom(nextScaleRaw);
-  const s0 = current.scale || 1;
-  // Canvas point currently sitting at screen center (viewW / 2, viewH / 2)
-  const cx = canvasW / 2 + (viewW / 2 - canvasW / 2 - current.tx) / s0;
-  const cy = canvasH / 2 + (viewH / 2 - canvasH / 2 - current.ty) / s0;
-  return computeCenterOnPointTransform(
+  return computeZoomAroundPointTransform(
+    current,
     canvasW,
     canvasH,
-    viewW,
-    viewH,
-    cx,
-    cy,
-    nextScale
+    viewW / 2,
+    viewH / 2,
+    nextScaleRaw
   );
 }
 

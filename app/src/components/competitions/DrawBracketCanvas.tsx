@@ -22,11 +22,12 @@ import {
   BRACKET_CARD_H,
   BRACKET_CARD_W,
   BRACKET_HEADER_H,
-  clampZoom,
   computeBracketLayout,
   computeCenterOnPointTransform,
   computeFitTransform,
+  computeWheelZoomScale,
   computeZoomAroundCenterTransform,
+  computeZoomAroundPointTransform,
   findUserDeepestMatch,
 } from "../../competitions/bracketLayout";
 import {
@@ -70,6 +71,8 @@ export function DrawBracketCanvas({
   const [viewSize, setViewSize] = useState<{ w: number; h: number } | null>(null);
   const [zoomPct, setZoomPct] = useState(100);
   const hasAutoFittedRef = useRef(false);
+  const shellRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const viewportRef = useRef<React.ComponentRef<typeof View> | null>(null);
 
   const txAnim = useRef(new Animated.Value(0)).current;
   const tyAnim = useRef(new Animated.Value(0)).current;
@@ -84,7 +87,8 @@ export function DrawBracketCanvas({
       txRef.current = next.tx;
       tyRef.current = next.ty;
       scaleRef.current = next.scale;
-      setZoomPct(Math.round(next.scale * 100));
+      const nextPct = Math.round(next.scale * 100);
+      setZoomPct((prev) => (prev === nextPct ? prev : nextPct));
 
       if (animate) {
         const useNative = Platform.OS !== "web";
@@ -208,27 +212,25 @@ export function DrawBracketCanvas({
     onUpdate: (e) => {
       const prevS = scaleRef.current || 1;
       const factor = Number.isFinite(e.scaleChange) ? e.scaleChange : 1;
-      const nextS = clampZoom(prevS * factor);
       const fx = Number.isFinite(e.focalX) ? e.focalX : (viewSize?.w ?? 360) / 2;
       const fy = Number.isFinite(e.focalY) ? e.focalY : (viewSize?.h ?? 460) / 2;
 
-      const cx =
-        layout.canvasWidth / 2 +
-        (fx - layout.canvasWidth / 2 - txRef.current) / prevS;
-      const cy =
-        layout.canvasHeight / 2 +
-        (fy - layout.canvasHeight / 2 - tyRef.current) / prevS;
+      const next = computeZoomAroundPointTransform(
+        { tx: txRef.current, ty: tyRef.current, scale: prevS },
+        layout.canvasWidth,
+        layout.canvasHeight,
+        fx,
+        fy,
+        prevS * factor
+      );
 
-      const nextTx = fx - layout.canvasWidth / 2 - (cx - layout.canvasWidth / 2) * nextS;
-      const nextTy = fy - layout.canvasHeight / 2 - (cy - layout.canvasHeight / 2) * nextS;
+      scaleRef.current = next.scale;
+      txRef.current = next.tx;
+      tyRef.current = next.ty;
 
-      scaleRef.current = nextS;
-      txRef.current = nextTx;
-      tyRef.current = nextTy;
-
-      scaleAnim.setValue(nextS);
-      txAnim.setValue(nextTx);
-      tyAnim.setValue(nextTy);
+      scaleAnim.setValue(next.scale);
+      txAnim.setValue(next.tx);
+      tyAnim.setValue(next.ty);
     },
     onDeactivate: () => {
       setZoomPct(Math.round(scaleRef.current * 100));
@@ -237,13 +239,88 @@ export function DrawBracketCanvas({
 
   const composedGesture = useSimultaneousGestures(panGesture, pinchGesture);
 
+  // Use a capture-phase non-passive wheel listener on web so preventDefault() blocks outer page scrolling
+  // and browser ctrl+wheel / trackpad-pinch zoom while zooming the bracket around the cursor.
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const shellEl = shellRef.current as unknown as HTMLElement | null;
+    const viewportEl = viewportRef.current as unknown as HTMLElement | null;
+    if (!shellEl || !viewportEl || typeof shellEl.addEventListener !== "function") {
+      return;
+    }
+
+    const prevOverscroll = viewportEl.style.overscrollBehavior;
+    viewportEl.style.overscrollBehavior = "contain";
+
+    const handleWheel = (e: WheelEvent) => {
+      const targetNode = e.target as Node | null;
+      const inViewport = targetNode !== null && viewportEl.contains(targetNode);
+      if (!inViewport && !e.ctrlKey) return;
+
+      const hasVerticalDelta = Number.isFinite(e.deltaY) && e.deltaY !== 0;
+      if (!hasVerticalDelta && !e.ctrlKey) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (!hasVerticalDelta) return;
+
+      const rect = viewportEl.getBoundingClientRect();
+      const fx = inViewport
+        ? Math.max(0, Math.min(rect.width, e.clientX - rect.left))
+        : rect.width / 2;
+      const fy = inViewport
+        ? Math.max(0, Math.min(rect.height, e.clientY - rect.top))
+        : rect.height / 2;
+      const nextScale = computeWheelZoomScale(
+        scaleRef.current,
+        e.deltaY,
+        e.deltaMode,
+        {
+          ctrlKey: e.ctrlKey,
+          pageHeight: rect.height,
+        }
+      );
+      const next = computeZoomAroundPointTransform(
+        { tx: txRef.current, ty: tyRef.current, scale: scaleRef.current },
+        layout.canvasWidth,
+        layout.canvasHeight,
+        fx,
+        fy,
+        nextScale
+      );
+      if (
+        next.scale === scaleRef.current &&
+        next.tx === txRef.current &&
+        next.ty === tyRef.current
+      ) {
+        return;
+      }
+      applyTransform(next, false);
+    };
+
+    const preventGesture = (e: Event) => {
+      e.preventDefault();
+    };
+
+    shellEl.addEventListener("wheel", handleWheel, { passive: false, capture: true });
+    shellEl.addEventListener("gesturestart", preventGesture, { passive: false });
+    shellEl.addEventListener("gesturechange", preventGesture, { passive: false });
+    return () => {
+      viewportEl.style.overscrollBehavior = prevOverscroll;
+      shellEl.removeEventListener("wheel", handleWheel, { capture: true });
+      shellEl.removeEventListener("gesturestart", preventGesture);
+      shellEl.removeEventListener("gesturechange", preventGesture);
+    };
+  }, [layout.canvasWidth, layout.canvasHeight, applyTransform]);
+
   const entrantInvolvesUser = (entrant: DrawEntrantOut | undefined): boolean => {
     if (!entrant || !currentLadderPlayerId) return false;
     return entrant.members.some((m) => m.ladder_player_id === currentLadderPlayerId);
   };
 
   return (
-    <View style={styles.shell}>
+    <View ref={shellRef} style={styles.shell}>
       {/* Compact Toolbar */}
       <View style={styles.toolbar}>
         <View style={styles.zoomControls}>
@@ -280,13 +357,17 @@ export function DrawBracketCanvas({
             <Text style={styles.findMeText}>Find My Match</Text>
           </Pressable>
         ) : (
-          <Text style={styles.panHint}>Drag or pinch · Tap match</Text>
+          <Text style={styles.panHint}>
+            {Platform.OS === "web" && isDesktop
+              ? "Drag to pan · Scroll to zoom · Tap match"
+              : "Drag or pinch · Tap match"}
+          </Text>
         )}
       </View>
 
       {/* Interactive Pan/Pinch Canvas */}
       <GestureDetector gesture={composedGesture}>
-        <View onLayout={handleLayout} style={styles.viewport}>
+        <View ref={viewportRef} onLayout={handleLayout} style={styles.viewport}>
           <Animated.View
             style={{
               width: layout.canvasWidth,
