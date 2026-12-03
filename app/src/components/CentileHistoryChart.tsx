@@ -50,7 +50,8 @@ export function CentileHistoryChart({
         </Text>
       </View>
 
-      <Svg width={chartWidth} height={height}>
+      <View style={{ position: "relative", width: chartWidth, height }}>
+        <Svg width={chartWidth} height={height}>
         {[0, 25, 50, 75, 100].map((val) => {
           const y = yForCentile(val);
           return (
@@ -99,7 +100,6 @@ export function CentileHistoryChart({
               fill={isActive ? colors.navy : colors.courtGreen}
               stroke={colors.white}
               strokeWidth={1.5}
-              onPress={() => setSelectedIdx(idx)}
             />
           );
         })}
@@ -130,7 +130,27 @@ export function CentileHistoryChart({
             ) : null}
           </>
         ) : null}
-      </Svg>
+        </Svg>
+        {data.map((pt, idx) => {
+          const cx = xForIdx(idx);
+          const cy = yForCentile(pt.centile);
+          return (
+            <Pressable
+              key={`hit-${pt.league_id}-${idx}`}
+              onPress={() => setSelectedIdx(idx)}
+              accessibilityLabel={`${pt.season_label} ${pt.centile}%`}
+              style={{
+                position: "absolute",
+                left: cx - 12,
+                top: cy - 12,
+                width: 24,
+                height: 24,
+                borderRadius: 12,
+              }}
+            />
+          );
+        })}
+      </View>
 
       {data.length > 1 ? (
         <View style={styles.chipRow}>
