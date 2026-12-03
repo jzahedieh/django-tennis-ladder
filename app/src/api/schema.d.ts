@@ -639,6 +639,8 @@ export interface components {
             roles: string[];
             /** Player Id */
             player_id: number | null;
+            /** Player Slug */
+            player_slug?: string | null;
             /** Player Name */
             player_name: string | null;
             active_division: components["schemas"]["ActiveDivisionRef"] | null;
@@ -690,6 +692,8 @@ export interface components {
             email: string;
             /** Player Id */
             player_id: number | null;
+            /** Player Slug */
+            player_slug?: string | null;
             /** Player Name */
             player_name: string | null;
             /** Current Season Name */
@@ -750,6 +754,11 @@ export interface components {
         PlayerAutocompleteOption: {
             /** Id */
             id: number;
+            /**
+             * Slug
+             * @default
+             */
+            slug: string;
             /** Label */
             label: string;
             /** Subtext */
@@ -842,6 +851,11 @@ export interface components {
         PlayerH2HSummaryOut: {
             /** Opponent Id */
             opponent_id: number;
+            /**
+             * Opponent Slug
+             * @default
+             */
+            opponent_slug: string;
             /** Opponent Name */
             opponent_name: string;
             /** Times Played */
@@ -911,6 +925,11 @@ export interface components {
         PlayerProfileOut: {
             /** Player Id */
             player_id: number;
+            /**
+             * Player Slug
+             * @default
+             */
+            player_slug: string;
             /** Player Name */
             player_name: string;
             /** Is Authenticated View */
@@ -942,6 +961,11 @@ export interface components {
             score_display: string;
             /** Opponent Id */
             opponent_id: number;
+            /**
+             * Opponent Slug
+             * @default
+             */
+            opponent_slug: string;
             /** Opponent Name */
             opponent_name: string;
             /**
@@ -1066,10 +1090,20 @@ export interface components {
         HeadToHeadOut: {
             /** Player Id */
             player_id: number;
+            /**
+             * Player Slug
+             * @default
+             */
+            player_slug: string;
             /** Player Name */
             player_name: string;
             /** Opponent Id */
             opponent_id: number;
+            /**
+             * Opponent Slug
+             * @default
+             */
+            opponent_slug: string;
             /** Opponent Name */
             opponent_name: string;
             stats: components["schemas"]["H2HStatsOut"];
@@ -1095,6 +1129,8 @@ export interface components {
             player: string;
             /** Player Id */
             player_id: number | null;
+            /** Player Slug */
+            player_slug?: string | null;
             /** Total */
             total: number | string;
             /** Played */
@@ -1123,10 +1159,20 @@ export interface components {
         RecentMatchOut: {
             /** Winner Id */
             winner_id: number;
+            /**
+             * Winner Slug
+             * @default
+             */
+            winner_slug: string;
             /** Winner Name */
             winner_name: string;
             /** Loser Id */
             loser_id: number;
+            /**
+             * Loser Slug
+             * @default
+             */
+            loser_slug: string;
             /** Loser Name */
             loser_name: string;
             /** Winner Score */
@@ -1285,8 +1331,18 @@ export interface components {
             is_self: boolean;
             /** Player Id */
             player_id: number;
+            /**
+             * Player Slug
+             * @default
+             */
+            player_slug: string;
             /** Opponent Id */
             opponent_id: number;
+            /**
+             * Opponent Slug
+             * @default
+             */
+            opponent_slug: string;
             /** Opponent Name */
             opponent_name?: string | null;
             /** Result */
@@ -1298,6 +1354,11 @@ export interface components {
             position: number;
             /** Player Id */
             player_id: number;
+            /**
+             * Player Slug
+             * @default
+             */
+            player_slug: string;
             /** Player Name */
             player_name: string;
             /** Is Current User */
@@ -1345,6 +1406,11 @@ export interface components {
         DivisionLeaderStatOut: {
             /** Player Id */
             player_id: number;
+            /**
+             * Player Slug
+             * @default
+             */
+            player_slug: string;
             /** Player Name */
             player_name: string;
             /** Total */
@@ -1435,6 +1501,11 @@ export interface components {
         OpponentQuickOut: {
             /** Id */
             id: number;
+            /**
+             * Slug
+             * @default
+             */
+            slug: string;
             /** Name */
             name: string;
             /** H2H Played */
@@ -1451,6 +1522,8 @@ export interface components {
             ladder: components["schemas"]["ActiveDivisionRef"] | null;
             /** Player Id */
             player_id: number | null;
+            /** Player Slug */
+            player_slug?: string | null;
             /** Player Name */
             player_name: string | null;
             /** Is Closed */
@@ -1538,6 +1611,11 @@ export interface components {
         ClubPlayerMatchStatOut: {
             /** Player Id */
             player_id: number;
+            /**
+             * Player Slug
+             * @default
+             */
+            player_slug: string;
             /** Player Name */
             player_name: string;
             /** Played */
@@ -1565,6 +1643,11 @@ export interface components {
         ClubPlayerStandingStatOut: {
             /** Player Id */
             player_id: number;
+            /**
+             * Player Slug
+             * @default
+             */
+            player_slug: string;
             /** Player Name */
             player_name: string;
             /** Best Centile */
@@ -1610,12 +1693,22 @@ export interface components {
         ClubRivalryStatOut: {
             /** Player A Id */
             player_a_id: number;
+            /**
+             * Player A Slug
+             * @default
+             */
+            player_a_slug: string;
             /** Player A Name */
             player_a_name: string;
             /** Player A Wins */
             player_a_wins: number;
             /** Player B Id */
             player_b_id: number;
+            /**
+             * Player B Slug
+             * @default
+             */
+            player_b_slug: string;
             /** Player B Name */
             player_b_name: string;
             /** Player B Wins */
@@ -1736,10 +1829,17 @@ export interface components {
         CompetitorSearchOptionOut: {
             /** Id */
             id: number;
+            /**
+             * Slug
+             * @default
+             */
+            slug: string;
             /** Display Name */
             display_name: string;
             /** Ladder Player Id */
             ladder_player_id?: number | null;
+            /** Ladder Player Slug */
+            ladder_player_slug?: string | null;
         };
         /** CompetitorSearchOut */
         CompetitorSearchOut: {
@@ -1847,12 +1947,19 @@ export interface components {
         CompetitorRefOut: {
             /** Id */
             id: number;
+            /**
+             * Slug
+             * @default
+             */
+            slug: string;
             /** Display Name */
             display_name: string;
             /** Is Anonymized */
             is_anonymized: boolean;
             /** Ladder Player Id */
             ladder_player_id?: number | null;
+            /** Ladder Player Slug */
+            ladder_player_slug?: string | null;
         };
         /** CompetitorStatsOut */
         CompetitorStatsOut: {
@@ -2046,12 +2153,16 @@ export interface components {
             slot: number;
             /** Competitor Id */
             competitor_id?: number | null;
+            /** Competitor Slug */
+            competitor_slug?: string | null;
             /** Display Name */
             display_name: string;
             /** Is Anonymized */
             is_anonymized: boolean;
             /** Ladder Player Id */
             ladder_player_id?: number | null;
+            /** Ladder Player Slug */
+            ladder_player_slug?: string | null;
         };
         /** RollOfHonourEntryOut */
         RollOfHonourEntryOut: {
@@ -2593,7 +2704,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                player_id: number;
+                player_id: string;
             };
             cookie?: never;
         };
@@ -2615,8 +2726,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                player_id: number;
-                opponent_id: number;
+                player_id: string;
+                opponent_id: string;
             };
             cookie?: never;
         };
@@ -2936,7 +3047,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                competitor_id: number;
+                competitor_id: string;
             };
             cookie?: never;
         };

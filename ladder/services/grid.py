@@ -84,7 +84,9 @@ class LadderGridService:
                     cells.append({
                         "is_self": True,
                         "player_id": player.id,
+                        "player_slug": player.slug or str(player.id),
                         "opponent_id": opponent.id,
+                        "opponent_slug": opponent.slug or str(opponent.id),
                         "result": None,
                         "h2h_url": None,
                         "h2h_title": None,
@@ -94,7 +96,9 @@ class LadderGridService:
                     cells.append({
                         "is_self": False,
                         "player_id": player.id,
+                        "player_slug": player.slug or str(player.id),
                         "opponent_id": opponent.id,
+                        "opponent_slug": opponent.slug or str(opponent.id),
                         "opponent_name": col_opponent_name,
                         "result": results_by_pair.get((player.id, opponent.id)),
                         "h2h_url": reverse("head_to_head", args=(player.id, opponent.id)),
@@ -106,6 +110,7 @@ class LadderGridService:
                 "league": league,
                 "player": player,
                 "player_id": player.id,
+                "player_slug": player.slug or str(player.id),
                 "player_name": row_player_name,
                 "player_history_url": player_urls[player.id],
                 "is_current_user": authenticated and player.user_id == current_user_id,

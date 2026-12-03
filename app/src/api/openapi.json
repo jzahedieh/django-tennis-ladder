@@ -462,7 +462,7 @@
             "name": "player_id",
             "schema": {
               "title": "Player Id",
-              "type": "integer"
+              "type": "string"
             },
             "required": true
           }
@@ -499,7 +499,7 @@
             "name": "player_id",
             "schema": {
               "title": "Player Id",
-              "type": "integer"
+              "type": "string"
             },
             "required": true
           },
@@ -508,7 +508,7 @@
             "name": "opponent_id",
             "schema": {
               "title": "Opponent Id",
-              "type": "integer"
+              "type": "string"
             },
             "required": true
           }
@@ -1109,7 +1109,7 @@
             "name": "competitor_id",
             "schema": {
               "title": "Competitor Id",
-              "type": "integer"
+              "type": "string"
             },
             "required": true
           }
@@ -1783,6 +1783,17 @@
             ],
             "title": "Player Id"
           },
+          "player_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Slug"
+          },
           "player_name": {
             "anyOf": [
               {
@@ -1942,6 +1953,17 @@
               }
             ],
             "title": "Player Id"
+          },
+          "player_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Slug"
           },
           "player_name": {
             "anyOf": [
@@ -2121,6 +2143,11 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "slug": {
+            "default": "",
+            "title": "Slug",
+            "type": "string"
           },
           "label": {
             "title": "Label",
@@ -2402,6 +2429,11 @@
             "title": "Opponent Id",
             "type": "integer"
           },
+          "opponent_slug": {
+            "default": "",
+            "title": "Opponent Slug",
+            "type": "string"
+          },
           "opponent_name": {
             "title": "Opponent Name",
             "type": "string"
@@ -2619,6 +2651,11 @@
             "title": "Player Id",
             "type": "integer"
           },
+          "player_slug": {
+            "default": "",
+            "title": "Player Slug",
+            "type": "string"
+          },
           "player_name": {
             "title": "Player Name",
             "type": "string"
@@ -2701,6 +2738,11 @@
           "opponent_id": {
             "title": "Opponent Id",
             "type": "integer"
+          },
+          "opponent_slug": {
+            "default": "",
+            "title": "Opponent Slug",
+            "type": "string"
           },
           "opponent_name": {
             "title": "Opponent Name",
@@ -3045,6 +3087,11 @@
             "title": "Player Id",
             "type": "integer"
           },
+          "player_slug": {
+            "default": "",
+            "title": "Player Slug",
+            "type": "string"
+          },
           "player_name": {
             "title": "Player Name",
             "type": "string"
@@ -3052,6 +3099,11 @@
           "opponent_id": {
             "title": "Opponent Id",
             "type": "integer"
+          },
+          "opponent_slug": {
+            "default": "",
+            "title": "Opponent Slug",
+            "type": "string"
           },
           "opponent_name": {
             "title": "Opponent Name",
@@ -3146,6 +3198,17 @@
             ],
             "title": "Player Id"
           },
+          "player_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Slug"
+          },
           "total": {
             "anyOf": [
               {
@@ -3226,6 +3289,11 @@
             "title": "Winner Id",
             "type": "integer"
           },
+          "winner_slug": {
+            "default": "",
+            "title": "Winner Slug",
+            "type": "string"
+          },
           "winner_name": {
             "title": "Winner Name",
             "type": "string"
@@ -3233,6 +3301,11 @@
           "loser_id": {
             "title": "Loser Id",
             "type": "integer"
+          },
+          "loser_slug": {
+            "default": "",
+            "title": "Loser Slug",
+            "type": "string"
           },
           "loser_name": {
             "title": "Loser Name",
@@ -3634,9 +3707,19 @@
             "title": "Player Id",
             "type": "integer"
           },
+          "player_slug": {
+            "default": "",
+            "title": "Player Slug",
+            "type": "string"
+          },
           "opponent_id": {
             "title": "Opponent Id",
             "type": "integer"
+          },
+          "opponent_slug": {
+            "default": "",
+            "title": "Opponent Slug",
+            "type": "string"
           },
           "opponent_name": {
             "anyOf": [
@@ -3678,6 +3761,11 @@
           "player_id": {
             "title": "Player Id",
             "type": "integer"
+          },
+          "player_slug": {
+            "default": "",
+            "title": "Player Slug",
+            "type": "string"
           },
           "player_name": {
             "title": "Player Name",
@@ -3820,6 +3908,11 @@
           "player_id": {
             "title": "Player Id",
             "type": "integer"
+          },
+          "player_slug": {
+            "default": "",
+            "title": "Player Slug",
+            "type": "string"
           },
           "player_name": {
             "title": "Player Name",
@@ -4074,6 +4167,11 @@
             "title": "Id",
             "type": "integer"
           },
+          "slug": {
+            "default": "",
+            "title": "Slug",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -4127,6 +4225,17 @@
               }
             ],
             "title": "Player Id"
+          },
+          "player_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Slug"
           },
           "player_name": {
             "anyOf": [
@@ -4426,6 +4535,11 @@
             "title": "Player Id",
             "type": "integer"
           },
+          "player_slug": {
+            "default": "",
+            "title": "Player Slug",
+            "type": "string"
+          },
           "player_name": {
             "title": "Player Name",
             "type": "string"
@@ -4493,6 +4607,11 @@
           "player_id": {
             "title": "Player Id",
             "type": "integer"
+          },
+          "player_slug": {
+            "default": "",
+            "title": "Player Slug",
+            "type": "string"
           },
           "player_name": {
             "title": "Player Name",
@@ -4610,6 +4729,11 @@
             "title": "Player A Id",
             "type": "integer"
           },
+          "player_a_slug": {
+            "default": "",
+            "title": "Player A Slug",
+            "type": "string"
+          },
           "player_a_name": {
             "title": "Player A Name",
             "type": "string"
@@ -4621,6 +4745,11 @@
           "player_b_id": {
             "title": "Player B Id",
             "type": "integer"
+          },
+          "player_b_slug": {
+            "default": "",
+            "title": "Player B Slug",
+            "type": "string"
           },
           "player_b_name": {
             "title": "Player B Name",
@@ -4991,6 +5120,11 @@
             "title": "Id",
             "type": "integer"
           },
+          "slug": {
+            "default": "",
+            "title": "Slug",
+            "type": "string"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -5005,6 +5139,17 @@
               }
             ],
             "title": "Ladder Player Id"
+          },
+          "ladder_player_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Slug"
           }
         },
         "required": [
@@ -5312,6 +5457,11 @@
             "title": "Id",
             "type": "integer"
           },
+          "slug": {
+            "default": "",
+            "title": "Slug",
+            "type": "string"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -5330,6 +5480,17 @@
               }
             ],
             "title": "Ladder Player Id"
+          },
+          "ladder_player_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Slug"
           }
         },
         "required": [
@@ -5895,6 +6056,17 @@
             ],
             "title": "Competitor Id"
           },
+          "competitor_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Slug"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -5913,6 +6085,17 @@
               }
             ],
             "title": "Ladder Player Id"
+          },
+          "ladder_player_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Slug"
           }
         },
         "required": [

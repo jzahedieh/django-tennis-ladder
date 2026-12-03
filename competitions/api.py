@@ -208,6 +208,7 @@ def search_competitors_endpoint(request, q: str = "", limit: int = 10):
         "options": [
             {
                 "id": c.id,
+                "slug": c.slug or str(c.id),
                 "display_name": format_competitor_name(
                     c, authenticated=authenticated
                 ),
@@ -221,8 +222,8 @@ def search_competitors_endpoint(request, q: str = "", limit: int = 10):
 
 
 @router.get("/competitors/{competitor_id}/", response=CompetitorProfileOut)
-def competitor_profile(request, competitor_id: int):
-    competitor = get_object_or_404(Competitor, pk=competitor_id)
+def competitor_profile(request, competitor_id: str):
+    competitor = get_object_or_404(Competitor, slug=competitor_id)
     authenticated = is_authenticated_request(request)
     return build_competitor_profile_for_request(
         competitor, request, authenticated=authenticated
@@ -434,7 +435,9 @@ def draw_graph(request, slug: str, year: int, draw_slug: str):
                 queryset=DrawEntrant.objects.prefetch_related(
                     Prefetch(
                         "members",
-                        queryset=DrawEntrantMember.objects.select_related("competitor"),
+                        queryset=DrawEntrantMember.objects.select_related(
+                            "competitor__ladder_player"
+                        ),
                     )
                 ).order_by("seed", "id"),
             ),

@@ -44,6 +44,7 @@ class UserMeOut(Schema):
     is_superuser: bool
     roles: list[str]
     player_id: int | None
+    player_slug: str | None = None
     player_name: str | None
     active_division: ActiveDivisionRef | None
 

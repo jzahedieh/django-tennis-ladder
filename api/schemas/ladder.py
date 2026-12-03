@@ -30,6 +30,7 @@ class DivisionLeaderOut(Schema):
     division: int
     player: str
     player_id: int | None
+    player_slug: str | None = None
     total: int | str
     played: float
 
@@ -46,8 +47,10 @@ class SeasonProgressOut(Schema):
 
 class RecentMatchOut(Schema):
     winner_id: int
+    winner_slug: str = ""
     winner_name: str
     loser_id: int
+    loser_slug: str = ""
     loser_name: str
     winner_score: int
     loser_score: int
@@ -116,7 +119,9 @@ class SeasonListOut(Schema):
 class GridCellOut(Schema):
     is_self: bool
     player_id: int
+    player_slug: str = ""
     opponent_id: int
+    opponent_slug: str = ""
     opponent_name: str | None = None
     result: int | None = None
 
@@ -124,6 +129,7 @@ class GridCellOut(Schema):
 class GridRowOut(Schema):
     position: int
     player_id: int
+    player_slug: str = ""
     player_name: str
     is_current_user: bool
     cells: list[GridCellOut]
@@ -146,6 +152,7 @@ class SeasonDetailOut(Schema):
 
 class DivisionLeaderStatOut(Schema):
     player_id: int
+    player_slug: str = ""
     player_name: str
     total: int
     played: int
@@ -194,6 +201,7 @@ class SubscriptionToggleOut(Schema):
 
 class OpponentQuickOut(Schema):
     id: int
+    slug: str = ""
     name: str
     h2h_played: int
     h2h_won: int
@@ -221,6 +229,7 @@ class ResultEntryContextOut(Schema):
     has_active_ladder: bool
     ladder: ActiveDivisionRef | None
     player_id: int | None
+    player_slug: str | None = None
     player_name: str | None
     is_closed: bool
     total_opponents: int
@@ -282,6 +291,7 @@ class ClubStatsSummaryOut(Schema):
 
 class ClubPlayerMatchStatOut(Schema):
     player_id: int
+    player_slug: str = ""
     player_name: str
     played: int
     won: int
@@ -297,6 +307,7 @@ class ClubPlayerMatchStatOut(Schema):
 
 class ClubPlayerStandingStatOut(Schema):
     player_id: int
+    player_slug: str = ""
     player_name: str
     best_centile: int
     best_rank: int
@@ -321,9 +332,11 @@ class ClubPlayerStandingStatOut(Schema):
 
 class ClubRivalryStatOut(Schema):
     player_a_id: int
+    player_a_slug: str = ""
     player_a_name: str
     player_a_wins: int
     player_b_id: int
+    player_b_slug: str = ""
     player_b_name: str
     player_b_wins: int
     matches_played: int

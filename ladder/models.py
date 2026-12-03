@@ -7,6 +7,8 @@ from django.db.models.functions import TruncDate
 from django.urls import reverse
 from django.utils.timezone import now
 
+from tennis.slugs import build_person_slug
+
 
 class Season(models.Model):
     name = models.CharField(max_length=150)
@@ -145,8 +147,34 @@ class Season(models.Model):
 class Player(models.Model):
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
+    slug = models.SlugField(max_length=140, unique=True, null=True, blank=True)
     user = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, blank=True)
     is_authed = False
+
+    def save(self, *args, **kwargs):
+        creating = self.pk is None
+        if creating:
+            super().save(*args, **kwargs)
+            if not self.slug:
+                self.slug = build_person_slug(
+                    first_name=self.first_name,
+                    last_name=self.last_name,
+                    pk=self.pk,
+                    existing_queryset=Player.objects,
+                    fallback_prefix="player",
+                )
+                Player.objects.filter(pk=self.pk).update(slug=self.slug)
+            return
+
+        if not self.slug:
+            self.slug = build_person_slug(
+                first_name=self.first_name,
+                last_name=self.last_name,
+                pk=self.pk,
+                existing_queryset=Player.objects,
+                fallback_prefix="player",
+            )
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.full_name(authenticated=self.is_authed)
@@ -253,6 +281,7 @@ class Ladder(models.Model):
             return {
                 'player': 'No Results',
                 'player_id': None,
+                'player_slug': None,
                 'total': '-',
                 'division': self.division,
                 'url': url,
@@ -274,6 +303,7 @@ class Ladder(models.Model):
         return {
             'player': player.full_name(authenticated=user.is_authenticated),
             'player_id': player.id,
+            'player_slug': player.slug or str(player.id),
             'total': totals[player],
             'division': self.division,
             'url': url,

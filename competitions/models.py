@@ -2,7 +2,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from competitions.normalization import normalize_name
+from competitions.normalization import clean_display_name, normalize_name
+from tennis.slugs import build_person_slug
 
 
 class Competition(models.Model):
@@ -113,6 +114,7 @@ class CompetitionEdition(models.Model):
 class Competitor(models.Model):
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100, blank=True, default="")
+    slug = models.SlugField(max_length=140, unique=True, null=True, blank=True)
     ladder_player = models.OneToOneField(
         "ladder.Player",
         null=True,
@@ -148,6 +150,35 @@ class Competitor(models.Model):
     @property
     def normalized_full_name(self) -> str:
         return normalize_name(f"{self.first_name} {self.last_name}".strip())
+
+    def _build_unique_slug(self) -> str:
+        assert self.pk is not None
+        if self.is_anonymized:
+            return f"former-member-{self.pk}"
+        return build_person_slug(
+            first_name=clean_display_name(self.first_name),
+            last_name=clean_display_name(self.last_name),
+            pk=self.pk,
+            existing_queryset=Competitor.objects,
+            fallback_prefix="competitor",
+        )
+
+    def save(self, *args, **kwargs):
+        creating = self.pk is None
+        if creating:
+            super().save(*args, **kwargs)
+            if not self.slug or (
+                self.is_anonymized and not self.slug.startswith("former-member-")
+            ):
+                self.slug = self._build_unique_slug()
+                Competitor.objects.filter(pk=self.pk).update(slug=self.slug)
+            return
+
+        if not self.slug or (
+            self.is_anonymized and not self.slug.startswith("former-member-")
+        ):
+            self.slug = self._build_unique_slug()
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         if self.is_anonymized:

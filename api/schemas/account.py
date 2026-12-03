@@ -18,6 +18,7 @@ class SubscriptionRef(Schema):
 class AccountOut(Schema):
     email: str
     player_id: int | None
+    player_slug: str | None = None
     player_name: str | None
     current_season_name: str | None
     current_division: ActiveDivisionRef | None

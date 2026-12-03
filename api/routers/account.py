@@ -62,6 +62,7 @@ def _build_account_out(user) -> dict:
     return {
         "email": (user.email or user.username or "").strip(),
         "player_id": player.id if player else None,
+        "player_slug": (player.slug or str(player.id)) if player else None,
         "player_name": player.full_name(authenticated=True) if player else None,
         "current_season_name": str(current_season) if current_season else None,
         "current_division": build_active_division_ref(current_league.ladder)

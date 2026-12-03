@@ -77,7 +77,7 @@ class PlayersAndStatsApiTests(TestCase):
 
     def test_player_profile_including_unplayed_player(self):
         # Fresh player with 0 matches still serializes cleanly
-        fresh_resp = self.client.get(f"/v1/players/{self.fresh.id}/")
+        fresh_resp = self.client.get(f"/v1/players/{self.fresh.slug}/")
         self.assertEqual(fresh_resp.status_code, 200)
         fresh_data = fresh_resp.json()
         self.assertEqual(fresh_data["player_name"], "Fresh N.")
@@ -88,7 +88,7 @@ class PlayersAndStatsApiTests(TestCase):
         # Authenticated view of Alice shows full rival names and match insights
         token, _ = create_access_token(self.user)
         alice_resp = self.client.get(
-            f"/v1/players/{self.alice.id}/",
+            f"/v1/players/{self.alice.slug}/",
             HTTP_AUTHORIZATION=f"Bearer {token}",
         )
         self.assertEqual(alice_resp.status_code, 200)
@@ -103,7 +103,7 @@ class PlayersAndStatsApiTests(TestCase):
         self.assertEqual(self.client.get("/v1/players/999999/").status_code, 404)
 
     def test_head_to_head_endpoint(self):
-        anon_h2h = self.client.get(f"/v1/players/{self.alice.id}/vs/{self.bob.id}/")
+        anon_h2h = self.client.get(f"/v1/players/{self.alice.slug}/vs/{self.bob.slug}/")
         self.assertEqual(anon_h2h.status_code, 200)
         data = anon_h2h.json()
         self.assertEqual(data["player_name"], "Alice S.")

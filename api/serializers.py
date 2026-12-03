@@ -54,6 +54,7 @@ def build_user_me(user) -> dict:
         "is_superuser": bool(user.is_superuser),
         "roles": roles,
         "player_id": player.id if player else None,
+        "player_slug": (player.slug or str(player.id)) if player else None,
         "player_name": player.full_name(authenticated=True) if player else None,
         "active_division": build_active_division_ref(active_ladder)
         if active_ladder
@@ -82,7 +83,9 @@ def serialize_division_grid(ladder_obj: Ladder) -> dict:
             {
                 "is_self": bool(cell["is_self"]),
                 "player_id": cell["player_id"],
+                "player_slug": cell.get("player_slug") or str(cell["player_id"]),
                 "opponent_id": cell["opponent_id"],
+                "opponent_slug": cell.get("opponent_slug") or str(cell["opponent_id"]),
                 "opponent_name": cell.get("opponent_name"),
                 "result": cell.get("result"),
             }
@@ -92,6 +95,7 @@ def serialize_division_grid(ladder_obj: Ladder) -> dict:
             {
                 "position": row["position"],
                 "player_id": row["player_id"],
+                "player_slug": row.get("player_slug") or str(row["player_id"]),
                 "player_name": row["player_name"],
                 "is_current_user": bool(row["is_current_user"]),
                 "cells": cells,
@@ -111,8 +115,10 @@ def serialize_division_grid(ladder_obj: Ladder) -> dict:
 def serialize_recent_match(match: dict, year: int, season_round: int) -> dict:
     return {
         "winner_id": match["winner_id"],
+        "winner_slug": match.get("winner_slug") or str(match["winner_id"]),
         "winner_name": match["winner_name"],
         "loser_id": match["loser_id"],
+        "loser_slug": match.get("loser_slug") or str(match["loser_id"]),
         "loser_name": match["loser_name"],
         "winner_score": int(match["winner_score"]),
         "loser_score": int(match["loser_score"]),
@@ -134,6 +140,7 @@ def _serialize_division_leader_stat(item: dict | None) -> dict | None:
         return None
     return {
         "player_id": item["player_id"],
+        "player_slug": item.get("player_slug") or str(item["player_id"]),
         "player_name": item["player_name"],
         "total": int(item["total"]),
         "played": int(item["played"]),
@@ -171,6 +178,7 @@ def serialize_h2h_summary(rec: dict | None) -> dict | None:
         return None
     return {
         "opponent_id": rec["opponent"],
+        "opponent_slug": rec.get("opponent_slug") or str(rec["opponent"]),
         "opponent_name": rec["opponent_name"],
         "times_played": int(rec["times_played"]),
         "won": int(rec["won"]),

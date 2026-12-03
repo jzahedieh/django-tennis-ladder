@@ -128,12 +128,18 @@ def serialize_competitor_ref(
     """
     return {
         "id": competitor.id,
+        "slug": competitor.slug or str(competitor.id),
         "display_name": format_competitor_name(
             competitor, authenticated=authenticated
         ),
         "is_anonymized": bool(competitor.is_anonymized),
         "ladder_player_id": (
             None if competitor.is_anonymized else competitor.ladder_player_id
+        ),
+        "ladder_player_slug": (
+            None
+            if (competitor.is_anonymized or competitor.ladder_player is None)
+            else (competitor.ladder_player.slug or str(competitor.ladder_player_id))
         ),
     }
 
@@ -150,12 +156,20 @@ def serialize_entrant_members(
             {
                 "slot": member.slot,
                 "competitor_id": comp.id if comp is not None else None,
+                "competitor_slug": (
+                    (comp.slug or str(comp.id)) if comp is not None else None
+                ),
                 "display_name": format_member_name(
                     member, authenticated=authenticated
                 ),
                 "is_anonymized": is_anon,
                 "ladder_player_id": (
                     None if (comp is None or is_anon) else comp.ladder_player_id
+                ),
+                "ladder_player_slug": (
+                    None
+                    if (comp is None or is_anon or comp.ladder_player is None)
+                    else (comp.ladder_player.slug or str(comp.ladder_player_id))
                 ),
             }
         )

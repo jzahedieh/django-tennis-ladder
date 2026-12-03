@@ -239,6 +239,7 @@ class PlayerStatsService:
             total_games_lost += opp_games
 
             opp_id = r.opponent_id
+            opp_slug = r.opponent.slug or str(opp_id)
             opp_first = r.opponent.first_name or ""
             opp_last = r.opponent.last_name or ""
             opp_name = cls.format_player_name(opp_first, opp_last, authenticated=authenticated)
@@ -247,6 +248,7 @@ class PlayerStatsService:
             if h_rec is None:
                 h_rec = {
                     "opponent": opp_id,
+                    "opponent_slug": opp_slug,
                     "opponent__first_name": opp_first,
                     "opponent__last_name": opp_last,
                     "opponent_name": opp_name,
@@ -280,6 +282,7 @@ class PlayerStatsService:
                 "opp_games": opp_games,
                 "score_display": score_display,
                 "opponent_id": opp_id,
+                "opponent_slug": opp_slug,
                 "opponent_name": opp_name,
                 "date_added": r.date_added,
                 "season_label": f"{r.ladder.season.start_date.year} R{r.ladder.season.season_round}",
@@ -690,6 +693,7 @@ class PlayerStatsService:
 
             options.append({
                 "id": p.id,
+                "slug": p.slug or str(p.id),
                 "label": p.full_name(authenticated=authenticated),
                 "subtext": " · ".join(parts),
             })
