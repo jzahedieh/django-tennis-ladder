@@ -6,9 +6,11 @@ from ninja import Schema
 
 class CompetitorRefOut(Schema):
     id: int
+    slug: str = ""
     display_name: str
     is_anonymized: bool
     ladder_player_id: int | None = None
+    ladder_player_slug: str | None = None
 
 
 class CompetitionEditionSummaryOut(Schema):
@@ -46,9 +48,11 @@ class CompetitionsListOut(Schema):
 class EntrantMemberOut(Schema):
     slot: int
     competitor_id: int | None = None
+    competitor_slug: str | None = None
     display_name: str
     is_anonymized: bool
     ladder_player_id: int | None = None
+    ladder_player_slug: str | None = None
 
 
 class EntrantBriefOut(Schema):
@@ -232,8 +236,10 @@ class HandicapCalcOut(Schema):
 
 class CompetitorSearchOptionOut(Schema):
     id: int
+    slug: str = ""
     display_name: str
     ladder_player_id: int | None = None
+    ladder_player_slug: str | None = None
 
 
 class CompetitorSearchOut(Schema):

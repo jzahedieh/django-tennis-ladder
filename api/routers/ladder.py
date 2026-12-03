@@ -110,6 +110,7 @@ def current_season_overview(request):
             "division": item["division"],
             "player": item["player"],
             "player_id": item["player_id"],
+            "player_slug": item.get("player_slug"),
             "total": item["total"],
             "played": float(item["played"]),
         }
@@ -402,6 +403,7 @@ def result_entry_context(request):
             "has_active_ladder": False,
             "ladder": None,
             "player_id": player.id if player else None,
+            "player_slug": (player.slug or str(player.id)) if player else None,
             "player_name": player.full_name(authenticated=True) if player else None,
             "is_closed": False,
             "total_opponents": 0,
@@ -417,12 +419,14 @@ def result_entry_context(request):
         "has_active_ladder": True,
         "ladder": build_active_division_ref(ladder),
         "player_id": me.id,
+        "player_slug": me.slug or str(me.id),
         "player_name": me.full_name(authenticated=True),
         "is_closed": ladder.is_closed(),
         "total_opponents": len(unplayed) + len(entered),
         "unplayed": [
             {
                 "id": opp.id,
+                "slug": opp.slug or str(opp.id),
                 "name": opp.full_name(authenticated=True),
                 "h2h_played": h2h_map.get(opp.id, (0, 0, 0))[0],
                 "h2h_won": h2h_map.get(opp.id, (0, 0, 0))[1],

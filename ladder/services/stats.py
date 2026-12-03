@@ -177,7 +177,7 @@ class ClubStatsService:
                 ladder__season_id__in=season_ids,
                 ladder__season__is_draft=False,
             )
-            .values("player_id", "player__first_name", "player__last_name")
+            .values("player_id", "player__slug", "player__first_name", "player__last_name")
             .annotate(
                 played=Count("id"),
                 won=Count("id", filter=Q(result=9)),
@@ -213,6 +213,7 @@ class ClubStatsService:
 
             player_stats_list.append({
                 "player_id": row["player_id"],
+                "player_slug": row["player__slug"] or str(row["player_id"]),
                 "player_name": name,
                 "played": played,
                 "won": won,
@@ -319,6 +320,7 @@ class ClubStatsService:
             .values(
                 "id",
                 "player_id",
+                "player__slug",
                 "player__first_name",
                 "player__last_name",
                 "ladder__season_id",
@@ -355,6 +357,7 @@ class ClubStatsService:
                     div_counts[div] += 1
                 rec = {
                     "player_id": pid,
+                    "player_slug": lg["player__slug"] or str(pid),
                     "player_name": cls._format_player_name(
                         lg["player__first_name"],
                         lg["player__last_name"],
@@ -495,9 +498,11 @@ class ClubStatsService:
             )
             .values(
                 "player_id",
+                "player__slug",
                 "player__first_name",
                 "player__last_name",
                 "opponent_id",
+                "opponent__slug",
                 "opponent__first_name",
                 "opponent__last_name",
             )
@@ -527,13 +532,17 @@ class ClubStatsService:
                 authenticated=authenticated,
             )
 
+            p1_slug = row["player__slug"] or str(p1_id)
+            p2_slug = row["opponent__slug"] or str(p2_id)
             if rec is None:
                 if p1_id < p2_id:
                     rec = {
                         "low_id": p1_id,
+                        "low_slug": p1_slug,
                         "low_name": p1_name,
                         "low_wins": int(row["wins"] or 0),
                         "high_id": p2_id,
+                        "high_slug": p2_slug,
                         "high_name": p2_name,
                         "high_wins": 0,
                         "last_played": row["last_played"],
@@ -541,9 +550,11 @@ class ClubStatsService:
                 else:
                     rec = {
                         "low_id": p2_id,
+                        "low_slug": p2_slug,
                         "low_name": p2_name,
                         "low_wins": 0,
                         "high_id": p1_id,
+                        "high_slug": p1_slug,
                         "high_name": p1_name,
                         "high_wins": int(row["wins"] or 0),
                         "last_played": row["last_played"],
@@ -567,17 +578,19 @@ class ClubStatsService:
 
             # Put the player with more wins in the rivalry first
             if (rec["low_wins"], rec["high_name"]) >= (rec["high_wins"], rec["low_name"]):
-                a_id, a_name, a_wins = rec["low_id"], rec["low_name"], rec["low_wins"]
-                b_id, b_name, b_wins = rec["high_id"], rec["high_name"], rec["high_wins"]
+                a_id, a_slug, a_name, a_wins = rec["low_id"], rec["low_slug"], rec["low_name"], rec["low_wins"]
+                b_id, b_slug, b_name, b_wins = rec["high_id"], rec["high_slug"], rec["high_name"], rec["high_wins"]
             else:
-                a_id, a_name, a_wins = rec["high_id"], rec["high_name"], rec["high_wins"]
-                b_id, b_name, b_wins = rec["low_id"], rec["low_name"], rec["low_wins"]
+                a_id, a_slug, a_name, a_wins = rec["high_id"], rec["high_slug"], rec["high_name"], rec["high_wins"]
+                b_id, b_slug, b_name, b_wins = rec["low_id"], rec["low_slug"], rec["low_name"], rec["low_wins"]
 
             rivalries.append({
                 "player_a_id": a_id,
+                "player_a_slug": a_slug,
                 "player_a_name": a_name,
                 "player_a_wins": a_wins,
                 "player_b_id": b_id,
+                "player_b_slug": b_slug,
                 "player_b_name": b_name,
                 "player_b_wins": b_wins,
                 "matches_played": total_matches,

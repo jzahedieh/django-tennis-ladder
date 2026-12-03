@@ -5,6 +5,7 @@ from ninja import Schema
 
 class PlayerAutocompleteOption(Schema):
     id: int
+    slug: str = ""
     label: str
     subtext: str
 
@@ -39,6 +40,7 @@ class PlayerRecentMatchOut(Schema):
     opp_games: int
     score_display: str
     opponent_id: int
+    opponent_slug: str = ""
     opponent_name: str
     date_added: datetime.date
     season_label: str
@@ -46,6 +48,7 @@ class PlayerRecentMatchOut(Schema):
 
 class PlayerH2HSummaryOut(Schema):
     opponent_id: int
+    opponent_slug: str = ""
     opponent_name: str
     times_played: int
     won: int
@@ -129,6 +132,7 @@ class PlayerSeasonHistoryOut(Schema):
 
 class PlayerProfileOut(Schema):
     player_id: int
+    player_slug: str = ""
     player_name: str
     is_authenticated_view: bool
     stats: PlayerCareerStatsOut
@@ -179,8 +183,10 @@ class H2HStatsOut(Schema):
 
 class HeadToHeadOut(Schema):
     player_id: int
+    player_slug: str = ""
     player_name: str
     opponent_id: int
+    opponent_slug: str = ""
     opponent_name: str
     stats: H2HStatsOut
     matches: list[H2HMatchOut]

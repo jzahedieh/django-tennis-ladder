@@ -241,7 +241,7 @@ class CompetitionsApiAndAdminTests(TestCase):
     def test_competitor_profile_and_by_ladder_player_endpoints(self):
         headers = self._auth_header()
         prof_resp = self.client.get(
-            f"/v1/competitions/competitors/{self.jon.id}/", **headers
+            f"/v1/competitions/competitors/{self.jon.slug}/", **headers
         )
         self.assertEqual(prof_resp.status_code, 200)
         prof = prof_resp.json()
@@ -508,7 +508,7 @@ class CompetitionsApiAndAdminTests(TestCase):
         )
 
         prof_res = self.client.get(
-            f"/v1/competitions/competitors/{c_player.id}/",
+            f"/v1/competitions/competitors/{c_player.slug}/",
             **self._auth_header(),
         )
         self.assertEqual(prof_res.status_code, 200)
@@ -516,3 +516,30 @@ class CompetitionsApiAndAdminTests(TestCase):
             [item["draw_slug"] for item in prof_res.json()["tournament_history"]],
             expected_main,
         )
+
+    def test_competitor_slug_generation_and_lookup(self):
+        self.assertEqual(self.jon.slug, "jonathan-z")
+
+        c1 = Competitor.objects.create(first_name="Alice", last_name="Vance")
+        self.assertEqual(c1.slug, "alice-v")
+
+        # Collision appends -<id>
+        c2 = Competitor.objects.create(first_name="Alice", last_name="Vaughan")
+        self.assertEqual(c2.slug, f"alice-v-{c2.id}")
+
+        # Anonymized competitor uses former-member-<id>
+        c3 = Competitor.objects.create(
+            first_name="Hidden", last_name="Person", is_anonymized=True
+        )
+        self.assertEqual(c3.slug, f"former-member-{c3.id}")
+
+        # Profile endpoint resolves both slug and legacy numeric id
+        by_slug = self.client.get(f"/v1/competitions/competitors/{c1.slug}/")
+        self.assertEqual(by_slug.status_code, 200)
+        self.assertEqual(by_slug.json()["competitor"]["id"], c1.id)
+        self.assertEqual(by_slug.json()["competitor"]["slug"], "alice-v")
+
+        by_slug_collision = self.client.get(f"/v1/competitions/competitors/{c2.slug}/")
+        self.assertEqual(by_slug_collision.status_code, 200)
+        self.assertEqual(by_slug_collision.json()["competitor"]["id"], c2.id)
+        self.assertEqual(by_slug_collision.json()["competitor"]["slug"], c2.slug)

@@ -173,7 +173,7 @@ class SeedCompetitionsDevTests(TestCase):
         # Anonymized competitor profile still hides real name & ladder link even when logged in
         anon_comp = Competitor.objects.get(is_anonymized=True)
         prof_res = self.client.get(
-            f"/v1/competitions/competitors/{anon_comp.id}/",
+            f"/v1/competitions/competitors/{anon_comp.slug}/",
             HTTP_AUTHORIZATION=f"Bearer {token}",
         )
         self.assertEqual(prof_res.status_code, 200)

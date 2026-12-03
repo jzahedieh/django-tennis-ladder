@@ -209,8 +209,8 @@ class CompetitionsPrivacyTests(TestCase):
                 f"/v1/competitions/brookside-handicap/2026/handicap-calc/"
                 f"?category=men&side_a_competitors={self.ayrton.id}&side_b_competitors={self.anon_comp.id}"
             ),
-            f"/v1/competitions/competitors/{self.alice.id}/",
-            f"/v1/competitions/competitors/{self.anon_comp.id}/",
+            f"/v1/competitions/competitors/{self.alice.slug}/",
+            f"/v1/competitions/competitors/{self.anon_comp.slug}/",
             f"/v1/competitions/by-ladder-player/{self.ladder_alice.id}/",
             "/v1/competitions/competitors/search/?q=Alice",
         ]
@@ -247,7 +247,7 @@ class CompetitionsPrivacyTests(TestCase):
 
         # Anonymized competitor still masked & ladder_player_id suppressed even when authenticated
         anon_profile = self.client.get(
-            f"/v1/competitions/competitors/{self.anon_comp.id}/",
+            f"/v1/competitions/competitors/{self.anon_comp.slug}/",
             **headers,
         ).json()
         self.assertEqual(anon_profile["competitor"]["display_name"], "Former Member")
@@ -370,7 +370,7 @@ class CompetitionsPrivacyTests(TestCase):
         )
         # Draft edition rating is also excluded from competitor profile for regular members
         ayrton_prof = self.client.get(
-            f"/v1/competitions/competitors/{self.ayrton.id}/", **member_headers
+            f"/v1/competitions/competitors/{self.ayrton.slug}/", **member_headers
         ).json()
         self.assertEqual(
             [r["year"] for r in ayrton_prof["ratings_history"]], [2026, 2026]

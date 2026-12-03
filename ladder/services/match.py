@@ -117,9 +117,11 @@ class MatchService:
             matches.append({
                 'winner': winner,
                 'winner_id': winner.id,
+                'winner_slug': winner.slug or str(winner.id),
                 'winner_name': winner_name,
                 'loser': loser,
                 'loser_id': loser.id,
+                'loser_slug': loser.slug or str(loser.id),
                 'loser_name': loser_name,
                 'winner_score': winner_score,
                 'loser_score': loser_score,

@@ -30,9 +30,9 @@ def search_players(request, q: str = "", limit: int = 10):
 
 
 @router.get("/{player_id}/", response=PlayerProfileOut)
-def player_profile(request, player_id: int):
+def player_profile(request, player_id: str):
     player = get_object_or_404(
-        Player.objects.prefetch_related("result_player"), pk=player_id
+        Player.objects.prefetch_related("result_player"), slug=player_id
     )
     authenticated = is_authenticated_request(request)
     data = PlayerStatsService.get_player_profile(
@@ -80,6 +80,7 @@ def player_profile(request, player_id: int):
 
     return {
         "player_id": player.id,
+        "player_slug": player.slug or str(player.id),
         "player_name": data["player_name"],
         "is_authenticated_view": authenticated,
         "stats": raw_stats,
@@ -91,9 +92,9 @@ def player_profile(request, player_id: int):
 
 
 @router.get("/{player_id}/vs/{opponent_id}/", response=HeadToHeadOut)
-def head_to_head(request, player_id: int, opponent_id: int):
-    player = get_object_or_404(Player, pk=player_id)
-    opponent = get_object_or_404(Player, pk=opponent_id)
+def head_to_head(request, player_id: str, opponent_id: str):
+    player = get_object_or_404(Player, slug=player_id)
+    opponent = get_object_or_404(Player, slug=opponent_id)
     authenticated = is_authenticated_request(request)
 
     data = PlayerStatsService.get_head_to_head(
@@ -129,8 +130,10 @@ def head_to_head(request, player_id: int, opponent_id: int):
 
     return {
         "player_id": player.id,
+        "player_slug": player.slug or str(player.id),
         "player_name": data["player_name"],
         "opponent_id": opponent.id,
+        "opponent_slug": opponent.slug or str(opponent.id),
         "opponent_name": data["opponent_name"],
         "stats": data["stats"],
         "matches": matches,
