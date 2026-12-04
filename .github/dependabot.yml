@@ -18,8 +18,7 @@ updates:
           - "minor"
           - "patch"
     ignore:
-      # Stay on Django 5.2 LTS until docker/db/Dockerfile moves past mysql:8.0
-      # (Django 6.1+ requires MySQL 8.4+).
+      # Stay on Django 5.2 LTS until Django 6.2 LTS (April 2027).
       - dependency-name: "django"
         update-types:
           - "version-update:semver-major"

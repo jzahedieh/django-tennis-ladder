@@ -1,4 +1,4 @@
-FROM mysql:8.0
+FROM mysql:8.4
 
 # 1) MySQL tuning
 # ensure any previous mistaken directory is gone
@@ -7,10 +7,12 @@ RUN rm -rf /etc/mysql/conf.d/zz-tuning.cnf && \
     cat > /etc/mysql/conf.d/zz-tuning.cnf <<'EOF'
 [mysqld]
 innodb_buffer_pool_size=4G
-innodb_log_file_size=512M
+innodb_redo_log_capacity=1G
 innodb_flush_method=O_DIRECT
 innodb_flush_log_at_trx_commit=1
 max_connections=200
+# Compatibility bridge for 8.0 -> 8.4 in-place upgrade; remove once all DB users use caching_sha2_password.
+mysql_native_password=ON
 EOF
 
 RUN mkdir /backup
