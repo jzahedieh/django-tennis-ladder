@@ -1,5 +1,5 @@
 # docker/backup-sync/Dockerfile
-FROM alpine:3.20
+FROM alpine:3.25
 
 # base tools + python
 RUN apk add --no-cache bash tzdata ca-certificates python3 py3-pip
