@@ -1,0 +1,100 @@
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "daily"
+      time: "07:00"
+      timezone: "Europe/London"
+    cooldown:
+      default-days: 0
+    open-pull-requests-limit: 10
+    groups:
+      python-minor-and-patch:
+        applies-to: "version-updates"
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # Stay on Django 5.2 LTS until docker/db/Dockerfile moves past mysql:8.0
+      # (Django 6.1+ requires MySQL 8.4+).
+      - dependency-name: "django"
+        update-types:
+          - "version-update:semver-major"
+
+  - package-ecosystem: "npm"
+    directory: "/app"
+    schedule:
+      interval: "daily"
+      time: "07:00"
+      timezone: "Europe/London"
+    cooldown:
+      default-days: 0
+    open-pull-requests-limit: 10
+    groups:
+      expo-and-react-native:
+        applies-to: "version-updates"
+        patterns:
+          - "expo"
+          - "expo-*"
+          - "@expo/*"
+          - "react"
+          - "react-dom"
+          - "react-native*"
+          - "@types/react"
+        update-types:
+          - "minor"
+          - "patch"
+      npm-other-minor-and-patch:
+        applies-to: "version-updates"
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "docker"
+    directories:
+      - "/docker/web"
+      - "/docker/expo-web"
+      - "/docker/nginx"
+      - "/docker/db"
+      - "/docker/backup-sync"
+    schedule:
+      interval: "daily"
+      time: "07:00"
+      timezone: "Europe/London"
+    cooldown:
+      default-days: 0
+    open-pull-requests-limit: 10
+    groups:
+      docker-minor-and-patch:
+        applies-to: "version-updates"
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # Avoid unplanned in-place MySQL engine upgrades on persistent data volume.
+      - dependency-name: "mysql"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "daily"
+      time: "07:00"
+      timezone: "Europe/London"
+    cooldown:
+      default-days: 0
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        applies-to: "version-updates"
+        patterns:
+          - "*"
