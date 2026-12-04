@@ -54,6 +54,12 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # Managed by Expo SDK compatibility matrix (`npx expo install --fix`).
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "react-native*"
+      - dependency-name: "typescript"
 
   - package-ecosystem: "docker"
     directories:
