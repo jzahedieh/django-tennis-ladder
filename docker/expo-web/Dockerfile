@@ -12,7 +12,7 @@ ENV EXPO_PUBLIC_API_URL=${EXPO_PUBLIC_API_URL}
 
 RUN npm run build:web
 
-FROM nginx:1.31.9-alpine
+FROM nginx:1.31.10-alpine
 
 RUN rm -f /etc/nginx/conf.d/default.conf
 COPY docker/expo-web/nginx.conf /etc/nginx/conf.d/default.conf
