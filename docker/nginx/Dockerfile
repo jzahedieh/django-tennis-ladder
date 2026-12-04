@@ -1,4 +1,4 @@
-FROM nginx:1.31.9-alpine
+FROM nginx:1.31.10-alpine
 
 RUN apk update && apk add --no-cache apache2-utils && rm -f /etc/nginx/conf.d/default.conf
 
