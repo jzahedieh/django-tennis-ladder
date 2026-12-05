@@ -21,6 +21,7 @@ from ladder.services.grid import LadderGridService
 from ladder.services.player import PlayerStatsService
 from ladder.services.result_entry import ResultMutationService, ResultNotFoundError
 from ladder.services.stats import ClubStatsService
+from ladder.services.whatsapp import get_user_active_division_whatsapp_url
 
 def index(request):
     current_season = Season.objects.filter(is_draft=False).latest('start_date')
@@ -221,6 +222,9 @@ def ladder(request, year, season_round, division_id):
         'division_stats': division_stats,
         'recent_results': recent_results,
         'results_page_size': results_page_size,
+        'whatsapp_invite_url': get_user_active_division_whatsapp_url(
+            request.user, ladder_object
+        ),
     })
 
 @login_required
@@ -412,6 +416,7 @@ def result_entry(request):
         'entered': entered,
         'total_opponents': len(unplayed) + len(entered),
         'is_closed': ladder.is_closed(),
+        'whatsapp_invite_url': get_user_active_division_whatsapp_url(user, ladder),
     })
 
 
@@ -438,6 +443,7 @@ def result_entry_add(request):
             'entered': entered,
             'total_opponents': len(unplayed) + len(entered),
             'is_closed': ladder.is_closed(),
+            'whatsapp_invite_url': get_user_active_division_whatsapp_url(user, ladder),
         })
 
     outcome = form.cleaned_data.get('outcome') or ('won' if form.cleaned_data.get('winner') else 'lost')
@@ -668,6 +674,11 @@ def account(request):
         'current_season': current_season,
         'current_league': current_league,
         'latest_league': latest_league,
+        'whatsapp_invite_url': get_user_active_division_whatsapp_url(
+            user, current_league.ladder, current_season=current_season
+        )
+        if current_league
+        else None,
         'email_form': email_form,
         'password_form': password_form,
     })

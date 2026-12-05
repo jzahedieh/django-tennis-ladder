@@ -15,11 +15,12 @@
                 {% endif %}
             </div>
         </div>
-        <div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
             <a href="{% url 'ladder' ladder.season.start_date|date:'Y' ladder.season.season_round ladder.division %}"
                class="btn btn-sm btn-outline-secondary">
                 View Division Table &rarr;
             </a>
+            {% include 'ladder/partials/_whatsapp_button.html' %}
         </div>
     </div>
 
