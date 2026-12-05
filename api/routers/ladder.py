@@ -35,6 +35,7 @@ from ladder.services.result_entry import (
     ResultNotFoundError,
 )
 from ladder.services.stats import ClubStatsService
+from ladder.services.whatsapp import get_user_active_division_whatsapp_url
 
 router = Router()
 
@@ -83,6 +84,9 @@ def _build_my_division_summary(user, current_season: Season) -> dict | None:
         "rank_in_division": rank_in_division,
         "division_size": division_size,
         "is_closed": ladder.is_closed(),
+        "whatsapp_invite_url": get_user_active_division_whatsapp_url(
+            user, ladder, current_season=current_season
+        ),
     }
 
 
@@ -326,6 +330,11 @@ def division_detail(request, year: int, season_round: int, division_id: int):
         "can_admin_enter": bool(getattr(request.auth, "is_superuser", False)),
         "has_prev_division": (division_id - 1) in sibling_divisions,
         "has_next_division": (division_id + 1) in sibling_divisions,
+        "whatsapp_invite_url": get_user_active_division_whatsapp_url(
+            request.auth, ladder_obj
+        )
+        if authenticated
+        else None,
         "grid": serialize_division_grid(ladder_obj),
         "stats": serialize_division_stats(division_stats),
         "recent_results": [
@@ -407,6 +416,7 @@ def result_entry_context(request):
             "player_name": player.full_name(authenticated=True) if player else None,
             "is_closed": False,
             "total_opponents": 0,
+            "whatsapp_invite_url": None,
             "unplayed": [],
             "entered": [],
         }
@@ -423,6 +433,9 @@ def result_entry_context(request):
         "player_name": me.full_name(authenticated=True),
         "is_closed": ladder.is_closed(),
         "total_opponents": len(unplayed) + len(entered),
+        "whatsapp_invite_url": get_user_active_division_whatsapp_url(
+            request.auth, ladder
+        ),
         "unplayed": [
             {
                 "id": opp.id,

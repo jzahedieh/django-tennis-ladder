@@ -75,6 +75,7 @@ class MyDivisionSummaryOut(Schema):
     rank_in_division: int
     division_size: int
     is_closed: bool
+    whatsapp_invite_url: str | None = None
 
 
 class CurrentSeasonOverviewOut(Schema):
@@ -189,6 +190,7 @@ class DivisionDetailOut(Schema):
     can_admin_enter: bool
     has_prev_division: bool
     has_next_division: bool
+    whatsapp_invite_url: str | None = None
     grid: DivisionGridOut
     stats: DivisionStatsOut
     recent_results: list[RecentMatchOut]
@@ -233,6 +235,7 @@ class ResultEntryContextOut(Schema):
     player_name: str | None
     is_closed: bool
     total_opponents: int
+    whatsapp_invite_url: str | None = None
     unplayed: list[OpponentQuickOut]
     entered: list[EnteredMatchOut]
 

@@ -1,0 +1,96 @@
+{% extends "admin/base_site.html" %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+  &rsaquo; <a href="{% url 'admin:ladder_divisionwhatsappgroup_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+  &rsaquo; Bulk import
+</div>
+{% endblock %}
+
+{% block content %}
+<style>
+  .wa-bulk-wrap {
+    max-width: 720px;
+  }
+  .wa-bulk-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 280px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 16px;
+    line-height: 1.5;
+    padding: 12px;
+  }
+  .wa-bulk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+    align-items: center;
+  }
+  .wa-bulk-actions .button,
+  .wa-bulk-actions .cancel-link {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+  }
+  .wa-bulk-errors {
+    background: var(--error-bg, #fff0f0);
+    border: 1px solid var(--error-fg, #ba2121);
+    color: var(--error-fg, #ba2121);
+    border-radius: 4px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+  }
+  .wa-bulk-errors ul {
+    margin: 6px 0 0 18px;
+    padding: 0;
+  }
+</style>
+
+<div class="wa-bulk-wrap">
+  <p class="help">
+    Paste one line per division in the format <code>&lt;division&gt;: https://chat.whatsapp.com/&lt;code&gt;</code>.
+    Blank lines are ignored and URL query/tracking parameters (such as <code>?s=cl&amp;p=a</code>) are stripped automatically.
+    If any line is invalid, no changes will be saved so you can fix and resubmit.
+  </p>
+
+  {% if errors %}
+    <div class="wa-bulk-errors" role="alert">
+      <strong>Import rejected — please fix the following error{{ errors|length|pluralize }}:</strong>
+      <ul>
+        {% for err in errors %}
+          <li>{{ err }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="form-row">
+      <label for="id_links" style="display:block; font-weight:600; margin-bottom:6px;">
+        Division WhatsApp Links
+      </label>
+      <textarea
+        id="id_links"
+        name="links"
+        class="wa-bulk-textarea"
+        autocapitalize="off"
+        autocorrect="off"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="1: https://chat.whatsapp.com/ExampleInviteCode1&#10;2: https://chat.whatsapp.com/ExampleInviteCode2"
+      >{{ raw_text }}</textarea>
+    </div>
+
+    <div class="wa-bulk-actions">
+      <button type="submit" class="button default">Import links</button>
+      <a href="{% url 'admin:ladder_divisionwhatsappgroup_changelist' %}" class="button cancel-link">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

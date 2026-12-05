@@ -23,6 +23,7 @@ from api.serializers import (
 )
 from ladder.forms import EmailChangeForm
 from ladder.models import LadderSubscription, League, Player
+from ladder.services.whatsapp import get_user_active_division_whatsapp_url
 
 router = Router(auth=JWTAuth())
 
@@ -70,6 +71,11 @@ def _build_account_out(user) -> dict:
         else None,
         "latest_division": build_active_division_ref(latest_league.ladder)
         if latest_league
+        else None,
+        "whatsapp_invite_url": get_user_active_division_whatsapp_url(
+            user, current_league.ladder, current_season=current_season
+        )
+        if current_league
         else None,
         "subscriptions": [
             {

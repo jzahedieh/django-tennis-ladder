@@ -3,6 +3,7 @@ from datetime import date
 from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Case, When, Value, FloatField, F, Sum, Count
 from django.db.models.functions import Coalesce
@@ -10,7 +11,18 @@ from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 
-from ladder.models import Season, Player, Ladder, Result, League, LadderSubscription, Prospect, DraftRemoval
+from ladder.models import (
+    DivisionWhatsAppGroup,
+    DraftRemoval,
+    Ladder,
+    LadderSubscription,
+    League,
+    Player,
+    Prospect,
+    Result,
+    Season,
+)
+from ladder.services.whatsapp import bulk_import_whatsapp_links
 
 
 # ------------------------------
@@ -681,3 +693,62 @@ class ProspectAdmin(admin.ModelAdmin):
     search_fields = ("first_name", "last_name", "email", "ability_note")
     list_filter = ("status",)
     ordering = ("last_name", "first_name")
+
+
+@admin.register(DivisionWhatsAppGroup)
+class DivisionWhatsAppGroupAdmin(admin.ModelAdmin):
+    list_display = ("division_number", "invite_url", "is_active", "updated_at")
+    list_filter = ("is_active",)
+    search_fields = ("division_number", "invite_url")
+    ordering = ("division_number",)
+    readonly_fields = ("updated_at",)
+    change_list_template = "admin/ladder/divisionwhatsappgroup/change_list.html"
+
+    def changelist_view(self, request, extra_context=None):
+        extra_context = dict(extra_context or {})
+        extra_context["can_bulk_import"] = (
+            self.has_add_permission(request) and self.has_change_permission(request)
+        )
+        return super().changelist_view(request, extra_context=extra_context)
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom = [
+            path(
+                "bulk-import/",
+                self.admin_site.admin_view(self.bulk_import_view),
+                name="ladder_divisionwhatsappgroup_bulk_import",
+            ),
+        ]
+        return custom + urls
+
+    def bulk_import_view(self, request):
+        if not (self.has_add_permission(request) and self.has_change_permission(request)):
+            raise PermissionDenied
+
+        raw_text = ""
+        errors = []
+        if request.method == "POST":
+            raw_text = request.POST.get("links", "")
+            result = bulk_import_whatsapp_links(raw_text)
+            if result["errors"]:
+                errors = result["errors"]
+            else:
+                messages.success(
+                    request,
+                    f"Bulk import complete: {result['created']} created, {result['updated']} updated.",
+                )
+                return redirect(reverse("admin:ladder_divisionwhatsappgroup_changelist"))
+
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta,
+            "title": "Bulk import division WhatsApp links",
+            "raw_text": raw_text,
+            "errors": errors,
+        }
+        return TemplateResponse(
+            request,
+            "admin/ladder/divisionwhatsappgroup/bulk_import.html",
+            context,
+        )

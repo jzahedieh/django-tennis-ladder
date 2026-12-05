@@ -39,11 +39,12 @@ document.addEventListener('DOMContentLoaded', function () {
         <h3 class="h5 text-muted fw-normal mb-0">{{ ladder.season.start_date }} to {{ ladder.season.end_date }}</h3>
     </div>
     {% if user.is_authenticated %}
-    <div class="flex-shrink-0">
+    <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
         <a href="{% url 'ladder_subscription' ladder.season.start_date|date:"Y" ladder.season.season_round ladder.division %}"
            class="btn btn-sm {% if subscribed %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}">
             {% if subscribed %}Unsubscribe{% else %}Subscribe{% endif %}
         </a>
+        {% include 'ladder/partials/_whatsapp_button.html' %}
     </div>
     {% endif %}
 </div>
