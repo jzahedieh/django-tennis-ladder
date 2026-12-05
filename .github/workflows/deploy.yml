@@ -6,13 +6,14 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Which image(s) to rebuild and promote"
+        description: "Which target(s) to deploy (images and/or Expo OTA)"
         type: choice
         default: all
         options:
           - all
           - web
           - expo-web
+          - expo-ota
           - nginx
           - db
           - backup-sync
@@ -27,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       has_changes: ${{ steps.detect.outputs.has_changes }}
+      deploy_ota: ${{ steps.detect.outputs.deploy_ota }}
       targets: ${{ steps.detect.outputs.targets }}
       matrix: ${{ steps.detect.outputs.matrix }}
     steps:
@@ -35,7 +37,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Select changed image targets
+      - name: Select changed deploy targets
         id: detect
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -55,10 +57,14 @@ jobs:
           }
           ORDER = ["web", "expo-web", "nginx", "db", "backup-sync"]
 
-          def classify(paths: list[str]) -> list[str]:
+          def classify(paths: list[str]) -> tuple[list[str], bool]:
               hits: set[str] = set()
+              deploy_ota = False
               for p in paths:
-                  if p.startswith(("app/", "docker/expo-web/")) or p == ".dockerignore":
+                  if p.startswith("app/"):
+                      hits.add("expo-web")
+                      deploy_ota = True
+                  elif p.startswith("docker/expo-web/") or p == ".dockerignore":
                       hits.add("expo-web")
                   if p.startswith("docker/nginx/"):
                       hits.add("nginx")
@@ -83,13 +89,24 @@ jobs:
                       or (p.endswith(".py") and not p.startswith(("docs/", "app/")))
                   ):
                       hits.add("web")
-              return [name for name in ORDER if name in hits]
+              return [name for name in ORDER if name in hits], deploy_ota
 
           event_name = os.environ["EVENT_NAME"]
           if event_name == "workflow_dispatch":
               req = os.environ.get("DISPATCH_TARGET", "all")
-              selected = list(ORDER) if req == "all" else [req]
-              print(f"workflow_dispatch target={req} -> selected={selected}")
+              if req == "all":
+                  selected = list(ORDER)
+                  deploy_ota = True
+              elif req == "expo-ota":
+                  selected = []
+                  deploy_ota = True
+              elif req == "expo-web":
+                  selected = ["expo-web"]
+                  deploy_ota = True
+              else:
+                  selected = [req]
+                  deploy_ota = False
+              print(f"workflow_dispatch target={req} -> selected={selected}, deploy_ota={deploy_ota}")
           else:
               before = os.environ.get("BEFORE_SHA", "").strip()
               head = os.environ.get("HEAD_SHA", "").strip()
@@ -100,19 +117,24 @@ jobs:
               ).returncode == 0
               if not has_before:
                   selected = list(ORDER)
-                  print(f"Missing/unreachable before SHA ({before!r}) -> building all: {selected}")
+                  deploy_ota = True
+                  print(
+                      f"Missing/unreachable before SHA ({before!r}) -> building all: {selected}, deploy_ota={deploy_ota}"
+                  )
               else:
                   diff_out = subprocess.check_output(
                       ["git", "diff", "--name-only", before, head], text=True
                   )
                   changed_files = [line.strip() for line in diff_out.splitlines() if line.strip()]
-                  selected = classify(changed_files)
+                  selected, deploy_ota = classify(changed_files)
                   print("Changed files:", changed_files)
                   print("Selected targets:", selected)
+                  print("Deploy OTA:", deploy_ota)
 
           matrix_list = [CATALOG[name] for name in selected]
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
               fh.write(f"has_changes={'true' if selected else 'false'}\n")
+              fh.write(f"deploy_ota={'true' if deploy_ota else 'false'}\n")
               fh.write(f"targets={','.join(selected)}\n")
               fh.write(f"matrix={json.dumps(matrix_list, separators=(',', ':'))}\n")
           PY
@@ -331,3 +353,66 @@ jobs:
         if: always()
         run: |
           rm -rf _oci_ops "$HOME/.ssh/oci_ops_deploy"
+
+  ota:
+    name: Publish Expo OTA
+    needs: [changes, test, promote]
+    if: >-
+      ${{
+        always() &&
+        !cancelled() &&
+        github.ref == 'refs/heads/master' &&
+        needs.changes.result == 'success' &&
+        needs.changes.outputs.deploy_ota == 'true' &&
+        needs.test.result == 'success' &&
+        (
+          needs.promote.result == 'success' ||
+          (needs.changes.outputs.has_changes == 'false' && needs.promote.result == 'skipped')
+        )
+      }}
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Validate EAS OTA configuration
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Missing EXPO_TOKEN secret in the 'production' GitHub Environment."
+            exit 1
+          fi
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "app/package-lock.json"
+
+      - name: Set up EAS CLI
+        uses: expo/expo-github-action@v9
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install Expo dependencies
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+
+      - name: Publish production OTA update
+        working-directory: app
+        env:
+          EXPO_PUBLIC_API_URL: https://api.highgate-ladder.co.uk
+        run: |
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          COMMIT_MSG="$(git log -1 --pretty=%s)"
+          eas update \
+            --branch production \
+            --environment production \
+            --message="${COMMIT_MSG} (${SHORT_SHA})" \
+            --non-interactive
