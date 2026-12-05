@@ -34,7 +34,12 @@
             {% for row in ladder.grid.rows %}
                 <tr{% if row.is_current_user %} class="table-primary current-user-row"{% endif %}>
                 <td class="player_position"><strong> {{ row.position }} </strong></td>
-                <td class="player_name"><a href="{{ row.player_history_url }}">{{ row.player_name }}</a></td>
+                <td class="player_name">
+                    <div class="player-name-cell">
+                        <a href="{{ row.player_history_url }}">{{ row.player_name }}</a>
+                        {% if row.podium_place == 1 %}<span class="podium-medal" title="1st in Division {{ ladder.division }}">&#129351;</span>{% elif row.podium_place == 2 %}<span class="podium-medal" title="2nd in Division {{ ladder.division }}">&#129352;</span>{% elif row.podium_place == 3 %}<span class="podium-medal" title="3rd in Division {{ ladder.division }}">&#129353;</span>{% endif %}
+                    </div>
+                </td>
                 {% for cell in row.cells %}
                     {% if cell.is_self %}
                     <td class="box_grey score_field"></td>

@@ -788,6 +788,23 @@ export interface components {
             /** Centile */
             centile: number;
         };
+        /** DivisionPodiumBadgeOut */
+        DivisionPodiumBadgeOut: {
+            /** Division */
+            division: number;
+            /** Place */
+            place: number;
+            /** Medal */
+            medal: string;
+            /** Ordinal */
+            ordinal: string;
+            /** Count */
+            count: number;
+            /** Is Div1 */
+            is_div1: boolean;
+            /** Label */
+            label: string;
+        };
         /** DivisionWonBadgeOut */
         DivisionWonBadgeOut: {
             /** Division */
@@ -822,6 +839,31 @@ export interface components {
             division_titles: number;
             /** Divisions Won Badges */
             divisions_won_badges: components["schemas"]["DivisionWonBadgeOut"][];
+            /**
+             * Gold Medals
+             * @default 0
+             */
+            gold_medals: number;
+            /**
+             * Silver Medals
+             * @default 0
+             */
+            silver_medals: number;
+            /**
+             * Bronze Medals
+             * @default 0
+             */
+            bronze_medals: number;
+            /**
+             * Podiums
+             * @default 0
+             */
+            podiums: number;
+            /**
+             * Podium Badges
+             * @default []
+             */
+            podium_badges: components["schemas"]["DivisionPodiumBadgeOut"][];
             /** Highest Division */
             highest_division: number | string;
             /** Scheduled Matches */
@@ -1006,6 +1048,12 @@ export interface components {
             pct_played: number;
             /** Is Division Winner */
             is_division_winner: boolean;
+            /** Division Rank */
+            division_rank?: number | null;
+            /** Division Size */
+            division_size?: number | null;
+            /** Podium Place */
+            podium_place?: number | null;
             /** Centile */
             centile: number | null;
             /** Rank */
@@ -1152,6 +1200,8 @@ export interface components {
             total_points: number;
             /** Rank In Division */
             rank_in_division: number;
+            /** Podium Place */
+            podium_place?: number | null;
             /** Division Size */
             division_size: number;
             /** Is Closed */
@@ -1356,6 +1406,10 @@ export interface components {
         GridRowOut: {
             /** Position */
             position: number;
+            /** Rank In Division */
+            rank_in_division?: number | null;
+            /** Podium Place */
+            podium_place?: number | null;
             /** Player Id */
             player_id: number;
             /**
@@ -1436,6 +1490,40 @@ export interface components {
             /** Max Possible */
             max_possible: number;
         };
+        /** DivisionPodiumEntryOut */
+        DivisionPodiumEntryOut: {
+            /** Player Id */
+            player_id: number;
+            /**
+             * Player Slug
+             * @default
+             */
+            player_slug: string;
+            /** Player Name */
+            player_name: string;
+            /** Total */
+            total: number;
+            /** Played */
+            played: number;
+            /** Won */
+            won: number;
+            /** Lost */
+            lost: number;
+            /** Retired */
+            retired: number;
+            /** Incomplete */
+            incomplete: number;
+            /** Avg */
+            avg: string;
+            /** Max Possible */
+            max_possible: number;
+            /** Place */
+            place: number;
+            /** Medal */
+            medal: string;
+            /** Ordinal */
+            ordinal: string;
+        };
         /** DivisionStatsOut */
         DivisionStatsOut: {
             /** Players Count */
@@ -1451,6 +1539,11 @@ export interface components {
             leader: components["schemas"]["DivisionLeaderStatOut"] | null;
             /** Leaders */
             leaders: components["schemas"]["DivisionLeaderStatOut"][];
+            /**
+             * Podium
+             * @default []
+             */
+            podium: components["schemas"]["DivisionPodiumEntryOut"][];
             /** Avg Match Score */
             avg_match_score: string | null;
             /** Avg Games Per Match */
@@ -1608,6 +1701,11 @@ export interface components {
             most_points: components["schemas"]["ClubPlayerMatchStatOut"][];
             /** Most Titles */
             most_titles: components["schemas"]["ClubPlayerStandingStatOut"][];
+            /**
+             * Most Podiums
+             * @default []
+             */
+            most_podiums: components["schemas"]["ClubPlayerStandingStatOut"][];
             /** Highest Completion */
             highest_completion: components["schemas"]["ClubPlayerStandingStatOut"][];
             /** Top Rivalries */
@@ -1688,6 +1786,41 @@ export interface components {
             title_rate_display: string;
             /** Divisions Won Badges */
             divisions_won_badges: components["schemas"]["DivisionWonBadgeOut"][];
+            /**
+             * Gold Medals
+             * @default 0
+             */
+            gold_medals: number;
+            /**
+             * Silver Medals
+             * @default 0
+             */
+            silver_medals: number;
+            /**
+             * Bronze Medals
+             * @default 0
+             */
+            bronze_medals: number;
+            /**
+             * Podiums
+             * @default 0
+             */
+            podiums: number;
+            /**
+             * Podium Rate
+             * @default 0
+             */
+            podium_rate: number;
+            /**
+             * Podium Rate Display
+             * @default 0%
+             */
+            podium_rate_display: string;
+            /**
+             * Podium Badges
+             * @default []
+             */
+            podium_badges: components["schemas"]["DivisionPodiumBadgeOut"][];
             /** Scheduled Matches */
             scheduled_matches: number;
             /** Played Matches */

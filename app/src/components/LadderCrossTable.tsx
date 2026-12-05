@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { DivisionGridOut, GridCellOut, GridRowOut } from "../api/types";
 import { colors, radii, spacing, useResponsive } from "../theme/tokens";
 import type { H2HTarget } from "./H2HSheet";
+import { podiumMedalMeta } from "./ui";
 
 type SortKey = "default" | "total" | "average";
 type SortDir = "desc" | "asc";
@@ -186,6 +187,7 @@ export function LadderCrossTable({
           const borderStyle = isLastRow
             ? styles.desktopBorderRightOnly
             : styles.desktopCellBorder;
+          const medal = podiumMedalMeta(row.podium_place);
 
           return (
             <View
@@ -209,6 +211,9 @@ export function LadderCrossTable({
                 >
                   {row.player_name}
                 </Text>
+                {medal ? (
+                  <Text style={styles.podiumMedalDesktop}>{medal.emoji}</Text>
+                ) : null}
               </Pressable>
 
               {sortedRows.map((colRow) => {
@@ -395,31 +400,37 @@ export function LadderCrossTable({
           </Text>
         </Pressable>
 
-        {sortedRows.map((row, idx) => (
-          <Pressable
-            key={row.player_id}
-            onPress={() => {
-              if (closeBeforeAction) setLandscapeOpen(false);
-              router.push(`/player/${row.player_slug || row.player_id}` as never);
-            }}
-            style={[
-              styles.stickyNameCell,
-              { height: rowH },
-              row.is_current_user && styles.currentUserRowBg,
-            ]}
-          >
-            <Text style={styles.posBadge}>{idx + 1}</Text>
-            <Text
+        {sortedRows.map((row, idx) => {
+          const medal = podiumMedalMeta(row.podium_place);
+          return (
+            <Pressable
+              key={row.player_id}
+              onPress={() => {
+                if (closeBeforeAction) setLandscapeOpen(false);
+                router.push(`/player/${row.player_slug || row.player_id}` as never);
+              }}
               style={[
-                styles.playerLinkText,
-                row.is_current_user && styles.currentUserNameText,
+                styles.stickyNameCell,
+                { height: rowH },
+                row.is_current_user && styles.currentUserRowBg,
               ]}
-              numberOfLines={1}
             >
-              {row.player_name}
-            </Text>
-          </Pressable>
-        ))}
+              <Text style={styles.posBadge}>{idx + 1}</Text>
+              <Text
+                style={[
+                  styles.playerLinkText,
+                  row.is_current_user && styles.currentUserNameText,
+                ]}
+                numberOfLines={1}
+              >
+                {row.player_name}
+              </Text>
+              {medal ? (
+                <Text style={styles.podiumMedalMobile}>{medal.emoji}</Text>
+              ) : null}
+            </Pressable>
+          );
+        })}
       </View>
 
       {/* Scrollable matrix columns + clickable Avg / Total */}
@@ -666,13 +677,26 @@ const styles = StyleSheet.create({
   },
   desktopNameCell: {
     width: DESKTOP_NAME_W,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     paddingHorizontal: 10,
   },
   desktopPlayerLink: {
     fontSize: 16,
     fontWeight: "600",
     color: colors.linkBlue,
+    flexShrink: 1,
+  },
+  podiumMedalDesktop: {
+    fontSize: 15,
+    lineHeight: 18,
+    flexShrink: 0,
+  },
+  podiumMedalMobile: {
+    fontSize: 13,
+    lineHeight: 16,
+    flexShrink: 0,
   },
   desktopScoreCell: {
     flex: 1,

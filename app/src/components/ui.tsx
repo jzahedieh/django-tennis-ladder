@@ -123,12 +123,41 @@ export function SectionHeader({
   );
 }
 
+export type PodiumMedalVariant = "gold" | "silver" | "bronze";
+
+export function podiumMedalMeta(place: number | null | undefined): {
+  emoji: string;
+  ordinal: string;
+  variant: PodiumMedalVariant;
+  name: string;
+} | null {
+  if (place === 1) {
+    return { emoji: "🥇", ordinal: "1st", variant: "gold", name: "Gold" };
+  }
+  if (place === 2) {
+    return { emoji: "🥈", ordinal: "2nd", variant: "silver", name: "Silver" };
+  }
+  if (place === 3) {
+    return { emoji: "🥉", ordinal: "3rd", variant: "bronze", name: "Bronze" };
+  }
+  return null;
+}
+
 export function Badge({
   label,
   variant = "neutral",
 }: {
   label: string;
-  variant?: "neutral" | "navy" | "blue" | "green" | "amber" | "danger";
+  variant?:
+    | "neutral"
+    | "navy"
+    | "blue"
+    | "green"
+    | "amber"
+    | "danger"
+    | "gold"
+    | "silver"
+    | "bronze";
 }) {
   const palette = {
     neutral: { bg: colors.surfaceMuted, text: colors.textSecondary, border: colors.border },
@@ -137,6 +166,9 @@ export function Badge({
     green: { bg: colors.winBg, text: colors.winText, border: "#BBF7D0" },
     amber: { bg: colors.incompleteBg, text: colors.incompleteText, border: "#FDE68A" },
     danger: { bg: colors.retiredBg, text: colors.retiredText, border: "#FECACA" },
+    gold: { bg: colors.goldBg, text: colors.goldText, border: colors.goldBorder },
+    silver: { bg: colors.silverBg, text: colors.silverText, border: colors.silverBorder },
+    bronze: { bg: colors.bronzeBg, text: colors.bronzeText, border: colors.bronzeBorder },
   }[variant];
 
   return (

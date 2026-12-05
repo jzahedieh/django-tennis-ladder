@@ -2236,6 +2236,49 @@
         "title": "CentilePointOut",
         "type": "object"
       },
+      "DivisionPodiumBadgeOut": {
+        "properties": {
+          "division": {
+            "title": "Division",
+            "type": "integer"
+          },
+          "place": {
+            "title": "Place",
+            "type": "integer"
+          },
+          "medal": {
+            "title": "Medal",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "is_div1": {
+            "title": "Is Div1",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "division",
+          "place",
+          "medal",
+          "ordinal",
+          "count",
+          "is_div1",
+          "label"
+        ],
+        "title": "DivisionPodiumBadgeOut",
+        "type": "object"
+      },
       "DivisionWonBadgeOut": {
         "properties": {
           "division": {
@@ -2311,6 +2354,34 @@
               "$ref": "#/components/schemas/DivisionWonBadgeOut"
             },
             "title": "Divisions Won Badges",
+            "type": "array"
+          },
+          "gold_medals": {
+            "default": 0,
+            "title": "Gold Medals",
+            "type": "integer"
+          },
+          "silver_medals": {
+            "default": 0,
+            "title": "Silver Medals",
+            "type": "integer"
+          },
+          "bronze_medals": {
+            "default": 0,
+            "title": "Bronze Medals",
+            "type": "integer"
+          },
+          "podiums": {
+            "default": 0,
+            "title": "Podiums",
+            "type": "integer"
+          },
+          "podium_badges": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DivisionPodiumBadgeOut"
+            },
+            "title": "Podium Badges",
             "type": "array"
           },
           "highest_division": {
@@ -2839,6 +2910,39 @@
             "title": "Is Division Winner",
             "type": "boolean"
           },
+          "division_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Division Rank"
+          },
+          "division_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Division Size"
+          },
+          "podium_place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Podium Place"
+          },
           "centile": {
             "anyOf": [
               {
@@ -3271,6 +3375,17 @@
           "rank_in_division": {
             "title": "Rank In Division",
             "type": "integer"
+          },
+          "podium_place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Podium Place"
           },
           "division_size": {
             "title": "Division Size",
@@ -3780,6 +3895,28 @@
             "title": "Position",
             "type": "integer"
           },
+          "rank_in_division": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank In Division"
+          },
+          "podium_place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Podium Place"
+          },
           "player_id": {
             "title": "Player Id",
             "type": "integer"
@@ -3999,6 +4136,84 @@
         "title": "DivisionLeaderStatOut",
         "type": "object"
       },
+      "DivisionPodiumEntryOut": {
+        "properties": {
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "player_slug": {
+            "default": "",
+            "title": "Player Slug",
+            "type": "string"
+          },
+          "player_name": {
+            "title": "Player Name",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "played": {
+            "title": "Played",
+            "type": "integer"
+          },
+          "won": {
+            "title": "Won",
+            "type": "integer"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "retired": {
+            "title": "Retired",
+            "type": "integer"
+          },
+          "incomplete": {
+            "title": "Incomplete",
+            "type": "integer"
+          },
+          "avg": {
+            "title": "Avg",
+            "type": "string"
+          },
+          "max_possible": {
+            "title": "Max Possible",
+            "type": "integer"
+          },
+          "place": {
+            "title": "Place",
+            "type": "integer"
+          },
+          "medal": {
+            "title": "Medal",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "player_id",
+          "player_name",
+          "total",
+          "played",
+          "won",
+          "lost",
+          "retired",
+          "incomplete",
+          "avg",
+          "max_possible",
+          "place",
+          "medal",
+          "ordinal"
+        ],
+        "title": "DivisionPodiumEntryOut",
+        "type": "object"
+      },
       "DivisionStatsOut": {
         "properties": {
           "players_count": {
@@ -4036,6 +4251,14 @@
               "$ref": "#/components/schemas/DivisionLeaderStatOut"
             },
             "title": "Leaders",
+            "type": "array"
+          },
+          "podium": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DivisionPodiumEntryOut"
+            },
+            "title": "Podium",
             "type": "array"
           },
           "avg_match_score": {
@@ -4539,6 +4762,14 @@
             "title": "Most Titles",
             "type": "array"
           },
+          "most_podiums": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ClubPlayerStandingStatOut"
+            },
+            "title": "Most Podiums",
+            "type": "array"
+          },
           "highest_completion": {
             "items": {
               "$ref": "#/components/schemas/ClubPlayerStandingStatOut"
@@ -4722,6 +4953,44 @@
               "$ref": "#/components/schemas/DivisionWonBadgeOut"
             },
             "title": "Divisions Won Badges",
+            "type": "array"
+          },
+          "gold_medals": {
+            "default": 0,
+            "title": "Gold Medals",
+            "type": "integer"
+          },
+          "silver_medals": {
+            "default": 0,
+            "title": "Silver Medals",
+            "type": "integer"
+          },
+          "bronze_medals": {
+            "default": 0,
+            "title": "Bronze Medals",
+            "type": "integer"
+          },
+          "podiums": {
+            "default": 0,
+            "title": "Podiums",
+            "type": "integer"
+          },
+          "podium_rate": {
+            "default": 0.0,
+            "title": "Podium Rate",
+            "type": "number"
+          },
+          "podium_rate_display": {
+            "default": "0%",
+            "title": "Podium Rate Display",
+            "type": "string"
+          },
+          "podium_badges": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DivisionPodiumBadgeOut"
+            },
+            "title": "Podium Badges",
             "type": "array"
           },
           "scheduled_matches": {

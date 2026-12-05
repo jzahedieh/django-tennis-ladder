@@ -94,6 +94,8 @@ def serialize_division_grid(ladder_obj: Ladder) -> dict:
         rows.append(
             {
                 "position": row["position"],
+                "rank_in_division": row.get("rank_in_division"),
+                "podium_place": row.get("podium_place"),
                 "player_id": row["player_id"],
                 "player_slug": row.get("player_slug") or str(row["player_id"]),
                 "player_name": row["player_name"],
@@ -153,6 +155,16 @@ def _serialize_division_leader_stat(item: dict | None) -> dict | None:
     }
 
 
+def _serialize_division_podium_entry(item: dict) -> dict:
+    base = _serialize_division_leader_stat(item)
+    return {
+        **base,
+        "place": int(item["place"]),
+        "medal": item["medal"],
+        "ordinal": item["ordinal"],
+    }
+
+
 def serialize_division_stats(stats: dict) -> dict:
     return {
         "players_count": int(stats["players_count"]),
@@ -164,6 +176,10 @@ def serialize_division_stats(stats: dict) -> dict:
         "leaders": [
             _serialize_division_leader_stat(item)
             for item in stats.get("leaders", [])
+        ],
+        "podium": [
+            _serialize_division_podium_entry(item)
+            for item in stats.get("podium", [])
         ],
         "avg_match_score": stats.get("avg_match_score"),
         "avg_games_per_match": stats.get("avg_games_per_match"),

@@ -111,6 +111,7 @@ class LadderApiTests(TestCase):
         self.assertEqual(auth_data["my_division"]["division"], 1)
         self.assertEqual(auth_data["my_division"]["total_points"], 12)
         self.assertEqual(auth_data["my_division"]["rank_in_division"], 1)
+        self.assertEqual(auth_data["my_division"]["podium_place"], 1)
 
     def test_seasons_archive_and_draft_visibility(self):
         list_resp = self.client.get("/v1/ladder/seasons/")
@@ -158,7 +159,17 @@ class LadderApiTests(TestCase):
         self.assertFalse(anon_data["has_prev_division"])
         self.assertTrue(anon_data["has_next_division"])
         self.assertEqual(anon_data["grid"]["rows"][0]["player_name"], "Alice S.")
+        self.assertEqual(anon_data["grid"]["rows"][0]["rank_in_division"], 1)
+        self.assertEqual(anon_data["grid"]["rows"][0]["podium_place"], 1)
+        self.assertEqual(anon_data["grid"]["rows"][1]["rank_in_division"], 2)
+        self.assertEqual(anon_data["grid"]["rows"][1]["podium_place"], 2)
+        self.assertEqual(anon_data["grid"]["rows"][2]["rank_in_division"], 3)
+        self.assertIsNone(anon_data["grid"]["rows"][2]["podium_place"])
         self.assertEqual(anon_data["stats"]["leader"]["player_name"], "Alice S.")
+        self.assertEqual(
+            [(p["place"], p["medal"], p["player_name"]) for p in anon_data["stats"]["podium"]],
+            [(1, "gold", "Alice S."), (2, "silver", "Bob J.")],
+        )
 
         # Unauthenticated subscription toggle -> 401
         self.assertEqual(self.client.post(sub_url).status_code, 401)
