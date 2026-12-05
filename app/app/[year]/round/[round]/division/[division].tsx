@@ -7,6 +7,7 @@ import { apiClient, extractApiError } from "../../../../../src/api/client";
 import { useAuth } from "../../../../../src/auth/AuthContext";
 import { H2HSheet, type H2HTarget } from "../../../../../src/components/H2HSheet";
 import { LadderCrossTable } from "../../../../../src/components/LadderCrossTable";
+import { WhatsAppLinkButton } from "../../../../../src/components/WhatsAppLinkButton";
 import {
   Badge,
   Button,
@@ -154,6 +155,12 @@ export default function DivisionDetailScreen() {
               loading={subMutation.isPending}
               onPress={() => subMutation.mutate()}
             />
+            {data.whatsapp_invite_url ? (
+              <WhatsAppLinkButton
+                url={data.whatsapp_invite_url}
+                variant="outline"
+              />
+            ) : null}
           </View>
           {subNotice ? <Text style={styles.subNotice}>{subNotice}</Text> : null}
         </View>

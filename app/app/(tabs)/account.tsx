@@ -8,6 +8,7 @@ import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-na
 import { apiClient, extractApiError } from "../../src/api/client";
 import type { SubscriptionRef } from "../../src/api/types";
 import { useAuth } from "../../src/auth/AuthContext";
+import { WhatsAppLinkButton } from "../../src/components/WhatsAppLinkButton";
 import {
   Button,
   Card,
@@ -234,16 +235,24 @@ export default function AccountScreen() {
               {data.current_division.season_name} · Division{" "}
               {data.current_division.division}
             </Text>
-            <Button
-              label="Open Division"
-              variant="outline"
-              size="sm"
-              onPress={() =>
-                router.push(
-                  `/${data.current_division!.year}/round/${data.current_division!.season_round}/division/${data.current_division!.division}`
-                )
-              }
-            />
+            <View style={styles.divActions}>
+              <Button
+                label="Open Division"
+                variant="outline"
+                size="sm"
+                onPress={() =>
+                  router.push(
+                    `/${data.current_division!.year}/round/${data.current_division!.season_round}/division/${data.current_division!.division}`
+                  )
+                }
+              />
+              {data.whatsapp_invite_url ? (
+                <WhatsAppLinkButton
+                  url={data.whatsapp_invite_url}
+                  variant="outline"
+                />
+              ) : null}
+            </View>
           </View>
         ) : (
           <Text style={styles.mutedText}>
@@ -493,6 +502,7 @@ const styles = StyleSheet.create({
   },
   divBox: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.md,
@@ -506,6 +516,13 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.navy,
     flex: 1,
+    minWidth: 160,
+  },
+  divActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing.sm,
   },
   subHeading: {
     fontSize: 15,

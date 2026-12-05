@@ -700,6 +700,8 @@ export interface components {
             current_season_name: string | null;
             current_division: components["schemas"]["ActiveDivisionRef"] | null;
             latest_division: components["schemas"]["ActiveDivisionRef"] | null;
+            /** Whatsapp Invite Url */
+            whatsapp_invite_url?: string | null;
             /** Subscriptions */
             subscriptions: components["schemas"]["SubscriptionRef"][];
             /** Active Device Count */
@@ -1154,6 +1156,8 @@ export interface components {
             division_size: number;
             /** Is Closed */
             is_closed: boolean;
+            /** Whatsapp Invite Url */
+            whatsapp_invite_url?: string | null;
         };
         /** RecentMatchOut */
         RecentMatchOut: {
@@ -1397,6 +1401,8 @@ export interface components {
             has_prev_division: boolean;
             /** Has Next Division */
             has_next_division: boolean;
+            /** Whatsapp Invite Url */
+            whatsapp_invite_url?: string | null;
             grid: components["schemas"]["DivisionGridOut"];
             stats: components["schemas"]["DivisionStatsOut"];
             /** Recent Results */
@@ -1530,6 +1536,8 @@ export interface components {
             is_closed: boolean;
             /** Total Opponents */
             total_opponents: number;
+            /** Whatsapp Invite Url */
+            whatsapp_invite_url?: string | null;
             /** Unplayed */
             unplayed: components["schemas"]["OpponentQuickOut"][];
             /** Entered */

@@ -1,5 +1,7 @@
 import datetime
 import uuid
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Avg, Count
 from django.contrib.auth.models import User
@@ -647,5 +649,33 @@ class DraftRemoval(models.Model):
 
     def __str__(self):
         return f"{self.player} from {self.season.name} division {self.from_division}"
+
+
+class DivisionWhatsAppGroup(models.Model):
+    """Long-lived WhatsApp group invite link keyed by division number."""
+
+    division_number = models.PositiveSmallIntegerField(
+        unique=True,
+        validators=[MinValueValidator(1)],
+    )
+    invite_url = models.URLField(blank=True)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["division_number"]
+        verbose_name = "Division WhatsApp group"
+        verbose_name_plural = "Division WhatsApp groups"
+
+    def clean(self):
+        from ladder.services.whatsapp import normalize_and_validate_whatsapp_url
+
+        try:
+            self.invite_url = normalize_and_validate_whatsapp_url(self.invite_url)
+        except ValidationError as exc:
+            raise ValidationError({"invite_url": exc.messages}) from exc
+
+    def __str__(self):
+        return f"Division {self.division_number}"
 
 

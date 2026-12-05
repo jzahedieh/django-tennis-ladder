@@ -1,0 +1,12 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+  {% if can_bulk_import %}
+    <li>
+      <a href="{% url 'admin:ladder_divisionwhatsappgroup_bulk_import' %}" class="addlink">
+        Bulk import
+      </a>
+    </li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

@@ -23,6 +23,7 @@ class AccountOut(Schema):
     current_season_name: str | None
     current_division: ActiveDivisionRef | None
     latest_division: ActiveDivisionRef | None
+    whatsapp_invite_url: str | None = None
     subscriptions: list[SubscriptionRef]
     active_device_count: int
 
