@@ -9,6 +9,7 @@ import { useAuth } from "../../src/auth/AuthContext";
 import { useCompetitions } from "../../src/competitions/CompetitionContext";
 import { H2HSheet, type H2HTarget } from "../../src/components/H2HSheet";
 import { SeasonProgressChart } from "../../src/components/SeasonProgressChart";
+import { WhatsAppLinkButton } from "../../src/components/WhatsAppLinkButton";
 import {
   Badge,
   Button,
@@ -174,6 +175,12 @@ export default function HomeScreen() {
                   )
                 }
               />
+              {my_division.whatsapp_invite_url ? (
+                <WhatsAppLinkButton
+                  url={my_division.whatsapp_invite_url}
+                  variant="darkGhost"
+                />
+              ) : null}
             </View>
           </View>
         </Card>
@@ -346,6 +353,8 @@ const styles = StyleSheet.create({
   },
   myDivActions: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
     gap: spacing.sm,
   },
   guestBanner: {

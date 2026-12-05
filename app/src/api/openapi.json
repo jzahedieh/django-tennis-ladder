@@ -2007,6 +2007,17 @@
               }
             ]
           },
+          "whatsapp_invite_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Invite Url"
+          },
           "subscriptions": {
             "items": {
               "$ref": "#/components/schemas/SubscriptionRef"
@@ -3268,6 +3279,17 @@
           "is_closed": {
             "title": "Is Closed",
             "type": "boolean"
+          },
+          "whatsapp_invite_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Invite Url"
           }
         },
         "required": [
@@ -3872,6 +3894,17 @@
             "title": "Has Next Division",
             "type": "boolean"
           },
+          "whatsapp_invite_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Invite Url"
+          },
           "grid": {
             "$ref": "#/components/schemas/DivisionGridOut"
           },
@@ -4255,6 +4288,17 @@
           "total_opponents": {
             "title": "Total Opponents",
             "type": "integer"
+          },
+          "whatsapp_invite_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Invite Url"
           },
           "unplayed": {
             "items": {

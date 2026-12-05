@@ -7,6 +7,7 @@ import { apiClient, extractApiError } from "../api/client";
 import type { EnteredMatchOut } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { H2HSheet, type H2HTarget } from "../components/H2HSheet";
+import { WhatsAppLinkButton } from "../components/WhatsAppLinkButton";
 import {
   Badge,
   Button,
@@ -267,16 +268,24 @@ export function EnterResultView() {
               {`${entered.length}\u00A0of\u00A0${total_opponents}\u00A0played`}
             </Text>
           </View>
-          <Button
-            label="View Division →"
-            variant="outline"
-            size="sm"
-            onPress={() =>
-              router.push(
-                `/${ladder.year}/round/${ladder.season_round}/division/${ladder.division}`
-              )
-            }
-          />
+          <View style={styles.headerActions}>
+            <Button
+              label="View Division →"
+              variant="outline"
+              size="sm"
+              onPress={() =>
+                router.push(
+                  `/${ladder.year}/round/${ladder.season_round}/division/${ladder.division}`
+                )
+              }
+            />
+            {data.whatsapp_invite_url ? (
+              <WhatsAppLinkButton
+                url={data.whatsapp_invite_url}
+                variant="outline"
+              />
+            ) : null}
+          </View>
         </View>
       </Card>
 
@@ -822,6 +831,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.md,
+  },
+  headerActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing.sm,
   },
   title: {
     fontSize: 24,
