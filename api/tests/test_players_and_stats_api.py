@@ -83,6 +83,13 @@ class PlayersAndStatsApiTests(TestCase):
         self.assertEqual(fresh_data["player_name"], "Fresh N.")
         self.assertEqual(fresh_data["stats"]["played"], "-")
         self.assertEqual(fresh_data["stats"]["completion_rate"], "- %")
+        self.assertEqual(fresh_data["stats"]["division_titles"], 0)
+        self.assertEqual(fresh_data["stats"]["divisions_won_badges"], [])
+        self.assertEqual(fresh_data["stats"]["gold_medals"], 0)
+        self.assertEqual(fresh_data["stats"]["silver_medals"], 0)
+        self.assertEqual(fresh_data["stats"]["bronze_medals"], 0)
+        self.assertEqual(fresh_data["stats"]["podiums"], 0)
+        self.assertEqual(fresh_data["stats"]["podium_badges"], [])
         self.assertFalse(fresh_data["insights"]["has_matches"])
 
         # Authenticated view of Alice shows full rival names and match insights
@@ -96,8 +103,32 @@ class PlayersAndStatsApiTests(TestCase):
         self.assertTrue(alice_data["is_authenticated_view"])
         self.assertEqual(alice_data["player_name"], "Alice Smith")
         self.assertEqual(alice_data["stats"]["won"], 1)
+        self.assertEqual(alice_data["stats"]["division_titles"], 1)
+        self.assertEqual(alice_data["stats"]["gold_medals"], 1)
+        self.assertEqual(alice_data["stats"]["silver_medals"], 0)
+        self.assertEqual(alice_data["stats"]["bronze_medals"], 0)
+        self.assertEqual(alice_data["stats"]["podiums"], 1)
+        self.assertEqual(alice_data["stats"]["podium_badges"][0]["place"], 1)
+        self.assertEqual(alice_data["stats"]["podium_badges"][0]["medal"], "gold")
         self.assertEqual(alice_data["head_to_head"][0]["opponent_name"], "Bob Jones")
         self.assertEqual(len(alice_data["season_history"]), 1)
+        self.assertTrue(alice_data["season_history"][0]["is_division_winner"])
+        self.assertEqual(alice_data["season_history"][0]["division_rank"], 1)
+        self.assertEqual(alice_data["season_history"][0]["division_size"], 2)
+        self.assertEqual(alice_data["season_history"][0]["podium_place"], 1)
+
+        # Bob finished 2nd (Silver medal, 0 titles)
+        bob_resp = self.client.get(f"/v1/players/{self.bob.slug}/")
+        self.assertEqual(bob_resp.status_code, 200)
+        bob_data = bob_resp.json()
+        self.assertEqual(bob_data["stats"]["division_titles"], 0)
+        self.assertEqual(bob_data["stats"]["gold_medals"], 0)
+        self.assertEqual(bob_data["stats"]["silver_medals"], 1)
+        self.assertEqual(bob_data["stats"]["podiums"], 1)
+        self.assertEqual(bob_data["stats"]["podium_badges"][0]["medal"], "silver")
+        self.assertFalse(bob_data["season_history"][0]["is_division_winner"])
+        self.assertEqual(bob_data["season_history"][0]["division_rank"], 2)
+        self.assertEqual(bob_data["season_history"][0]["podium_place"], 2)
 
         # Missing player -> 404
         self.assertEqual(self.client.get("/v1/players/999999/").status_code, 404)
@@ -118,6 +149,18 @@ class PlayersAndStatsApiTests(TestCase):
         data = resp.json()
         self.assertEqual(data["summary"]["matches_played"], 1)
         self.assertEqual(data["leaderboards"]["most_won"][0]["player_name"], "Alice S.")
+        self.assertEqual(len(data["leaderboards"]["most_titles"]), 1)
+        self.assertEqual(data["leaderboards"]["most_titles"][0]["player_name"], "Alice S.")
+        self.assertEqual(len(data["leaderboards"]["most_podiums"]), 2)
+        self.assertEqual(data["leaderboards"]["most_podiums"][0]["player_name"], "Alice S.")
+        self.assertEqual(data["leaderboards"]["most_podiums"][0]["gold_medals"], 1)
+        self.assertEqual(data["leaderboards"]["most_podiums"][1]["player_name"], "Bob J.")
+        self.assertEqual(data["leaderboards"]["most_podiums"][1]["silver_medals"], 1)
+        self.assertEqual(data["leaderboards"]["most_podiums"][1]["podiums"], 1)
+        self.assertEqual(
+            data["leaderboards"]["most_podiums"][1]["podium_badges"][0]["medal"],
+            "silver",
+        )
 
         token, _ = create_access_token(self.user)
         auth_resp = self.client.get(

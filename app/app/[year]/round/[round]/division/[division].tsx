@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { apiClient, extractApiError } from "../../../../../src/api/client";
 import { useAuth } from "../../../../../src/auth/AuthContext";
@@ -17,6 +17,7 @@ import {
   PageScroll,
   RecentResultsList,
   SectionHeader,
+  podiumMedalMeta,
 } from "../../../../../src/components/ui";
 import { colors, radii, spacing, useResponsive } from "../../../../../src/theme/tokens";
 import { formatDateRange } from "../../../../../src/utils/dates";
@@ -197,19 +198,60 @@ export default function DivisionDetailScreen() {
           />
         </View>
 
-        <View style={styles.kpiGrid}>
-          <View style={styles.kpiBox}>
-            <Text style={styles.kpiLabel}>CURRENT LEADER</Text>
-            <Text style={styles.kpiValue}>
-              {stats.leader ? stats.leader.player_name : "No matches yet"}
-            </Text>
-            {stats.leader ? (
-              <Text style={styles.kpiSub}>
-                {stats.leader.total} pts · Avg {stats.leader.avg}
-              </Text>
-            ) : null}
-          </View>
+        <View style={styles.podiumBox}>
+          <Text style={styles.kpiLabel}>
+            {data.is_closed ? "FINAL PODIUM (TOP 3)" : "CURRENT TOP 3"}
+          </Text>
+          {stats.podium.length > 0 ? (
+            <View style={styles.podiumList}>
+              {stats.podium.map((entry, idx) => {
+                const medal = podiumMedalMeta(entry.place);
+                const recordParts = [
+                  `${entry.won}W–${entry.lost}L`,
+                  entry.retired > 0 ? `${entry.retired}R` : null,
+                  entry.incomplete > 0 ? `${entry.incomplete}I` : null,
+                ]
+                  .filter(Boolean)
+                  .join("–");
+                return (
+                  <Pressable
+                    key={entry.player_id}
+                    onPress={() =>
+                      router.push(
+                        `/player/${entry.player_slug || entry.player_id}` as never
+                      )
+                    }
+                    style={[
+                      styles.podiumRow,
+                      idx === stats.podium.length - 1 && styles.podiumRowLast,
+                    ]}
+                  >
+                    <Badge
+                      label={medal ? `${medal.emoji} ${medal.ordinal}` : `#${entry.place}`}
+                      variant={medal ? medal.variant : "neutral"}
+                    />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.podiumName} numberOfLines={1}>
+                        {entry.player_name}
+                      </Text>
+                      <Text style={styles.podiumMeta} numberOfLines={1}>
+                        Avg {entry.avg} · {recordParts}
+                      </Text>
+                    </View>
+                    <Badge
+                      label={`${entry.total} pts`}
+                      variant={medal ? medal.variant : "neutral"}
+                    />
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <Text style={styles.kpiValue}>No matches yet</Text>
+          )}
+        </View>
 
+        <View style={styles.kpiGrid}>
           <View style={styles.kpiBox}>
             <Text style={styles.kpiLabel}>AVG MATCH SCORE</Text>
             <Text style={styles.kpiValue}>{stats.avg_match_score ?? "—"}</Text>
@@ -330,6 +372,38 @@ const styles = StyleSheet.create({
   progressFill: {
     height: "100%",
     backgroundColor: colors.courtGreen,
+  },
+  podiumBox: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  podiumList: {
+    marginTop: spacing.xs,
+  },
+  podiumRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  podiumRowLast: {
+    borderBottomWidth: 0,
+    paddingBottom: 2,
+  },
+  podiumName: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: colors.linkBlue,
+  },
+  podiumMeta: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textMuted,
+    marginTop: 1,
   },
   kpiGrid: {
     flexDirection: "row",

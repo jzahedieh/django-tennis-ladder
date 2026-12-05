@@ -473,3 +473,25 @@ a:focus {
   font-weight: 500;
   font-size: 11px;
 }
+
+/* ==========================================================================
+   Podium Medal Badges (Gold / Silver / Bronze)
+   ========================================================================== */
+
+.badge.badge-gold {
+  background-color: #fef3c7;
+  color: #854d0e;
+  border: 1px solid #e5b53b;
+}
+
+.badge.badge-silver {
+  background-color: #eef2f6;
+  color: #334155;
+  border: 1px solid #94a3b8;
+}
+
+.badge.badge-bronze {
+  background-color: #fbece0;
+  color: #8c3b14;
+  border: 1px solid #d4935e;
+}

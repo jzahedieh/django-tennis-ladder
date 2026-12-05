@@ -17,17 +17,20 @@
                 <span>&middot;</span>
                 <span><strong>{{ player_stats.unique_opponents }}</strong> opponent{{ player_stats.unique_opponents|pluralize }}</span>
             {% endif %}
-            {% if player_stats.divisions_won_badges %}
-                <span class="d-none d-sm-inline">&middot;</span>
-                <span class="d-inline-flex flex-wrap gap-1 align-items-center">
-                    {% for badge in player_stats.divisions_won_badges %}
-                        <span class="badge {% if badge.is_div1 %}bg-warning-subtle text-dark border border-warning-subtle{% else %}bg-light text-secondary border{% endif %}" title="Division {{ badge.division }} Winner">
-                            &#127942; {{ badge.label }}
-                        </span>
-                    {% endfor %}
-                </span>
+            {% if player_stats.highest_division != '-' %}
+                <span>&middot;</span>
+                <span>Peak: <strong>Div {{ player_stats.highest_division }}</strong></span>
             {% endif %}
         </div>
+        {% if player_stats.podium_badges %}
+            <div class="d-flex flex-wrap gap-1 align-items-center mt-2">
+                {% for badge in player_stats.podium_badges %}
+                    <span class="badge badge-{{ badge.medal }}" title="Finished {{ badge.ordinal }} in Division {{ badge.division }}{% if badge.count > 1 %} ({{ badge.count }} times){% endif %}">
+                        {% if badge.place == 1 %}&#129351;{% elif badge.place == 2 %}&#129352;{% else %}&#129353;{% endif %} {{ badge.label }}
+                    </span>
+                {% endfor %}
+            </div>
+        {% endif %}
     </div>
 </div>
 
@@ -91,10 +94,14 @@
     <div class="col-6 col-md-4 col-lg-2">
         <div class="card bg-light border-0 h-100">
             <div class="card-body py-2 px-3 text-center">
-                <div class="text-muted small text-uppercase fw-semibold">Div Titles</div>
-                <div class="fs-4 fw-bold text-dark">{{ player_stats.division_titles }}</div>
+                <div class="text-muted small text-uppercase fw-semibold">Podiums</div>
+                <div class="fs-4 fw-bold text-dark">{{ player_stats.podiums }}</div>
                 <div class="text-muted" style="font-size: 0.75rem;">
-                    Peak: Div {{ player_stats.highest_division }} &middot; {{ player_stats.seasons_played }} rds
+                    {% if player_stats.podiums > 0 %}
+                        &#129351; {{ player_stats.gold_medals }} &middot; &#129352; {{ player_stats.silver_medals }} &middot; &#129353; {{ player_stats.bronze_medals }}
+                    {% else %}
+                        Peak: Div {{ player_stats.highest_division }} &middot; {{ player_stats.seasons_played }} rds
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -345,15 +352,23 @@
 
 <!-- History Card -->
 <div class="card shadow-sm mb-4 paginated-table-card" id="history-card" data-page-size="{{ history_page_size }}">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center gap-2">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>
             <h2 class="h5 mb-0 fw-bold">History</h2>
             <small class="text-muted">{{ league_set|length }} ladder round{{ league_set|length|pluralize }} entered</small>
         </div>
-        {% if player_stats.division_titles > 0 %}
-            <span class="badge bg-warning-subtle text-dark border border-warning-subtle">
-                &#127942; {{ player_stats.division_titles }} Division Title{{ player_stats.division_titles|pluralize }}
-            </span>
+        {% if player_stats.podiums > 0 %}
+            <div class="d-inline-flex flex-wrap gap-1 align-items-center">
+                {% if player_stats.gold_medals > 0 %}
+                    <span class="badge badge-gold" title="1st place finishes: {{ player_stats.gold_divisions_label }}">&#129351; {{ player_stats.gold_medals }}</span>
+                {% endif %}
+                {% if player_stats.silver_medals > 0 %}
+                    <span class="badge badge-silver" title="2nd place finishes: {{ player_stats.silver_divisions_label }}">&#129352; {{ player_stats.silver_medals }}</span>
+                {% endif %}
+                {% if player_stats.bronze_medals > 0 %}
+                    <span class="badge badge-bronze" title="3rd place finishes: {{ player_stats.bronze_divisions_label }}">&#129353; {{ player_stats.bronze_medals }}</span>
+                {% endif %}
+            </div>
         {% endif %}
     </div>
 
@@ -378,8 +393,12 @@
                                     <span class="d-md-none">{{ league.ladder.season.start_date|date:"Y" }} R{{ league.ladder.season.season_round }} &middot; Div {{ league.ladder.division }}</span>
                                     <span class="d-none d-md-inline">{{ league.ladder.season.start_date|date:"Y" }} Round {{ league.ladder.season.season_round }} &middot; Division {{ league.ladder.division }}</span>
                                 </a>
-                                {% if league.is_division_winner %}
-                                    <span class="badge bg-warning-subtle text-dark border border-warning-subtle ms-1" title="Finished 1st in Division {{ league.ladder.division }}">&#127942; 1st</span>
+                                {% if league.podium_place == 1 %}
+                                    <span class="badge badge-gold ms-1" title="Finished 1st in Division {{ league.ladder.division }}">&#129351; 1st</span>
+                                {% elif league.podium_place == 2 %}
+                                    <span class="badge badge-silver ms-1" title="Finished 2nd in Division {{ league.ladder.division }}">&#129352; 2nd</span>
+                                {% elif league.podium_place == 3 %}
+                                    <span class="badge badge-bronze ms-1" title="Finished 3rd in Division {{ league.ladder.division }}">&#129353; 3rd</span>
                                 {% endif %}
                             </td>
                             <td class="text-center" {% if league.centile is not None %}title="Rank {{ league.centile_rank }} of {{ league.centile_total }}"{% endif %}>

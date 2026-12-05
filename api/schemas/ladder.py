@@ -4,7 +4,7 @@ from typing import Literal
 from ninja import Schema
 
 from api.schemas.auth import ActiveDivisionRef
-from api.schemas.players import DivisionWonBadgeOut
+from api.schemas.players import DivisionPodiumBadgeOut, DivisionWonBadgeOut
 
 
 class SeasonSummaryRef(Schema):
@@ -73,6 +73,7 @@ class MyDivisionSummaryOut(Schema):
     total_opponents: int
     total_points: int
     rank_in_division: int
+    podium_place: int | None = None
     division_size: int
     is_closed: bool
     whatsapp_invite_url: str | None = None
@@ -129,6 +130,8 @@ class GridCellOut(Schema):
 
 class GridRowOut(Schema):
     position: int
+    rank_in_division: int | None = None
+    podium_place: int | None = None
     player_id: int
     player_slug: str = ""
     player_name: str
@@ -165,6 +168,12 @@ class DivisionLeaderStatOut(Schema):
     max_possible: int
 
 
+class DivisionPodiumEntryOut(DivisionLeaderStatOut):
+    place: int
+    medal: str
+    ordinal: str
+
+
 class DivisionStatsOut(Schema):
     players_count: int
     total_matches_played: int
@@ -173,6 +182,7 @@ class DivisionStatsOut(Schema):
     perc_matches_played: float
     leader: DivisionLeaderStatOut | None
     leaders: list[DivisionLeaderStatOut]
+    podium: list[DivisionPodiumEntryOut] = []
     avg_match_score: str | None
     avg_games_per_match: str | None
     total_games_played: int
@@ -327,6 +337,13 @@ class ClubPlayerStandingStatOut(Schema):
     title_rate: float
     title_rate_display: str
     divisions_won_badges: list[DivisionWonBadgeOut]
+    gold_medals: int = 0
+    silver_medals: int = 0
+    bronze_medals: int = 0
+    podiums: int = 0
+    podium_rate: float = 0.0
+    podium_rate_display: str = "0%"
+    podium_badges: list[DivisionPodiumBadgeOut] = []
     scheduled_matches: int
     played_matches: int
     completion_rate: float
@@ -351,6 +368,7 @@ class ClubLeaderboardsOut(Schema):
     most_played: list[ClubPlayerMatchStatOut]
     most_points: list[ClubPlayerMatchStatOut]
     most_titles: list[ClubPlayerStandingStatOut]
+    most_podiums: list[ClubPlayerStandingStatOut] = []
     highest_completion: list[ClubPlayerStandingStatOut]
     top_rivalries: list[ClubRivalryStatOut]
     best_centile: list[ClubPlayerStandingStatOut]

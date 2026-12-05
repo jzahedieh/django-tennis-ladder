@@ -414,6 +414,8 @@ class Ladder(models.Model):
         matches_remaining = max(0, total_matches - total_matches_played)
         perc_matches_played = (total_matches_played / total_matches) * 100.0 if total_matches > 0 else 0.0
 
+        from ladder.services.centile import PODIUM_MEDALS
+
         player_stats_map = {}
         for m in matches:
             w = m['winner']
@@ -427,6 +429,7 @@ class Ladder(models.Model):
                 player_stats_map[w.id] = {
                     'player': w,
                     'player_id': w.id,
+                    'player_slug': m.get('winner_slug') or w.slug or str(w.id),
                     'player_name': m['winner_name'],
                     'total': 0,
                     'played': 0,
@@ -446,6 +449,7 @@ class Ladder(models.Model):
                 player_stats_map[l.id] = {
                     'player': l,
                     'player_id': l.id,
+                    'player_slug': m.get('loser_slug') or l.slug or str(l.id),
                     'player_name': m['loser_name'],
                     'total': 0,
                     'played': 0,
@@ -472,6 +476,7 @@ class Ladder(models.Model):
 
         leader = None
         leaders = []
+        podium = []
         avg_match_score = None
         avg_games_per_match = None
         total_games_played = 0
@@ -479,14 +484,31 @@ class Ladder(models.Model):
         close_matches_pct = 0.0
 
         if player_stats_map:
+            sort_order_map = {
+                lg.player_id: (lg.sort_order, lg.id)
+                for lg in self.league_set.all()
+            }
             sorted_players = sorted(
                 player_stats_map.values(),
-                key=lambda s: (s['total'], s['avg_val'], s['won'], s['played']),
-                reverse=True,
+                key=lambda s: (
+                    -s['total'],
+                    sort_order_map.get(s['player_id'], (999999, s['player_id']))[0],
+                    sort_order_map.get(s['player_id'], (999999, s['player_id']))[1],
+                ),
             )
             leader = sorted_players[0]
             top_total = leader['total']
             leaders = [p for p in sorted_players if p['total'] == top_total]
+            for place, entry in enumerate(sorted_players[:3], start=1):
+                if entry['total'] <= 0:
+                    continue
+                meta = PODIUM_MEDALS[place]
+                podium.append({
+                    **entry,
+                    'place': place,
+                    'medal': meta['medal'],
+                    'ordinal': meta['ordinal'],
+                })
 
         if matches:
             completed_matches = [m for m in matches if not m.get('is_incomplete', False)]
@@ -514,6 +536,7 @@ class Ladder(models.Model):
             'perc_matches_played': perc_matches_played,
             'leader': leader,
             'leaders': leaders,
+            'podium': podium,
             'avg_match_score': avg_match_score,
             'avg_games_per_match': avg_games_per_match,
             'total_games_played': int(total_games_played),

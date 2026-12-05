@@ -102,6 +102,27 @@ a {
     white-space: nowrap;
 }
 
+.ladder-table td.player_name .player-name-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.ladder-table td.player_name .player-name-cell a {
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.ladder-table td.player_name .podium-medal {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    overflow: visible;
+    line-height: 1;
+    font-size: 0.9em;
+}
+
 /*
  * desktop
  * ____________________________________

@@ -81,6 +81,63 @@ class CentileServiceTest(TestCase):
         self.assertIsNone(CentileService.calculate_centile(1, 0))
         self.assertIsNone(CentileService.calculate_centile(-1, 10))
 
+    def test_compute_season_standings_podium_tie_break_and_zero_point_exclusion(self):
+        season = Season.objects.create(
+            name='2028 Round 1',
+            start_date=datetime.date(2028, 1, 1),
+            end_date=datetime.date(2028, 3, 31),
+            season_round=1,
+            is_draft=False,
+        )
+        div1 = Ladder.objects.create(season=season, division=1, ladder_type='A')
+        div2 = Ladder.objects.create(season=season, division=2, ladder_type='A')
+
+        p1 = Player.objects.create(first_name='P1', last_name='One')
+        p2 = Player.objects.create(first_name='P2', last_name='Two')
+        p3 = Player.objects.create(first_name='P3', last_name='Three')
+        p4 = Player.objects.create(first_name='P4', last_name='Four')
+        p5 = Player.objects.create(first_name='P5', last_name='Five')
+        p6 = Player.objects.create(first_name='P6', last_name='Six')
+
+        lg1 = League.objects.create(ladder=div1, player=p1, sort_order=10)
+        lg2 = League.objects.create(ladder=div1, player=p2, sort_order=20)
+        lg3 = League.objects.create(ladder=div1, player=p3, sort_order=30)
+        lg4 = League.objects.create(ladder=div1, player=p4, sort_order=40)
+        lg5 = League.objects.create(ladder=div2, player=p5, sort_order=10)
+        lg6 = League.objects.create(ladder=div2, player=p6, sort_order=20)
+
+        match_date = datetime.date(2028, 2, 1)
+        # P1 and P2 both win one match (12 pts each); sort_order breaks tie (P1 1st, P2 2nd)
+        Result.objects.create(ladder=div1, player=p1, opponent=p4, result=9, date_added=match_date)
+        Result.objects.create(ladder=div1, player=p4, opponent=p1, result=1, date_added=match_date)
+        Result.objects.create(ladder=div1, player=p2, opponent=p3, result=9, date_added=match_date)
+        Result.objects.create(ladder=div1, player=p3, opponent=p2, result=2, date_added=match_date)
+
+        standings = CentileService.compute_season_standings({season.id})
+        self.assertEqual(standings['division_rank_by_league_id'][lg1.id], 1)
+        self.assertEqual(standings['division_rank_by_league_id'][lg2.id], 2)
+        self.assertEqual(standings['division_rank_by_league_id'][lg3.id], 3)
+        self.assertEqual(standings['division_rank_by_league_id'][lg4.id], 4)
+
+        self.assertEqual(standings['podium_by_league_id'][lg1.id], 1)
+        self.assertEqual(standings['podium_by_league_id'][lg2.id], 2)
+        self.assertEqual(standings['podium_by_league_id'][lg3.id], 3)
+        self.assertNotIn(lg4.id, standings['podium_by_league_id'])
+        self.assertEqual(standings['division_winner_league_ids'], {lg1.id})
+
+        # Unplayed players in Div 2 have 0 points and must not receive medals
+        self.assertEqual(standings['division_rank_by_league_id'][lg5.id], 1)
+        self.assertEqual(standings['division_rank_by_league_id'][lg6.id], 2)
+        self.assertNotIn(lg5.id, standings['podium_by_league_id'])
+        self.assertNotIn(lg6.id, standings['podium_by_league_id'])
+
+        badges = CentileService.build_podium_badges({(2, 3): 1, (1, 1): 2, (3, 2): 1})
+        self.assertEqual([b['place'] for b in badges], [1, 2, 3])
+        self.assertEqual(badges[0]['medal'], 'gold')
+        self.assertEqual(badges[0]['label'], 'Div 1 ×2')
+        self.assertEqual(CentileService.format_medal_divisions_summary(badges, 1), 'Div 1 ×2')
+        self.assertEqual(CentileService.format_medal_divisions_summary(badges, 2), 'Div 3')
+
 
 class LadderGridServiceTest(TestCase):
     @classmethod
@@ -159,6 +216,8 @@ class LadderGridServiceTest(TestCase):
         row_alice, row_bob, row_charlie, row_diana = grid['rows']
 
         self.assertEqual(row_alice['position'], 1)
+        self.assertEqual(row_alice['rank_in_division'], 1)
+        self.assertEqual(row_alice['podium_place'], 1)
         self.assertEqual(row_alice['player_name'], 'Alice S.')
         self.assertFalse(row_alice['is_current_user'])
         self.assertEqual(row_alice['total'], 24)
@@ -177,6 +236,8 @@ class LadderGridServiceTest(TestCase):
 
         # Bob lost 0-9 to Alice -> result is integer 0, total = 1, avg = '1.00'
         self.assertEqual(row_bob['position'], 2)
+        self.assertEqual(row_bob['rank_in_division'], 3)
+        self.assertEqual(row_bob['podium_place'], 3)
         self.assertEqual(row_bob['total'], 1)
         self.assertEqual(row_bob['average'], '1.00')
         self.assertEqual(row_bob['matches_played'], 1)
@@ -185,11 +246,15 @@ class LadderGridServiceTest(TestCase):
         self.assertIsNone(row_bob['cells'][2]['result'])
 
         # Charlie lost 5-9 to Alice -> total = 6, avg = '6.00'
+        self.assertEqual(row_charlie['rank_in_division'], 2)
+        self.assertEqual(row_charlie['podium_place'], 2)
         self.assertEqual(row_charlie['total'], 6)
         self.assertEqual(row_charlie['average'], '6.00')
         self.assertEqual(row_charlie['cells'][0]['result'], 5)
 
-        # Diana has no matches -> total = 0, avg = 0
+        # Diana has no matches -> total = 0, avg = 0, no podium medal
+        self.assertEqual(row_diana['rank_in_division'], 4)
+        self.assertIsNone(row_diana['podium_place'])
         self.assertEqual(row_diana['total'], 0)
         self.assertEqual(row_diana['average'], 0)
         self.assertEqual(row_diana['matches_played'], 0)

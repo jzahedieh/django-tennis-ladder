@@ -21,6 +21,16 @@ class DivisionWonBadgeOut(Schema):
     label: str
 
 
+class DivisionPodiumBadgeOut(Schema):
+    division: int
+    place: int
+    medal: str
+    ordinal: str
+    count: int
+    is_div1: bool
+    label: str
+
+
 class CentilePointOut(Schema):
     league_id: int
     season_label: str
@@ -71,6 +81,11 @@ class PlayerCareerStatsOut(Schema):
     seasons_played: int
     division_titles: int
     divisions_won_badges: list[DivisionWonBadgeOut]
+    gold_medals: int = 0
+    silver_medals: int = 0
+    bronze_medals: int = 0
+    podiums: int = 0
+    podium_badges: list[DivisionPodiumBadgeOut] = []
     highest_division: int | str
     scheduled_matches: int
     first_year: int | None
@@ -125,6 +140,9 @@ class PlayerSeasonHistoryOut(Schema):
     won_count: int
     pct_played: float
     is_division_winner: bool
+    division_rank: int | None = None
+    division_size: int | None = None
+    podium_place: int | None = None
     centile: int | None
     rank: int | None
     total_players: int | None
