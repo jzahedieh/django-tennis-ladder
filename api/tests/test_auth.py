@@ -7,6 +7,7 @@ from django.contrib.auth.models import Group, User
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
 from django.test import TestCase
+from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
@@ -281,3 +282,76 @@ class ApiAuthTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(login_new.status_code, 200)
+
+    def test_admin_url_exposed_only_to_staff_and_superusers(self):
+        expected_admin_url = reverse("admin:index")
+        self.assertEqual(expected_admin_url, f"/{settings.ADMIN_URL}/")
+
+        # Regular user never receives admin_url across login, refresh, or me
+        reg_login = self.client.post(
+            "/v1/auth/login",
+            data=json.dumps({"email": "alice@example.com", "password": "OldPassword123!"}),
+            content_type="application/json",
+        )
+        self.assertEqual(reg_login.status_code, 200)
+        reg_body = reg_login.json()
+        self.assertIsNone(reg_body["user"]["admin_url"])
+
+        reg_refresh = self.client.post(
+            "/v1/auth/refresh",
+            data=json.dumps({"refresh_token": reg_body["refresh_token"]}),
+            content_type="application/json",
+        )
+        self.assertEqual(reg_refresh.status_code, 200)
+        self.assertIsNone(reg_refresh.json()["user"]["admin_url"])
+
+        reg_me = self.client.get(
+            "/v1/auth/me",
+            HTTP_AUTHORIZATION=f"Bearer {reg_refresh.json()['access_token']}",
+        )
+        self.assertEqual(reg_me.status_code, 200)
+        self.assertIsNone(reg_me.json()["admin_url"])
+
+        staff_user = User.objects.create_user(
+            username="staff_user",
+            email="staff@example.com",
+            password="StaffPassword123!",
+            is_staff=True,
+            is_superuser=False,
+        )
+        super_user = User.objects.create_user(
+            username="super_user",
+            email="super@example.com",
+            password="SuperPassword123!",
+            is_staff=False,
+            is_superuser=True,
+        )
+
+        for admin_email, admin_password in [
+            (staff_user.email, "StaffPassword123!"),
+            (super_user.email, "SuperPassword123!"),
+        ]:
+            login_resp = self.client.post(
+                "/v1/auth/login",
+                data=json.dumps({"email": admin_email, "password": admin_password}),
+                content_type="application/json",
+            )
+            self.assertEqual(login_resp.status_code, 200)
+            login_body = login_resp.json()
+            self.assertEqual(login_body["user"]["admin_url"], expected_admin_url)
+
+            refresh_resp = self.client.post(
+                "/v1/auth/refresh",
+                data=json.dumps({"refresh_token": login_body["refresh_token"]}),
+                content_type="application/json",
+            )
+            self.assertEqual(refresh_resp.status_code, 200)
+            refresh_body = refresh_resp.json()
+            self.assertEqual(refresh_body["user"]["admin_url"], expected_admin_url)
+
+            me_resp = self.client.get(
+                "/v1/auth/me",
+                HTTP_AUTHORIZATION=f"Bearer {refresh_body['access_token']}",
+            )
+            self.assertEqual(me_resp.status_code, 200)
+            self.assertEqual(me_resp.json()["admin_url"], expected_admin_url)

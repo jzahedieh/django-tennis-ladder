@@ -42,6 +42,7 @@ class UserMeOut(Schema):
     last_name: str
     is_staff: bool
     is_superuser: bool
+    admin_url: str | None = None
     roles: list[str]
     player_id: int | None
     player_slug: str | None = None
