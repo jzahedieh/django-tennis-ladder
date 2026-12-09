@@ -1765,6 +1765,17 @@
             "title": "Is Superuser",
             "type": "boolean"
           },
+          "admin_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Url"
+          },
           "roles": {
             "items": {
               "type": "string"

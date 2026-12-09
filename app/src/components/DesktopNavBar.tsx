@@ -15,6 +15,7 @@ import {
 } from "react-native";
 
 import { apiClient } from "../api/client";
+import { getAdminUrl } from "../api/config";
 import { useAuth } from "../auth/AuthContext";
 import { useCompetitions } from "../competitions/CompetitionContext";
 import {
@@ -24,6 +25,7 @@ import {
   radii,
   spacing,
 } from "../theme/tokens";
+import { AdminLinkButton } from "./AdminLinkButton";
 import { PlayerSearchBar } from "./PlayerSearchBar";
 
 type OpenMenu = "prev" | "login" | "account" | null;
@@ -32,6 +34,7 @@ export function DesktopNavBar() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, login, logout } = useAuth();
+  const adminUrl = getAdminUrl(user);
   const {
     hasActiveEdition,
     activeTheme,
@@ -412,6 +415,13 @@ export function DesktopNavBar() {
                     >
                       <Text style={styles.dropdownItemText}>My Profile</Text>
                     </Pressable>
+                  ) : null}
+                  {adminUrl ? (
+                    <AdminLinkButton
+                      url={adminUrl}
+                      variant="dropdownItem"
+                      onNavigate={() => setOpenMenu(null)}
+                    />
                   ) : null}
                   <View style={styles.dropdownDivider} />
                   <Pressable

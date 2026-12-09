@@ -1,6 +1,12 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
+import {
+  deriveWebBaseUrl,
+  resolveUserAdminUrl,
+  type AdminUrlUserLike,
+} from "../utils/adminUrl";
+
 const PROD_API_URL = "https://api.highgate-ladder.co.uk";
 
 export function getApiBaseUrl(): string {
@@ -39,4 +45,14 @@ export function getApiBaseUrl(): string {
   }
 
   return "http://localhost:8000";
+}
+
+export function getWebBaseUrl(): string {
+  return deriveWebBaseUrl(getApiBaseUrl(), process.env.EXPO_PUBLIC_WEB_URL);
+}
+
+export function getAdminUrl(
+  user: AdminUrlUserLike | null | undefined
+): string | null {
+  return resolveUserAdminUrl(user, getWebBaseUrl());
 }

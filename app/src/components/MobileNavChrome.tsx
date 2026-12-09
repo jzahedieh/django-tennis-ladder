@@ -4,8 +4,11 @@ import React from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { getAdminUrl } from "../api/config";
+import { useAuth } from "../auth/AuthContext";
 import { useCompetitions } from "../competitions/CompetitionContext";
 import { colors, radii, spacing } from "../theme/tokens";
+import { AdminLinkButton } from "./AdminLinkButton";
 import { PlayerSearchBar } from "./PlayerSearchBar";
 
 const ROOT_TAB_PATHS = new Set([
@@ -83,6 +86,8 @@ const MOBILE_TABS: MobileTabDef[] = [
 export function MobileTopBar() {
   const router = useRouter();
   const pathname = usePathname();
+  const { user } = useAuth();
+  const adminUrl = getAdminUrl(user);
   const { hasActiveEdition, activeTheme, openSwitcher } = useCompetitions();
   const showBack = !ROOT_TAB_PATHS.has(pathname || "/") && router.canGoBack();
   const headerBg = activeTheme.headerBg;
@@ -140,6 +145,15 @@ export function MobileTopBar() {
         <View style={styles.searchWrap}>
           <PlayerSearchBar compact />
         </View>
+
+        {adminUrl ? (
+          <AdminLinkButton
+            url={adminUrl}
+            variant="headerIcon"
+            iconColor={iconColor}
+            isDarkHeader={activeTheme.isDarkHeader}
+          />
+        ) : null}
       </View>
     </SafeAreaView>
   );
