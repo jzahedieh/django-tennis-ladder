@@ -185,7 +185,7 @@ export default function AccountScreen() {
     <PageScroll>
       <Card>
         <View style={styles.topRow}>
-          <View style={{ flex: 1 }}>
+          <View style={styles.identityCol}>
             <Text style={styles.eyebrow}>MY ACCOUNT</Text>
             <Text style={styles.name}>{data.player_name || data.email}</Text>
             <Text style={styles.emailSub}>{data.email}</Text>
@@ -471,6 +471,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: spacing.md,
   },
+  identityCol: {
+    flex: 1,
+    minWidth: 220,
+  },
   eyebrow: {
     fontSize: 13,
     fontWeight: "700",
@@ -493,6 +497,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
+    flexShrink: 1,
+    maxWidth: "100%",
     gap: spacing.sm,
   },
   noticeCard: {
