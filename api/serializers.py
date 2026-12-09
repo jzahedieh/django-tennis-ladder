@@ -1,5 +1,7 @@
 import datetime
 
+from django.urls import reverse
+
 from ladder.models import Ladder, League, Player, Season
 
 
@@ -40,8 +42,9 @@ def get_current_division_for_player(player: Player | None) -> Ladder | None:
 
 def build_user_me(user) -> dict:
     player = Player.objects.filter(user=user).first()
+    is_admin = bool(user.is_staff or user.is_superuser)
     roles = sorted(user.groups.values_list("name", flat=True))
-    if (user.is_staff or user.is_superuser) and "admin" not in roles:
+    if is_admin and "admin" not in roles:
         roles.append("admin")
 
     active_ladder = get_current_division_for_player(player)
@@ -52,6 +55,7 @@ def build_user_me(user) -> dict:
         "last_name": user.last_name or (player.last_name if player else ""),
         "is_staff": bool(user.is_staff),
         "is_superuser": bool(user.is_superuser),
+        "admin_url": reverse("admin:index") if is_admin else None,
         "roles": roles,
         "player_id": player.id if player else None,
         "player_slug": (player.slug or str(player.id)) if player else None,
