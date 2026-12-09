@@ -6,8 +6,10 @@ import React, { useEffect, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { apiClient, extractApiError } from "../../src/api/client";
+import { getAdminUrl } from "../../src/api/config";
 import type { SubscriptionRef } from "../../src/api/types";
 import { useAuth } from "../../src/auth/AuthContext";
+import { AdminLinkButton } from "../../src/components/AdminLinkButton";
 import { WhatsAppLinkButton } from "../../src/components/WhatsAppLinkButton";
 import {
   Button,
@@ -24,6 +26,7 @@ export default function AccountScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, isHydrating, logout, refreshUser } = useAuth();
+  const adminUrl = getAdminUrl(user);
 
   const [email, setEmail] = useState("");
   const [oldPassword, setOldPassword] = useState("");
@@ -196,6 +199,7 @@ export default function AccountScreen() {
                 onPress={() => router.push(`/player/${data.player_slug || data.player_id}` as never)}
               />
             ) : null}
+            {adminUrl ? <AdminLinkButton url={adminUrl} /> : null}
             <Button
               label="Log Out"
               variant="outline"
@@ -487,6 +491,8 @@ const styles = StyleSheet.create({
   },
   topActions: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
     gap: spacing.sm,
   },
   noticeCard: {

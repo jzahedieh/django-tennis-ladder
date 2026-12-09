@@ -635,6 +635,8 @@ export interface components {
             is_staff: boolean;
             /** Is Superuser */
             is_superuser: boolean;
+            /** Admin Url */
+            admin_url?: string | null;
             /** Roles */
             roles: string[];
             /** Player Id */
