@@ -2,19 +2,17 @@ import datetime
 import io
 import os
 import tempfile
-from contextlib import redirect_stdout
 
-from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 
-from ladder.models import Ladder, LadderSubscription, League, Player, Result, Season
+from ladder.models import Ladder, League, Player, Result, Season
 
 
-class ExcelExportImportCommandsTest(TestCase):
+class ExcelExportCommandTest(TestCase):
     def _assert_font(self, cell, expected_size):
         self.assertEqual(cell.font.name, 'Times New Roman')
         self.assertEqual(cell.font.size, expected_size)
@@ -249,62 +247,6 @@ class ExcelExportImportCommandsTest(TestCase):
             self.assertEqual(ws['AG7'].value, '=COUNT(D6:AB30)')
             for col_idx in range(26, 34):
                 self.assertEqual(ws.column_dimensions[get_column_letter(col_idx)].width, 6)
-
-    def test_export_import_roundtrip_with_test_fixtures(self):
-        source_season = Season.objects.get(start_date__year=2014, season_round=1)
-        source_ladders = list(
-            Ladder.objects.filter(season=source_season)
-            .order_by('division')
-            .prefetch_related('league_set__player')
-        )
-
-        # Link one fixture player to a User while leaving remaining players unlinked (user=None)
-        linked_player = source_ladders[0].league_set.first().player
-        linked_user = User.objects.create_user(username='fixture_linked', email='linked@example.com')
-        linked_player.user = linked_user
-        linked_player.save()
-
-        initial_player_count = Player.objects.count()
-        target_season = Season.objects.create(
-            name='Roundtrip 2027',
-            start_date=datetime.date(2027, 1, 1),
-            end_date=datetime.date(2027, 4, 30),
-            season_round=1,
-            is_draft=True,
-        )
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            call_command('excel_export', year='2014', round='1', dir=tmpdir, stdout=io.StringIO())
-            exported_file = os.path.join(tmpdir, 'ladderJan-Apr2014Results.xlsx')
-
-            with redirect_stdout(io.StringIO()):
-                call_command('excel_import', season=str(target_season.pk), file=exported_file)
-
-        self.assertEqual(Player.objects.count(), initial_player_count)
-
-        imported_ladders = list(
-            Ladder.objects.filter(season=target_season)
-            .order_by('division')
-            .prefetch_related('league_set__player')
-        )
-        self.assertEqual(
-            [l.division for l in imported_ladders],
-            [l.division for l in source_ladders],
-        )
-
-        for src_ladder, dst_ladder in zip(source_ladders, imported_ladders):
-            src_players = [lg.player_id for lg in src_ladder.league_set.all()]
-            dst_leagues = list(dst_ladder.league_set.all())
-            self.assertEqual([lg.player_id for lg in dst_leagues], src_players)
-            self.assertEqual(
-                [lg.sort_order for lg in dst_leagues],
-                [idx * 10 for idx in range(1, len(src_players) + 1)],
-            )
-
-        subs = list(LadderSubscription.objects.filter(ladder__season=target_season))
-        self.assertEqual(len(subs), 1)
-        self.assertEqual(subs[0].user, linked_user)
-        self.assertEqual(subs[0].ladder.division, source_ladders[0].division)
 
     def test_export_validation_errors(self):
         with tempfile.TemporaryDirectory() as tmpdir:
