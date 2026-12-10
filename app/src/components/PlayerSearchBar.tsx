@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   Platform,
@@ -12,20 +12,42 @@ import {
 } from "react-native";
 
 import { apiClient } from "../api/client";
-import type { PlayerAutocompleteOption } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { useCompetitions } from "../competitions/CompetitionContext";
 import { cardShadow, colors, radii, spacing } from "../theme/tokens";
+import {
+  type NormalizedSearchOption,
+  type PlayerSearchMode,
+  mapCompetitorSearchOptions,
+  mapLadderSearchOptions,
+  resolvePlayerSearchMode,
+} from "../utils/playerSearch";
 
 export function PlayerSearchBar({
   compact = false,
+  mode,
   onSelect,
 }: {
   compact?: boolean;
+  mode?: PlayerSearchMode;
   onSelect?: () => void;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const { user } = useAuth();
+  const { currentCompetitionSlug } = useCompetitions();
+  const searchMode =
+    mode ?? resolvePlayerSearchMode(pathname, currentCompetitionSlug);
+
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    setQuery("");
+    setDebounced("");
+    setFocused(false);
+  }, [searchMode]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -34,27 +56,37 @@ export function PlayerSearchBar({
     return () => clearTimeout(timer);
   }, [query]);
 
-  const { data } = useQuery({
-    queryKey: ["player-search", debounced],
+  const { data: options = [], isLoading } = useQuery<NormalizedSearchOption[]>({
+    queryKey: ["player-search", searchMode, user?.id ?? "anon", debounced],
     enabled: debounced.length >= 2,
     queryFn: async () => {
+      if (searchMode === "competition") {
+        const { data, error } = await apiClient.GET(
+          "/v1/competitions/competitors/search/",
+          {
+            params: { query: { q: debounced, limit: 10 } },
+          }
+        );
+        if (error || !data) return [];
+        return mapCompetitorSearchOptions(data.options);
+      }
+
       const { data, error } = await apiClient.GET("/v1/players/search/", {
         params: { query: { q: debounced, limit: 10 } },
       });
-      if (error || !data) return { options: [] as PlayerAutocompleteOption[] };
-      return data;
+      if (error || !data) return [];
+      return mapLadderSearchOptions(data.options);
     },
   });
 
-  const options = data?.options ?? [];
   const showDropdown = focused && debounced.length >= 2;
 
-  const handleSelect = (opt: PlayerAutocompleteOption) => {
+  const handleSelect = (opt: NormalizedSearchOption) => {
     setQuery("");
     setDebounced("");
     setFocused(false);
     onSelect?.();
-    router.push(`/player/${opt.slug || opt.id}` as never);
+    router.push(opt.href as never);
   };
 
   return (
@@ -94,14 +126,22 @@ export function PlayerSearchBar({
 
       {showDropdown ? (
         <View style={styles.dropdown}>
-          {options.length === 0 ? (
+          {isLoading ? (
             <View style={styles.emptyRow}>
-              <Text style={styles.emptyText}>No players found</Text>
+              <Text style={styles.emptyText}>Searching...</Text>
+            </View>
+          ) : options.length === 0 ? (
+            <View style={styles.emptyRow}>
+              <Text style={styles.emptyText}>
+                {searchMode === "competition"
+                  ? "No tournament players found"
+                  : "No players found"}
+              </Text>
             </View>
           ) : (
             options.map((opt) => (
               <Pressable
-                key={opt.id}
+                key={opt.key}
                 onPress={() => handleSelect(opt)}
                 style={({ pressed }) => [
                   styles.optionRow,
