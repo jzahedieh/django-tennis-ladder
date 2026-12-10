@@ -3,12 +3,9 @@ import datetime
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from ninja import Body, Router
-from ninja.errors import HttpError
-from pydantic import ValidationError
+from ninja import Router
 
 from api.auth import JWTAuth, OptionalJWTAuth, is_authenticated_request
-from competitions.api import ImportAPIKeyAuth, StaffJWTAuth
 from api.schemas.auth import ActiveDivisionRef
 from api.schemas.ladder import (
     AdminSubmitResultIn,
@@ -36,11 +33,6 @@ from ladder.services.result_entry import (
     ResultMutationError,
     ResultMutationService,
     ResultNotFoundError,
-)
-from ladder.services.season_import import (
-    LadderSeasonImportIn,
-    LadderSeasonImportOut,
-    import_ladder_season,
 )
 from ladder.services.stats import ClubStatsService
 from ladder.services.whatsapp import get_user_active_division_whatsapp_url
@@ -594,20 +586,3 @@ def club_stats(
         "leaderboards": data["leaderboards"],
         "page_size": data["page_size"],
     }
-
-
-@router.post(
-    "/admin/import-season/",
-    response=LadderSeasonImportOut,
-    auth=[ImportAPIKeyAuth(), StaffJWTAuth()],
-)
-def admin_import_season(
-    request,
-    dry_run: bool = False,
-    payload: dict = Body(...),
-):
-    try:
-        canonical = LadderSeasonImportIn.model_validate(payload)
-        return import_ladder_season(canonical, dry_run=dry_run)
-    except (ValidationError, ValueError) as exc:
-        raise HttpError(422, str(exc)) from exc
