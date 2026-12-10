@@ -19,6 +19,7 @@ import {
   PageScroll,
   RecentResultsList,
   SectionHeader,
+  podiumMedalMeta,
 } from "../../src/components/ui";
 import { getCompetitionTheme } from "../../src/theme/competitionThemes";
 import { colors, radii, spacing, useResponsive } from "../../src/theme/tokens";
@@ -66,6 +67,7 @@ export default function HomeScreen() {
   }
 
   const { season, stats, leaders, progress, recent_results, my_division } = data;
+  const myMedal = podiumMedalMeta(my_division?.podium_place);
   const visibleResults = recent_results.slice(0, resultsLimit);
   const activeEdition = hasActiveEdition && !bannerDismissed ? activeEditions[0] : null;
   const activeCompTheme = activeEdition
@@ -152,6 +154,7 @@ export default function HomeScreen() {
                 Division {my_division.division} · {season.name}
               </Text>
               <Text style={styles.myDivMeta}>
+                {myMedal ? `${myMedal.emoji} ` : ""}
                 Rank #{my_division.rank_in_division} of{" "}
                 {my_division.division_size} · {my_division.total_points} pts ·{" "}
                 {my_division.matches_played}/{my_division.total_opponents} played

@@ -2,7 +2,7 @@ from collections import defaultdict
 from django.db.models import Case, Count, F, IntegerField, Max, Min, Q, Value, When
 
 from ladder.models import Player, Result
-from ladder.services.centile import CentileService
+from ladder.services.centile import PODIUM_MEDALS, CentileService
 
 
 class PlayerStatsService:
@@ -43,14 +43,18 @@ class PlayerStatsService:
         # 2. Compute centile history & division rankings across all seasons the player entered
         centile_history = CentileService.get_player_centile_history(player)
         season_ids = {lg.ladder.season_id for lg in league_list}
-        _, _, division_winner_league_ids, _ = CentileService.compute_season_rankings(
-            season_ids, include_division_winners=True
-        )
+        standings = CentileService.compute_season_standings(season_ids)
+        division_rank_by_league_id = standings["division_rank_by_league_id"]
+        podium_by_league_id = standings["podium_by_league_id"]
 
         by_league_id = centile_history["by_league_id"]
         centiles_list = []
         division_titles = 0
+        gold_medals = 0
+        silver_medals = 0
+        bronze_medals = 0
         divisions_won_counts = defaultdict(int)
+        podium_counts = defaultdict(int)
         highest_division = None
         scheduled_matches_total = 0
 
@@ -65,11 +69,24 @@ class PlayerStatsService:
             scheduled_matches_total += scheduled_in_lg
             lg.scheduled_matches = scheduled_in_lg
 
-            is_winner = lg.id in division_winner_league_ids
-            lg.is_division_winner = is_winner
-            if is_winner:
+            podium_place = podium_by_league_id.get(lg.id)
+            lg.division_rank = division_rank_by_league_id.get(lg.id)
+            lg.division_size = div_size
+            lg.podium_place = podium_place
+            lg.podium_medal = PODIUM_MEDALS[podium_place]["medal"] if podium_place else None
+            lg.podium_ordinal = PODIUM_MEDALS[podium_place]["ordinal"] if podium_place else None
+            lg.is_division_winner = podium_place == 1
+            if podium_place == 1:
                 division_titles += 1
+                gold_medals += 1
                 divisions_won_counts[div] += 1
+                podium_counts[(1, div)] += 1
+            elif podium_place == 2:
+                silver_medals += 1
+                podium_counts[(2, div)] += 1
+            elif podium_place == 3:
+                bronze_medals += 1
+                podium_counts[(3, div)] += 1
 
             info = by_league_id.get(lg.id)
             if info and info["centile"] is not None:
@@ -91,6 +108,7 @@ class PlayerStatsService:
             }
             for d, cnt in sorted(divisions_won_counts.items())
         ]
+        podium_badges = CentileService.build_podium_badges(podium_counts)
 
         # 3. Fetch all player results in one query (chronological order for streak calculations)
         all_results = list(
@@ -115,6 +133,14 @@ class PlayerStatsService:
         player_stats["seasons_played"] = len(league_list)
         player_stats["division_titles"] = division_titles
         player_stats["divisions_won_badges"] = divisions_won_badges
+        player_stats["gold_medals"] = gold_medals
+        player_stats["silver_medals"] = silver_medals
+        player_stats["bronze_medals"] = bronze_medals
+        player_stats["podiums"] = gold_medals + silver_medals + bronze_medals
+        player_stats["podium_badges"] = podium_badges
+        player_stats["gold_divisions_label"] = CentileService.format_medal_divisions_summary(podium_badges, 1)
+        player_stats["silver_divisions_label"] = CentileService.format_medal_divisions_summary(podium_badges, 2)
+        player_stats["bronze_divisions_label"] = CentileService.format_medal_divisions_summary(podium_badges, 3)
         player_stats["highest_division"] = highest_division if highest_division is not None else "-"
         player_stats["scheduled_matches"] = scheduled_matches_total
         player_stats["avg_centile"] = (

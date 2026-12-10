@@ -62,17 +62,10 @@ def _build_my_division_summary(user, current_season: Season) -> dict | None:
     )
     grid = LadderGridService.build_ladder_grid(ladder=ladder, user=user)
     rows = grid["rows"]
-    ranked_rows = sorted(
-        rows, key=lambda r: (-int(r["total"]), r["position"])
-    )
 
-    my_row = None
-    rank_in_division = 1
-    for idx, row in enumerate(ranked_rows, start=1):
-        if row["player_id"] == player.id:
-            my_row = row
-            rank_in_division = idx
-            break
+    my_row = next((row for row in rows if row["player_id"] == player.id), None)
+    rank_in_division = my_row["rank_in_division"] if my_row else 1
+    podium_place = my_row.get("podium_place") if my_row else None
 
     division_size = len(rows)
     return {
@@ -82,6 +75,7 @@ def _build_my_division_summary(user, current_season: Season) -> dict | None:
         "total_opponents": max(0, division_size - 1),
         "total_points": int(my_row["total"]) if my_row else 0,
         "rank_in_division": rank_in_division,
+        "podium_place": podium_place,
         "division_size": division_size,
         "is_closed": ladder.is_closed(),
         "whatsapp_invite_url": get_user_active_division_whatsapp_url(

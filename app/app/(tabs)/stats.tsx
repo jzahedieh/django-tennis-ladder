@@ -21,6 +21,7 @@ import {
   LoadingState,
   PageScroll,
   SectionHeader,
+  podiumMedalMeta,
 } from "../../src/components/ui";
 import {
   cardShadow,
@@ -386,21 +387,21 @@ export default function ClubStatsScreen() {
           )}
         />
 
-        {/* 4. Most Division Titles */}
+        {/* 4. Division Podiums */}
         <LeaderboardCard
-          title="Most Division Titles"
-          badge="#1 Finishes"
-          rows={data.leaderboards.most_titles}
+          title="Division Podiums"
+          badge="Top 3 Finishes"
+          rows={data.leaderboards.most_podiums}
           pageSize={pageSize}
           resetKey={filterResetKey}
-          emptyMessage="No division titles recorded in this period."
+          emptyMessage="No top-3 podium finishes recorded in this period."
           containerStyle={halfColStyle}
           headerColumns={
             <View style={styles.tableHeader}>
               <Text style={[styles.th, styles.colRank]}>#</Text>
               <Text style={[styles.th, { flex: 1 }]}>Player</Text>
               <Text style={[styles.th, styles.colSm]}>Rounds</Text>
-              <Text style={[styles.th, styles.colVal]}>Titles</Text>
+              <Text style={[styles.th, styles.colVal]}>Podiums</Text>
             </View>
           }
           renderRow={(row, rank, isLast) => (
@@ -414,23 +415,41 @@ export default function ClubStatsScreen() {
                 <Text style={styles.playerLink} numberOfLines={1}>
                   {row.player_name}
                 </Text>
-                {row.divisions_won_badges.length > 0 ? (
+                {data.filter.filter_type === "season" ? (
+                  row.podium_badges.length > 0 ? (
+                    <View style={styles.divBadgesWrap}>
+                      {row.podium_badges.map((b) => {
+                        const meta = podiumMedalMeta(b.place);
+                        if (!meta) return null;
+                        return (
+                          <Badge
+                            key={`${b.place}-${b.division}`}
+                            label={`${meta.emoji} ${b.label}`}
+                            variant={meta.variant}
+                          />
+                        );
+                      })}
+                    </View>
+                  ) : null
+                ) : (
                   <View style={styles.divBadgesWrap}>
-                    {row.divisions_won_badges.map((b) => (
-                      <Badge
-                        key={b.division}
-                        label={b.label}
-                        variant={b.is_div1 ? "amber" : "neutral"}
-                      />
-                    ))}
+                    {row.gold_medals > 0 ? (
+                      <Badge label={`🥇 ${row.gold_medals}`} variant="gold" />
+                    ) : null}
+                    {row.silver_medals > 0 ? (
+                      <Badge label={`🥈 ${row.silver_medals}`} variant="silver" />
+                    ) : null}
+                    {row.bronze_medals > 0 ? (
+                      <Badge label={`🥉 ${row.bronze_medals}`} variant="bronze" />
+                    ) : null}
                   </View>
-                ) : null}
+                )}
               </View>
               <Text style={[styles.numMuted, styles.colSm]}>
                 {row.seasons_played}
               </Text>
               <Text style={[styles.numBold, styles.colVal]}>
-                {row.division_titles}
+                {row.podiums}
               </Text>
             </Pressable>
           )}

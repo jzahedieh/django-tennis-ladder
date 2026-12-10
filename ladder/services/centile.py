@@ -3,6 +3,12 @@ from django.db.models import Case, When, Value, FloatField, F, Sum
 
 from ladder.models import League, Result
 
+PODIUM_MEDALS = {
+    1: {"place": 1, "medal": "gold", "ordinal": "1st", "label": "Gold"},
+    2: {"place": 2, "medal": "silver", "ordinal": "2nd", "label": "Silver"},
+    3: {"place": 3, "medal": "bronze", "ordinal": "3rd", "label": "Bronze"},
+}
+
 
 class CentileService:
     """
@@ -30,18 +36,20 @@ class CentileService:
         return round(((total_players - rank) / (total_players - 1)) * 100)
 
     @classmethod
-    def compute_season_rankings(cls, season_ids, include_division_winners: bool = False):
+    def compute_season_standings(cls, season_ids) -> dict:
         """
-        Given a collection of published season_ids, computes club-wide rankings
-        and total player counts per season in two bulk queries.
-        Returns:
-          (season_totals, rank_by_league_id)
-          or (season_totals, rank_by_league_id, division_winner_league_ids) if include_division_winners=True.
+        Given a collection of published season_ids, computes club-wide rankings,
+        division ranks, top-3 podium placements, and division sizes in two bulk queries.
         """
         if not season_ids:
-            if include_division_winners:
-                return {}, {}, set(), {}
-            return {}, {}
+            return {
+                "season_totals": {},
+                "rank_by_league_id": {},
+                "division_rank_by_league_id": {},
+                "podium_by_league_id": {},
+                "division_winner_league_ids": set(),
+                "division_sizes": {},
+            }
 
         # 1. Fetch total points for all players across relevant seasons in a single query
         points_expr = Case(
@@ -73,11 +81,13 @@ class CentileService:
         for lg in all_season_leagues:
             season_div_leagues[lg['ladder__season_id']][lg['ladder__division']].append(lg)
 
-        # 4. Rank players across the whole season:
+        # 4. Rank players across each division and the whole season:
         #    For each division (in ascending division order):
         #      Sort players by points (descending), then sort_order, then id
         season_totals = {}
         rank_by_league_id = {}
+        division_rank_by_league_id = {}
+        podium_by_league_id = {}
         division_winner_league_ids = set()
         division_sizes = {}
 
@@ -90,22 +100,77 @@ class CentileService:
                     key=lambda x: (
                         -points_map.get((season_id, div_num, x['player_id']), 0.0),
                         x['sort_order'],
-                        x['id']
+                        x['id'],
                     )
                 )
-                if div_leagues:
-                    leader = div_leagues[0]
-                    if points_map.get((season_id, div_num, leader['player_id']), 0.0) > 0:
-                        division_winner_league_ids.add(leader['id'])
 
-                for item in div_leagues:
+                for div_rank, item in enumerate(div_leagues, start=1):
                     current_rank += 1
                     rank_by_league_id[item['id']] = current_rank
+                    division_rank_by_league_id[item['id']] = div_rank
+                    pts = points_map.get((season_id, div_num, item['player_id']), 0.0)
+                    if div_rank <= 3 and pts > 0:
+                        podium_by_league_id[item['id']] = div_rank
+                        if div_rank == 1:
+                            division_winner_league_ids.add(item['id'])
+
             season_totals[season_id] = current_rank
 
+        return {
+            "season_totals": season_totals,
+            "rank_by_league_id": rank_by_league_id,
+            "division_rank_by_league_id": division_rank_by_league_id,
+            "podium_by_league_id": podium_by_league_id,
+            "division_winner_league_ids": division_winner_league_ids,
+            "division_sizes": division_sizes,
+        }
+
+    @classmethod
+    def compute_season_rankings(cls, season_ids, include_division_winners: bool = False):
+        """
+        Given a collection of published season_ids, computes club-wide rankings
+        and total player counts per season in two bulk queries.
+        Returns:
+          (season_totals, rank_by_league_id)
+          or (season_totals, rank_by_league_id, division_winner_league_ids, division_sizes) if include_division_winners=True.
+        """
+        standings = cls.compute_season_standings(season_ids)
         if include_division_winners:
-            return season_totals, rank_by_league_id, division_winner_league_ids, division_sizes
-        return season_totals, rank_by_league_id
+            return (
+                standings["season_totals"],
+                standings["rank_by_league_id"],
+                standings["division_winner_league_ids"],
+                standings["division_sizes"],
+            )
+        return standings["season_totals"], standings["rank_by_league_id"]
+
+    @staticmethod
+    def build_podium_badges(podium_counts: dict[tuple[int, int], int]) -> list[dict]:
+        """
+        Formats {(place, division): count} counts into sorted Gold/Silver/Bronze badges.
+        """
+        badges = []
+        for (place, div), cnt in sorted(podium_counts.items()):
+            meta = PODIUM_MEDALS.get(place)
+            if not meta or cnt <= 0:
+                continue
+            badges.append({
+                "division": div,
+                "place": place,
+                "medal": meta["medal"],
+                "ordinal": meta["ordinal"],
+                "count": cnt,
+                "is_div1": (div == 1),
+                "label": f"Div {div}" if cnt == 1 else f"Div {div} \u00d7{cnt}",
+            })
+        return badges
+
+    @staticmethod
+    def format_medal_divisions_summary(podium_badges: list[dict], place: int) -> str:
+        """
+        Returns comma-separated division labels for the given podium place (e.g. 'Div 1, Div 2 ×2').
+        """
+        return ", ".join(b["label"] for b in podium_badges if b["place"] == place)
 
     @classmethod
     def get_player_centile_history(cls, player) -> dict:

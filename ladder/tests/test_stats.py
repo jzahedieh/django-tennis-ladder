@@ -190,6 +190,24 @@ class StatsServiceTest(TestCase):
         self.assertEqual(charlie_badges[0]['label'], 'Div 2')
         self.assertFalse(charlie_badges[0]['is_div1'])
 
+        # 4b. Most Podiums includes Silver/Bronze finishers (Diana appears here even with 0 titles)
+        most_podiums = leaderboards['most_podiums']
+        podiums_by_player = {row['player_id']: row for row in most_podiums}
+        self.assertEqual(set(podiums_by_player.keys()), {
+            self.player1.id, self.player2.id, self.player3.id, self.player4.id
+        })
+        self.assertEqual(podiums_by_player[self.player1.id]['podiums'], 2)
+        self.assertEqual(podiums_by_player[self.player1.id]['gold_medals'], 1)
+        self.assertEqual(podiums_by_player[self.player1.id]['silver_medals'], 1)
+        self.assertEqual(podiums_by_player[self.player1.id]['bronze_medals'], 0)
+        self.assertEqual(podiums_by_player[self.player4.id]['podiums'], 1)
+        self.assertEqual(podiums_by_player[self.player4.id]['silver_medals'], 1)
+        # Alice and Bob (2 podiums, 1G+1S) precede Charlie (1 Gold) who precedes Diana (1 Silver);
+        # Bob edges Alice on higher avg_centile (83.5% vs 50.0%)
+        self.assertEqual([r['player_id'] for r in most_podiums], [
+            self.player2.id, self.player1.id, self.player3.id, self.player4.id
+        ])
+
         # 5. Highest Completion %
         # Alice played 2 / scheduled 2 = 100%
         # Bob played 2 / scheduled 2 = 100%
@@ -212,6 +230,60 @@ class StatsServiceTest(TestCase):
         centile_by_player = {row['player_id']: row for row in best_centile}
         self.assertEqual(centile_by_player[self.player1.id]['best_centile'], 100)
         self.assertEqual(centile_by_player[self.player2.id]['best_centile'], 100)
+
+    def test_most_podiums_tiebreak_bronze_and_rendered_html(self):
+        # Create a 3rd season with 3 players in Div 1 so Bronze medals are awarded
+        season3 = Season.objects.create(
+            name='2027 Round 1',
+            start_date=datetime.date(2027, 1, 1),
+            end_date=datetime.date(2027, 3, 1),
+            season_round=1,
+            is_draft=False,
+        )
+        ladder3 = Ladder.objects.create(season=season3, division=1, ladder_type='A')
+        League.objects.create(ladder=ladder3, player=self.player3, sort_order=1)
+        League.objects.create(ladder=ladder3, player=self.player4, sort_order=2)
+        League.objects.create(ladder=ladder3, player=self.player1, sort_order=3)
+
+        # Charlie beats Alice 9-0 (12 vs 1), Charlie beats Diana 9-5 (12 vs 6), Diana beats Alice 9-2 (12 vs 3)
+        # Standings: Charlie 24 (1st Gold), Diana 18 (2nd Silver), Alice 4 (3rd Bronze)
+        d = datetime.date(2027, 2, 1)
+        Result.objects.create(ladder=ladder3, player=self.player3, opponent=self.player1, result=9, date_added=d)
+        Result.objects.create(ladder=ladder3, player=self.player1, opponent=self.player3, result=0, date_added=d)
+        Result.objects.create(ladder=ladder3, player=self.player3, opponent=self.player4, result=9, date_added=d)
+        Result.objects.create(ladder=ladder3, player=self.player4, opponent=self.player3, result=5, date_added=d)
+        Result.objects.create(ladder=ladder3, player=self.player4, opponent=self.player1, result=9, date_added=d)
+        Result.objects.create(ladder=ladder3, player=self.player1, opponent=self.player4, result=2, date_added=d)
+
+        all_stats = ClubStatsService.get_club_stats(period='all', authenticated=True)
+        most_podiums = all_stats['leaderboards']['most_podiums']
+        by_pid = {r['player_id']: r for r in most_podiums}
+        # Alice: 3 podiums (1G, 1S, 1B); Charlie: 2 podiums (2G); Diana: 2 podiums (2S); Bob: 2 podiums (1G, 1S)
+        self.assertEqual(most_podiums[0]['player_id'], self.player1.id)
+        self.assertEqual(by_pid[self.player1.id]['bronze_medals'], 1)
+        self.assertEqual(by_pid[self.player1.id]['podiums'], 3)
+        # Among 2-podium players: Charlie (2G) > Bob (1G, 1S) > Diana (0G, 2S)
+        self.assertEqual([r['player_id'] for r in most_podiums], [
+            self.player1.id, self.player3.id, self.player2.id, self.player4.id
+        ])
+
+        # Multi-round HTML view
+        multi_resp = self.client.get(reverse('stats') + '?period=all')
+        self.assertEqual(multi_resp.status_code, 200)
+        self.assertContains(multi_resp, 'Division Podiums')
+        self.assertContains(multi_resp, 'Top 3 Finishes')
+        self.assertContains(multi_resp, 'badge-gold')
+        self.assertContains(multi_resp, 'badge-silver')
+        self.assertContains(multi_resp, 'badge-bronze')
+
+        # Single-round HTML view shows division badges per medal
+        single_resp = self.client.get(reverse('stats') + f'?season={season3.id}')
+        self.assertEqual(single_resp.status_code, 200)
+        self.assertContains(single_resp, 'Division Podiums')
+        self.assertContains(single_resp, 'Div 1')
+        self.assertContains(single_resp, 'badge-gold')
+        self.assertContains(single_resp, 'badge-silver')
+        self.assertContains(single_resp, 'badge-bronze')
 
 
 class StatsViewTest(TestCase):

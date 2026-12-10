@@ -17,6 +17,7 @@ import {
   LoadingState,
   PageScroll,
   SectionHeader,
+  podiumMedalMeta,
 } from "../../src/components/ui";
 import { cardShadow, colors, radii, spacing, useResponsive } from "../../src/theme/tokens";
 import { formatDate } from "../../src/utils/dates";
@@ -111,19 +112,26 @@ export default function PlayerProfileScreen() {
             stats.unique_opponents
               ? `${stats.unique_opponents} opponent${stats.unique_opponents === 1 ? "" : "s"}`
               : null,
+            stats.highest_division !== "-"
+              ? `Peak: Div ${stats.highest_division}`
+              : null,
           ]
             .filter(Boolean)
             .join(" · ")}
         </Text>
-        {stats.divisions_won_badges.length > 0 ? (
+        {stats.podium_badges.length > 0 ? (
           <View style={styles.badgeRow}>
-            {stats.divisions_won_badges.map((b) => (
-              <Badge
-                key={b.division}
-                label={`🏆 ${b.label}`}
-                variant={b.is_div1 ? "amber" : "neutral"}
-              />
-            ))}
+            {stats.podium_badges.map((b) => {
+              const meta = podiumMedalMeta(b.place);
+              if (!meta) return null;
+              return (
+                <Badge
+                  key={`${b.place}-${b.division}`}
+                  label={`${meta.emoji} ${b.label}`}
+                  variant={meta.variant}
+                />
+              );
+            })}
           </View>
         ) : null}
       </Card>
@@ -165,9 +173,13 @@ export default function PlayerProfileScreen() {
           isDesktop={isDesktop}
         />
         <KpiTile
-          label="DIV TITLES"
-          value={String(stats.division_titles)}
-          sub={`Peak: Div ${stats.highest_division} · ${stats.seasons_played} rds`}
+          label="PODIUMS"
+          value={String(stats.podiums)}
+          sub={
+            stats.podiums > 0
+              ? `🥇 ${stats.gold_medals} · 🥈 ${stats.silver_medals} · 🥉 ${stats.bronze_medals}`
+              : `Peak: Div ${stats.highest_division} · ${stats.seasons_played} rds`
+          }
           isDesktop={isDesktop}
         />
       </View>
@@ -453,49 +465,62 @@ export default function PlayerProfileScreen() {
             title="History"
             subtitle={`${season_history.length} ladder round${season_history.length === 1 ? "" : "s"} entered`}
             right={
-              stats.division_titles > 0 ? (
-                <Badge
-                  label={`🏆 ${stats.division_titles} Title${stats.division_titles === 1 ? "" : "s"}`}
-                  variant="amber"
-                />
+              stats.podiums > 0 ? (
+                <View style={styles.historyBadgesRow}>
+                  {stats.gold_medals > 0 ? (
+                    <Badge label={`🥇 ${stats.gold_medals}`} variant="gold" />
+                  ) : null}
+                  {stats.silver_medals > 0 ? (
+                    <Badge label={`🥈 ${stats.silver_medals}`} variant="silver" />
+                  ) : null}
+                  {stats.bronze_medals > 0 ? (
+                    <Badge label={`🥉 ${stats.bronze_medals}`} variant="bronze" />
+                  ) : null}
+                </View>
               ) : null
             }
           />
-          {season_history.slice(0, histLimit).map((item, idx, arr) => (
-            <Pressable
-              key={item.league_id}
-              onPress={() =>
-                router.push(
-                  `/${item.year}/round/${item.season_round}/division/${item.division}`
-                )
-              }
-              style={[
-                styles.histRow,
-                idx === arr.length - 1 && styles.kvRowLast,
-              ]}
-            >
-              <View style={{ flex: 1 }}>
-                <View style={styles.histTitleRow}>
-                  <Text style={styles.histTitle}>
-                    {item.year} R{item.season_round} · Div {item.division}
+          {season_history.slice(0, histLimit).map((item, idx, arr) => {
+            const medal = podiumMedalMeta(item.podium_place);
+            return (
+              <Pressable
+                key={item.league_id}
+                onPress={() =>
+                  router.push(
+                    `/${item.year}/round/${item.season_round}/division/${item.division}`
+                  )
+                }
+                style={[
+                  styles.histRow,
+                  idx === arr.length - 1 && styles.kvRowLast,
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <View style={styles.histTitleRow}>
+                    <Text style={styles.histTitle}>
+                      {item.year} R{item.season_round} · Div {item.division}
+                    </Text>
+                    {medal ? (
+                      <Badge
+                        label={`${medal.emoji} ${medal.ordinal}`}
+                        variant={medal.variant}
+                      />
+                    ) : null}
+                  </View>
+                  <Text style={styles.histMeta}>
+                    {item.won_count}/{item.games} won · {item.pct_played}% played · Avg{" "}
+                    {item.points_per_game.toFixed(2)}
                   </Text>
-                  {item.is_division_winner ? (
-                    <Badge label="🏆 1st" variant="amber" />
+                </View>
+                <View style={styles.histRight}>
+                  <Text style={styles.ptsVal}>{item.total_points} pts</Text>
+                  {item.centile !== null && item.centile !== undefined ? (
+                    <Text style={styles.histMeta}>{item.centile}% centile</Text>
                   ) : null}
                 </View>
-                <Text style={styles.histMeta}>
-                  {item.won_count}/{item.games} won · {item.pct_played}% played · Avg{" "}
-                  {item.points_per_game.toFixed(2)}
-                </Text>
-              </View>
-              <View style={styles.histRight}>
-                <Text style={styles.ptsVal}>{item.total_points} pts</Text>
-                {item.centile !== null && item.centile !== undefined ? (
-                  <Text style={styles.histMeta}>{item.centile}% centile</Text>
-                ) : null}
-              </View>
-            </Pressable>
-          ))}
+              </Pressable>
+            );
+          })}
           {season_history.length > histLimit ? (
             <Button
               label="Show Older Rounds"
@@ -596,6 +621,13 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: spacing.xs,
     marginTop: spacing.sm,
+  },
+  historyBadgesRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: spacing.xs,
   },
   kpiGrid: {
     flexDirection: "row",
