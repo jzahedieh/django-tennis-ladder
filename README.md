@@ -19,7 +19,7 @@ An online league and ladder management application built with Django to track se
 - **Head-to-Head & Player Profiles:** View historical performance across seasons, centile rankings, and head-to-head match history between any two players.
 - **Club Statistics & Leaderboards:** Track season progress, completion rates, recent results, and all-time club leaderboards.
 - **Email Notifications:** Daily digest emails for subscribed players when new results are posted in their division, with one-click token unsubscribe.
-- **Spreadsheet Import/Export & REST API:** Management commands for importing/exporting season spreadsheets (`.xlsx` / `.xls`) and a read-only Django REST Framework API.
+- **Spreadsheet Import/Export & REST API:** Management commands for importing/exporting season spreadsheets (`.xlsx`) and a read-only Django REST Framework API.
 
 ## Tech Stack
 

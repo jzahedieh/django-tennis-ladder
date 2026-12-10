@@ -85,13 +85,14 @@ class Command(BaseCommand):
                     League.objects.create(ladder=ladder, player=player_object, sort_order=position * 10)
 
                 # Auto-subscribe players who have linked user accounts
-                subscription, created = LadderSubscription.objects.get_or_create(
-                    ladder=ladder,
-                    user=player_object.user,
-                    defaults={'subscribed_at': datetime.date.today()}
-                )
-                if created:
-                    subscriptions_created += 1
+                if player_object.user:
+                    subscription, created = LadderSubscription.objects.get_or_create(
+                        ladder=ladder,
+                        user=player_object.user,
+                        defaults={'subscribed_at': datetime.date.today()}
+                    )
+                    if created:
+                        subscriptions_created += 1
 
         print('built good')
         print(f'Created {subscriptions_created} new email subscriptions')
