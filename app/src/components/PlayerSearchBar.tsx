@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -58,7 +59,13 @@ export function PlayerSearchBar({
 
   return (
     <View style={[styles.wrap, compact && styles.wrapCompact]}>
-      <View style={[styles.inputRow, compact && styles.inputRowCompact]}>
+      <View
+        style={[
+          styles.inputRow,
+          compact && styles.inputRowCompact,
+          focused && styles.inputRowFocused,
+        ]}
+      >
         <Ionicons name="search" size={16} color={colors.textMuted} />
         <TextInput
           value={query}
@@ -140,12 +147,28 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
   },
+  inputRowFocused: {
+    borderColor: colors.navy,
+    ...Platform.select({
+      web: {
+        boxShadow: "0 0 0 2px rgba(29, 53, 87, 0.2)",
+      },
+      default: {},
+    }),
+  },
   input: {
     flex: 1,
+    minWidth: 0,
     fontSize: 15,
     fontWeight: "500",
     color: colors.text,
     paddingVertical: 0,
+    ...Platform.select({
+      web: {
+        outlineStyle: "none",
+      } as never,
+      default: {},
+    }),
   },
   inputCompact: {
     fontSize: 15,
