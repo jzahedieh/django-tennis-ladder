@@ -158,6 +158,7 @@ class ClubStatsService:
                     "most_played": [],
                     "most_points": [],
                     "most_titles": [],
+                    "most_podiums": [],
                     "highest_completion": [],
                     "top_rivalries": [],
                     "best_centile": [],
@@ -252,8 +253,8 @@ class ClubStatsService:
             key=lambda x: (-x["total_points"], -x["won"], -x["played"], x["player_name"]),
         )[:max_rows]
 
-        # 2. Division Titles, Highest Match Completion %, & Best Centile (single pass via CentileService)
-        most_titles, highest_completion, best_centile = cls._build_standing_leaderboards(
+        # 2. Division Titles, Podiums, Highest Match Completion %, & Best Centile (single pass via CentileService)
+        most_titles, most_podiums, highest_completion, best_centile = cls._build_standing_leaderboards(
             season_ids=season_ids,
             played_by_player_id=played_by_player_id,
             min_rounds=min_rounds,
@@ -283,6 +284,7 @@ class ClubStatsService:
                 "most_played": most_played,
                 "most_points": most_points,
                 "most_titles": most_titles,
+                "most_podiums": most_podiums,
                 "highest_completion": highest_completion,
                 "top_rivalries": top_rivalries,
                 "best_centile": best_centile,
@@ -298,19 +300,22 @@ class ClubStatsService:
         min_rounds: int,
         authenticated: bool,
         max_rows: int,
-    ) -> tuple[list, list, list]:
+    ) -> tuple[list, list, list, list]:
         """
-        Reuses CentileService.compute_season_rankings(season_ids, include_division_winners=True)
+        Reuses CentileService.compute_season_standings(season_ids)
         and CentileService.calculate_centile(rank, total_players) to build:
           - most_titles: Most Division Titles (with badges for each division won)
+          - most_podiums: Most Division Podiums (Top 3 Gold/Silver/Bronze finishes)
           - highest_completion: Highest Match Completion % (played / scheduled matches)
           - best_centile: Best Centile & Top Finishers
         """
-        season_totals, rank_by_league_id, division_winner_league_ids, division_sizes = (
-            CentileService.compute_season_rankings(season_ids, include_division_winners=True)
-        )
+        standings = CentileService.compute_season_standings(season_ids)
+        season_totals = standings["season_totals"]
+        rank_by_league_id = standings["rank_by_league_id"]
+        podium_by_league_id = standings["podium_by_league_id"]
+        division_sizes = standings["division_sizes"]
         if not season_totals:
-            return [], [], []
+            return [], [], [], []
 
         league_rows = (
             League.objects.filter(
@@ -345,7 +350,8 @@ class ClubStatsService:
             year = lg["ladder__season__start_date"].year
             s_round = lg["ladder__season__season_round"]
             div = lg["ladder__division"]
-            is_div_winner = lid in division_winner_league_ids
+            podium_place = podium_by_league_id.get(lid)
+            is_div_winner = podium_place == 1
             is_div1_winner = is_div_winner and (div == 1)
             div_size = division_sizes.get((sid, div), 0)
             scheduled_in_div = max(0, div_size - 1)
@@ -353,8 +359,11 @@ class ClubStatsService:
             rec = by_player.get(pid)
             if rec is None:
                 div_counts = Counter()
+                podium_counts = Counter()
                 if is_div_winner:
                     div_counts[div] += 1
+                if podium_place:
+                    podium_counts[(podium_place, div)] += 1
                 rec = {
                     "player_id": pid,
                     "player_slug": lg["player__slug"] or str(pid),
@@ -375,6 +384,11 @@ class ClubStatsService:
                     "division_titles": 1 if is_div_winner else 0,
                     "div1_titles": 1 if is_div1_winner else 0,
                     "divisions_won_counts": div_counts,
+                    "gold_medals": 1 if podium_place == 1 else 0,
+                    "silver_medals": 1 if podium_place == 2 else 0,
+                    "bronze_medals": 1 if podium_place == 3 else 0,
+                    "podiums": 1 if podium_place else 0,
+                    "podium_counts": podium_counts,
                     "scheduled_matches": scheduled_in_div,
                 }
                 by_player[pid] = rec
@@ -387,6 +401,15 @@ class ClubStatsService:
                     rec["divisions_won_counts"][div] += 1
                 if is_div1_winner:
                     rec["div1_titles"] += 1
+                if podium_place:
+                    rec["podiums"] += 1
+                    rec["podium_counts"][(podium_place, div)] += 1
+                    if podium_place == 1:
+                        rec["gold_medals"] += 1
+                    elif podium_place == 2:
+                        rec["silver_medals"] += 1
+                    elif podium_place == 3:
+                        rec["bronze_medals"] += 1
 
                 # Check if this entry matches or beats their best standing
                 new_standing = (centile, -rank)
@@ -419,6 +442,9 @@ class ClubStatsService:
             title_rate = (rec["division_titles"] / rec["seasons_played"]) * 100.0
             rec["title_rate"] = title_rate
             rec["title_rate_display"] = f"{title_rate:.0f}%"
+            podium_rate = (rec["podiums"] / rec["seasons_played"]) * 100.0
+            rec["podium_rate"] = podium_rate
+            rec["podium_rate_display"] = f"{podium_rate:.0f}%"
 
             # Format badges for every division won (sorted from highest tier Div 1 downwards)
             div_counts = rec.pop("divisions_won_counts")
@@ -431,6 +457,13 @@ class ClubStatsService:
                 }
                 for d, cnt in sorted(div_counts.items())
             ]
+
+            podium_counts = rec.pop("podium_counts")
+            podium_badges = CentileService.build_podium_badges(podium_counts)
+            rec["podium_badges"] = podium_badges
+            rec["gold_divisions_label"] = CentileService.format_medal_divisions_summary(podium_badges, 1)
+            rec["silver_divisions_label"] = CentileService.format_medal_divisions_summary(podium_badges, 2)
+            rec["bronze_divisions_label"] = CentileService.format_medal_divisions_summary(podium_badges, 3)
 
             # Match completion stats
             played = played_by_player_id.get(rec["player_id"], 0)
@@ -449,6 +482,20 @@ class ClubStatsService:
                 -x["division_titles"],
                 -x["div1_titles"],
                 -x["title_rate"],
+                -x["avg_centile"],
+                x["player_name"],
+            ),
+        )[:max_rows]
+
+        most_podiums = sorted(
+            [p for p in by_player.values() if p["podiums"] > 0],
+            key=lambda x: (
+                -x["podiums"],
+                -x["gold_medals"],
+                -x["silver_medals"],
+                -x["bronze_medals"],
+                -x["div1_titles"],
+                -x["podium_rate"],
                 -x["avg_centile"],
                 x["player_name"],
             ),
@@ -480,7 +527,7 @@ class ClubStatsService:
             ),
         )[:max_rows]
 
-        return most_titles, highest_completion, best_centile
+        return most_titles, most_podiums, highest_completion, best_centile
 
     @classmethod
     def _build_rivalries_leaderboard(

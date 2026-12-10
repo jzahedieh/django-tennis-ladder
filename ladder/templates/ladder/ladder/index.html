@@ -73,7 +73,12 @@ document.addEventListener('DOMContentLoaded', function () {
             {% for row in grid.rows %}
                 <tr{% if row.is_current_user %} class="table-primary current-user-row"{% endif %}>
                     <td class="player_position"><strong> {{ row.position }} </strong></td>
-                    <td class="player_name"> <a href="{{ row.player_history_url }}">{{ row.player_name }}</a> </td>
+                    <td class="player_name">
+                        <div class="player-name-cell">
+                            <a href="{{ row.player_history_url }}">{{ row.player_name }}</a>
+                            {% if row.podium_place == 1 %}<span class="podium-medal" title="1st in Division {{ ladder.division }}">&#129351;</span>{% elif row.podium_place == 2 %}<span class="podium-medal" title="2nd in Division {{ ladder.division }}">&#129352;</span>{% elif row.podium_place == 3 %}<span class="podium-medal" title="3rd in Division {{ ladder.division }}">&#129353;</span>{% endif %}
+                        </div>
+                    </td>
                         {% for cell in row.cells %}
                             {% if cell.is_self %}
                                 <td class="box_grey score_field"></td>
@@ -135,23 +140,31 @@ document.addEventListener('DOMContentLoaded', function () {
                             </div>
                         </li>
 
-                        <li class="list-group-item px-3 py-2 d-flex justify-content-between align-items-center">
-                            <div>
-                                <div class="small text-muted text-uppercase fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.03em;">Current Leader</div>
-                                {% if division_stats.leaders %}
-                                    <div class="fw-bold">
-                                        {% for ldr in division_stats.leaders %}
-                                            <a href="{% url 'player_history' ldr.player_id %}" class="text-decoration-none text-dark">{{ ldr.player_name }}</a>{% if division_stats.leaders|length == 1 %} <span class="text-muted fw-normal small ms-1">({{ ldr.won }}W &ndash; {{ ldr.lost }}L{% if ldr.retired %} &ndash; {{ ldr.retired }}R{% endif %}{% if ldr.incomplete %} &ndash; {{ ldr.incomplete }}I{% endif %})</span>{% endif %}{% if not forloop.last %}, {% endif %}
-                                        {% endfor %}
-                                    </div>
-                                {% else %}
-                                    <div class="text-muted">No matches played yet</div>
-                                {% endif %}
+                        <li class="list-group-item px-3 py-2">
+                            <div class="small text-muted text-uppercase fw-semibold mb-1" style="font-size: 0.72rem; letter-spacing: 0.03em;">
+                                {% if ladder.is_closed %}Final Podium (Top 3){% else %}Current Top 3{% endif %}
                             </div>
-                            {% if division_stats.leader %}
-                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill fs-6 ms-3">
-                                    {{ division_stats.leader.total }} pts
-                                </span>
+                            {% if division_stats.podium %}
+                                <div class="d-flex flex-column gap-2 mt-1">
+                                    {% for entry in division_stats.podium %}
+                                        <div class="d-flex justify-content-between align-items-center gap-2">
+                                            <div class="d-flex align-items-center gap-2 min-w-0">
+                                                <span class="badge badge-{{ entry.medal }} flex-shrink-0">
+                                                    {% if entry.place == 1 %}&#129351;{% elif entry.place == 2 %}&#129352;{% else %}&#129353;{% endif %} {{ entry.ordinal }}
+                                                </span>
+                                                <div class="text-truncate">
+                                                    <a href="{% url 'player_history' entry.player_id %}" class="fw-bold text-decoration-none text-dark">{{ entry.player_name }}</a>
+                                                    <span class="text-muted small ms-1">({{ entry.won }}W&ndash;{{ entry.lost }}L{% if entry.retired %}&ndash;{{ entry.retired }}R{% endif %}{% if entry.incomplete %}&ndash;{{ entry.incomplete }}I{% endif %})</span>
+                                                </div>
+                                            </div>
+                                            <span class="badge badge-{{ entry.medal }} rounded-pill flex-shrink-0">
+                                                {{ entry.total }} pts
+                                            </span>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div class="text-muted">No matches played yet</div>
                             {% endif %}
                         </li>
 

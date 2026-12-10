@@ -179,3 +179,70 @@ class PlayerStatsServiceTest(TestCase):
         self.assertEqual(h2h["stats"]["incomplete"], 1)
         self.assertEqual(h2h["matches"][0]["score_display"], "6 \u2013 6 (Inc.)")
 
+    def test_player_podium_medals_and_rendered_badges(self):
+        # Add 4th player Diana with 0 points in Div 1, and a second round in Div 2
+        diana = Player.objects.create(first_name="Diana", last_name="Dunn")
+        League.objects.create(ladder=self.ladder, player=diana, sort_order=4)
+
+        season2 = Season.objects.create(
+            name="2026 Round 2",
+            start_date=datetime.date(2026, 4, 1),
+            end_date=datetime.date(2026, 6, 30),
+            season_round=2,
+            is_draft=False,
+        )
+        ladder2 = Ladder.objects.create(season=season2, division=2, ladder_type="Main")
+        League.objects.create(ladder=ladder2, player=self.p2, sort_order=1)
+        League.objects.create(ladder=ladder2, player=self.p1, sort_order=2)
+        League.objects.create(ladder=ladder2, player=self.p3, sort_order=3)
+
+        # In Round 2 Div 2: Bob beats Alice 9-4 (12 vs 5), Alice beats Charlie 9-6 (12 vs 7), Bob beats Charlie 9-2 (12 vs 3)
+        # Totals: Bob 24 (1st), Alice 17 (2nd), Charlie 10 (3rd)
+        Result.objects.create(ladder=ladder2, player=self.p2, opponent=self.p1, result=9, date_added=datetime.date(2026, 5, 1))
+        Result.objects.create(ladder=ladder2, player=self.p1, opponent=self.p2, result=4, date_added=datetime.date(2026, 5, 1))
+        Result.objects.create(ladder=ladder2, player=self.p1, opponent=self.p3, result=9, date_added=datetime.date(2026, 5, 2))
+        Result.objects.create(ladder=ladder2, player=self.p3, opponent=self.p1, result=6, date_added=datetime.date(2026, 5, 2))
+        Result.objects.create(ladder=ladder2, player=self.p2, opponent=self.p3, result=9, date_added=datetime.date(2026, 5, 3))
+        Result.objects.create(ladder=ladder2, player=self.p3, opponent=self.p2, result=2, date_added=datetime.date(2026, 5, 3))
+
+        # Alice: 1 Gold (R1 Div 1) + 1 Silver (R2 Div 2)
+        alice_ctx = PlayerStatsService.get_player_profile(self.p1, authenticated=True)
+        a_stats = alice_ctx["player_stats"]
+        self.assertEqual(a_stats["division_titles"], 1)
+        self.assertEqual(a_stats["gold_medals"], 1)
+        self.assertEqual(a_stats["silver_medals"], 1)
+        self.assertEqual(a_stats["bronze_medals"], 0)
+        self.assertEqual(a_stats["podiums"], 2)
+        self.assertEqual([(b["place"], b["division"]) for b in a_stats["podium_badges"]], [(1, 1), (2, 2)])
+        self.assertEqual(alice_ctx["league_set"][0].division_rank, 2)
+        self.assertEqual(alice_ctx["league_set"][0].podium_place, 2)
+        self.assertEqual(alice_ctx["league_set"][1].division_rank, 1)
+        self.assertEqual(alice_ctx["league_set"][1].podium_place, 1)
+
+        # Charlie: 2 Bronze (R1 Div 1, R2 Div 2)
+        charlie_ctx = PlayerStatsService.get_player_profile(self.p3, authenticated=True)
+        c_stats = charlie_ctx["player_stats"]
+        self.assertEqual(c_stats["gold_medals"], 0)
+        self.assertEqual(c_stats["silver_medals"], 0)
+        self.assertEqual(c_stats["bronze_medals"], 2)
+        self.assertEqual(c_stats["podiums"], 2)
+
+        # Diana: 0 points -> 0 podiums
+        diana_ctx = PlayerStatsService.get_player_profile(diana, authenticated=True)
+        self.assertEqual(diana_ctx["player_stats"]["podiums"], 0)
+        self.assertIsNone(diana_ctx["league_set"][0].podium_place)
+
+        # Verify rendered HTML on Alice's and Charlie's history pages
+        alice_resp = self.client.get(reverse("player_history", args=(self.p1.id,)))
+        self.assertEqual(alice_resp.status_code, 200)
+        self.assertContains(alice_resp, "Podiums")
+        self.assertContains(alice_resp, "badge-gold")
+        self.assertContains(alice_resp, "badge-silver")
+        self.assertContains(alice_resp, "1st")
+        self.assertContains(alice_resp, "2nd")
+
+        charlie_resp = self.client.get(reverse("player_history", args=(self.p3.id,)))
+        self.assertEqual(charlie_resp.status_code, 200)
+        self.assertContains(charlie_resp, "badge-bronze")
+        self.assertContains(charlie_resp, "3rd")
+

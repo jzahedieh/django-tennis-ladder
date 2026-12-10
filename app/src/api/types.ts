@@ -22,6 +22,7 @@ export type GridCellOut = ApiSchema<"GridCellOut">;
 export type GridRowOut = ApiSchema<"GridRowOut">;
 export type DivisionGridOut = ApiSchema<"DivisionGridOut">;
 export type SeasonDetailOut = ApiSchema<"SeasonDetailOut">;
+export type DivisionPodiumEntryOut = ApiSchema<"DivisionPodiumEntryOut">;
 export type DivisionStatsOut = ApiSchema<"DivisionStatsOut">;
 export type DivisionDetailOut = ApiSchema<"DivisionDetailOut">;
 
@@ -31,6 +32,7 @@ export type ResultEntryContextOut = ApiSchema<"ResultEntryContextOut">;
 export type SubmitResultIn = ApiSchema<"SubmitResultIn">;
 export type EditResultIn = ApiSchema<"EditResultIn">;
 
+export type DivisionPodiumBadgeOut = ApiSchema<"DivisionPodiumBadgeOut">;
 export type PlayerAutocompleteOption = ApiSchema<"PlayerAutocompleteOption">;
 export type PlayerProfileOut = ApiSchema<"PlayerProfileOut">;
 export type PlayerH2HSummaryOut = ApiSchema<"PlayerH2HSummaryOut">;

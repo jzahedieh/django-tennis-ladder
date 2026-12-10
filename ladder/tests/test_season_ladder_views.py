@@ -274,6 +274,15 @@ class SeasonAndLadderViewsTest(TestCase):
         self.assertEqual(stats['leader']['player_id'], self.player2.id)
         self.assertEqual(stats['leader']['player_name'], 'Bob J.')
         self.assertEqual(stats['leader']['total'], 15)
+        self.assertEqual(len(stats['podium']), 3)
+        self.assertEqual(
+            [(p['place'], p['player_id'], p['medal'], p['ordinal']) for p in stats['podium']],
+            [
+                (1, self.player2.id, 'gold', '1st'),
+                (2, self.player1.id, 'silver', '2nd'),
+                (3, self.player3.id, 'bronze', '3rd'),
+            ],
+        )
         self.assertEqual(stats['avg_match_score'], '9 – 6.5')
         self.assertEqual(stats['avg_games_per_match'], '15.5')
         self.assertEqual(stats['total_games_played'], 31)
@@ -287,7 +296,11 @@ class SeasonAndLadderViewsTest(TestCase):
         self.assertContains(anon_resp, '2 of 3 scheduled matches (1 remaining)')
         self.assertContains(anon_resp, '66.67%')
         self.assertContains(anon_resp, 'role="progressbar"')
-        self.assertContains(anon_resp, 'Current Leader')
+        self.assertContains(anon_resp, 'Current Top 3')
+        self.assertContains(anon_resp, 'badge-gold')
+        self.assertContains(anon_resp, 'badge-silver')
+        self.assertContains(anon_resp, 'badge-bronze')
+        self.assertContains(anon_resp, 'podium-medal')
         self.assertContains(anon_resp, 'Average Match Score')
         self.assertContains(anon_resp, '9 – 6.5')
         self.assertContains(anon_resp, '15.5 games per match (31 total games)')
@@ -329,6 +342,24 @@ class SeasonAndLadderViewsTest(TestCase):
         self.assertContains(div2_resp, 'Division 2 Stats')
         self.assertContains(div2_resp, 'No matches played yet')
         self.assertContains(div2_resp, 'No matches recorded yet for this division.')
+
+        # 4. Closed season renders Final Podium (Top 3), and season grid renders podium medals
+        old_div1_url = reverse(
+            'ladder',
+            args=(self.season_old.start_date.year, self.season_old.season_round, 1),
+        )
+        old_resp = self.client.get(old_div1_url)
+        self.assertEqual(old_resp.status_code, 200)
+        self.assertContains(old_resp, 'Final Podium (Top 3)')
+        self.assertContains(old_resp, 'podium-medal')
+
+        season_url = reverse(
+            'season',
+            args=(self.season_current.start_date.year, self.season_current.season_round),
+        )
+        season_resp = self.client.get(season_url)
+        self.assertEqual(season_resp.status_code, 200)
+        self.assertContains(season_resp, 'podium-medal')
 
     def test_admin_url_configurable_and_in_navbar(self):
         admin_url = reverse('admin:index')

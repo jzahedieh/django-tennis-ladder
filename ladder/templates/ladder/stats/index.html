@@ -255,12 +255,12 @@
         </div>
     </div>
 
-    <!-- 4. Most Division Titles -->
+    <!-- 4. Division Podiums -->
     <div class="col-12 col-lg-6">
         <div class="card h-100 shadow-sm leaderboard-card" data-page-size="{{ page_size }}">
             <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center gap-2">
-                <h5 class="mb-0 fw-bold">Most Division Titles</h5>
-                <span class="badge bg-light text-secondary border flex-shrink-0">#1 Finishes</span>
+                <h5 class="mb-0 fw-bold">Division Podiums</h5>
+                <span class="badge bg-light text-secondary border flex-shrink-0">Top 3 Finishes</span>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
@@ -269,13 +269,13 @@
                             <tr>
                                 <th class="ps-2 ps-sm-3" style="width: 36px;">#</th>
                                 <th>Player</th>
-                                <th class="text-center">Divisions Won</th>
+                                <th class="text-center">Medals</th>
                                 <th class="text-center">Rounds</th>
-                                <th class="text-end pe-2 pe-sm-3">Titles</th>
+                                <th class="text-end pe-2 pe-sm-3">Podiums</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {% for row in leaderboards.most_titles %}
+                            {% for row in leaderboards.most_podiums %}
                                 <tr class="leaderboard-row {% if forloop.counter0 >= page_size %}d-none{% endif %}" data-index="{{ forloop.counter0 }}">
                                     <td class="ps-2 ps-sm-3 text-muted fw-semibold">{{ forloop.counter }}</td>
                                     <td>
@@ -285,20 +285,32 @@
                                     </td>
                                     <td class="text-center">
                                         <div class="d-inline-flex flex-wrap justify-content-center gap-1">
-                                            {% for badge in row.divisions_won_badges %}
-                                                <span class="badge {% if badge.is_div1 %}bg-warning-subtle text-dark border border-warning-subtle{% else %}bg-light text-secondary border{% endif %}">
-                                                    {{ badge.label }}
-                                                </span>
-                                            {% endfor %}
+                                            {% if filter.filter_type == 'season' %}
+                                                {% for badge in row.podium_badges %}
+                                                    <span class="badge badge-{{ badge.medal }}" title="Finished {{ badge.ordinal }} in Division {{ badge.division }}">
+                                                        {% if badge.place == 1 %}&#129351;{% elif badge.place == 2 %}&#129352;{% else %}&#129353;{% endif %} {{ badge.label }}
+                                                    </span>
+                                                {% endfor %}
+                                            {% else %}
+                                                {% if row.gold_medals > 0 %}
+                                                    <span class="badge badge-gold" title="1st place finishes: {{ row.gold_divisions_label }}">&#129351; {{ row.gold_medals }}</span>
+                                                {% endif %}
+                                                {% if row.silver_medals > 0 %}
+                                                    <span class="badge badge-silver" title="2nd place finishes: {{ row.silver_divisions_label }}">&#129352; {{ row.silver_medals }}</span>
+                                                {% endif %}
+                                                {% if row.bronze_medals > 0 %}
+                                                    <span class="badge badge-bronze" title="3rd place finishes: {{ row.bronze_divisions_label }}">&#129353; {{ row.bronze_medals }}</span>
+                                                {% endif %}
+                                            {% endif %}
                                         </div>
                                     </td>
                                     <td class="text-center text-muted">{{ row.seasons_played }}</td>
-                                    <td class="text-end pe-2 pe-sm-3 fw-bold fs-6">{{ row.division_titles }}</td>
+                                    <td class="text-end pe-2 pe-sm-3 fw-bold fs-6">{{ row.podiums }}</td>
                                 </tr>
                             {% empty %}
                                 <tr>
                                     <td colspan="5" class="text-center text-muted py-4">
-                                        No division titles recorded in this period.
+                                        No top-3 podium finishes recorded in this period.
                                     </td>
                                 </tr>
                             {% endfor %}
@@ -306,7 +318,7 @@
                     </table>
                 </div>
             </div>
-            {% if leaderboards.most_titles|length > page_size %}
+            {% if leaderboards.most_podiums|length > page_size %}
             <div class="card-footer bg-white py-2 d-flex justify-content-between align-items-center">
                 <small class="text-muted page-status"></small>
                 <div class="btn-group btn-group-sm">

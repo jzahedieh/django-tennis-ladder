@@ -120,6 +120,14 @@ class LadderGridService:
                 "matches_played": len(player_results),
             })
 
+        ranked_rows = sorted(
+            rows,
+            key=lambda r: (-r["total"], r["league"].sort_order, r["league"].id),
+        )
+        for div_rank, row in enumerate(ranked_rows, start=1):
+            row["rank_in_division"] = div_rank
+            row["podium_place"] = div_rank if (div_rank <= 3 and row["total"] > 0) else None
+
         grid = {
             "ladder": ladder,
             "rows": rows,
