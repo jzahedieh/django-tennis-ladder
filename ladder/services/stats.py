@@ -17,7 +17,16 @@ class ClubStatsService:
     MAX_LEADERBOARD_ROWS = 100
 
     @classmethod
-    def _format_player_name(cls, first_name: str, last_name: str, authenticated: bool) -> str:
+    def _format_player_name(
+        cls,
+        first_name: str,
+        last_name: str,
+        authenticated: bool,
+        is_anonymized: bool = False,
+        anonymized_label: str = "Former Member",
+    ) -> str:
+        if is_anonymized:
+            return anonymized_label or "Former Member"
         p = Player(first_name=first_name or "", last_name=last_name or "")
         return p.full_name(authenticated=authenticated)
 
@@ -178,7 +187,14 @@ class ClubStatsService:
                 ladder__season_id__in=season_ids,
                 ladder__season__is_draft=False,
             )
-            .values("player_id", "player__slug", "player__first_name", "player__last_name")
+            .values(
+                "player_id",
+                "player__slug",
+                "player__first_name",
+                "player__last_name",
+                "player__is_anonymized",
+                "player__anonymized_label",
+            )
             .annotate(
                 played=Count("id"),
                 won=Count("id", filter=Q(result=9)),
@@ -210,6 +226,8 @@ class ClubStatsService:
                 row["player__first_name"],
                 row["player__last_name"],
                 authenticated=authenticated,
+                is_anonymized=bool(row.get("player__is_anonymized")),
+                anonymized_label=row.get("player__anonymized_label") or "Former Member",
             )
 
             player_stats_list.append({
@@ -328,6 +346,8 @@ class ClubStatsService:
                 "player__slug",
                 "player__first_name",
                 "player__last_name",
+                "player__is_anonymized",
+                "player__anonymized_label",
                 "ladder__season_id",
                 "ladder__season__start_date",
                 "ladder__season__season_round",
@@ -371,6 +391,8 @@ class ClubStatsService:
                         lg["player__first_name"],
                         lg["player__last_name"],
                         authenticated=authenticated,
+                        is_anonymized=bool(lg.get("player__is_anonymized")),
+                        anonymized_label=lg.get("player__anonymized_label") or "Former Member",
                     ),
                     "best_centile": centile,
                     "best_rank": rank,
@@ -548,10 +570,14 @@ class ClubStatsService:
                 "player__slug",
                 "player__first_name",
                 "player__last_name",
+                "player__is_anonymized",
+                "player__anonymized_label",
                 "opponent_id",
                 "opponent__slug",
                 "opponent__first_name",
                 "opponent__last_name",
+                "opponent__is_anonymized",
+                "opponent__anonymized_label",
             )
             .annotate(
                 wins=Count("id"),
@@ -572,11 +598,15 @@ class ClubStatsService:
                 row["player__first_name"],
                 row["player__last_name"],
                 authenticated=authenticated,
+                is_anonymized=bool(row.get("player__is_anonymized")),
+                anonymized_label=row.get("player__anonymized_label") or "Former Member",
             )
             p2_name = cls._format_player_name(
                 row["opponent__first_name"],
                 row["opponent__last_name"],
                 authenticated=authenticated,
+                is_anonymized=bool(row.get("opponent__is_anonymized")),
+                anonymized_label=row.get("opponent__anonymized_label") or "Former Member",
             )
 
             p1_slug = row["player__slug"] or str(p1_id)

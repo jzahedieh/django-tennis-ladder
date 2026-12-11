@@ -175,6 +175,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/account/deletion-request/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Deletion Request Status */
+        get: operations["api_routers_account_get_deletion_request_status"];
+        put?: never;
+        /** Request Account Deletion */
+        post: operations["api_routers_account_request_account_deletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/players/search/": {
         parameters: {
             query?: never;
@@ -770,6 +788,43 @@ export interface components {
         DeviceTokenDeleteIn: {
             /** Expo Push Token */
             expo_push_token: string;
+        };
+        /** AccountDeletionStatusOut */
+        AccountDeletionStatusOut: {
+            /** Has Pending Request */
+            has_pending_request: boolean;
+            /** Request Id */
+            request_id?: number | null;
+            /** Requested At */
+            requested_at?: string | null;
+        };
+        /** AccountDeletionRequestIn */
+        AccountDeletionRequestIn: {
+            /**
+             * Email
+             * @default
+             */
+            email: string;
+            /**
+             * Full Name
+             * @default
+             */
+            full_name: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /**
+             * Website
+             * @default
+             */
+            website: string;
         };
         /** PlayerAutocompleteOption */
         PlayerAutocompleteOption: {
@@ -3177,6 +3232,50 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["DeviceTokenDeleteIn"] | null;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+        };
+    };
+    api_routers_account_get_deletion_request_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeletionStatusOut"];
+                };
+            };
+        };
+    };
+    api_routers_account_request_account_deletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDeletionRequestIn"];
             };
         };
         responses: {

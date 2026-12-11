@@ -44,3 +44,17 @@ class DeviceTokenIn(Schema):
 
 class DeviceTokenDeleteIn(Schema):
     expo_push_token: str
+
+
+class AccountDeletionRequestIn(Schema):
+    email: str = ""
+    full_name: str = ""
+    reason: str = ""
+    confirm: bool = False
+    website: str = ""
+
+
+class AccountDeletionStatusOut(Schema):
+    has_pending_request: bool
+    request_id: int | None = None
+    requested_at: datetime.datetime | None = None

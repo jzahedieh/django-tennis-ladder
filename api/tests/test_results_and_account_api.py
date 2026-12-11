@@ -7,7 +7,16 @@ from django.test import TestCase
 
 from api.auth import create_access_token, hash_refresh_token
 from api.models import DevicePushToken, RefreshToken
-from ladder.models import Ladder, LadderSubscription, League, Player, Result, Season
+from ladder.models import (
+    AccountDeletionRequest,
+    Ladder,
+    LadderSubscription,
+    League,
+    Player,
+    Result,
+    Season,
+)
+from ladder.services.account_deletion import ACCOUNT_DELETION_NOTIFY_EMAIL
 
 
 class ResultsAndAccountApiTests(TestCase):
@@ -384,3 +393,114 @@ class ResultsAndAccountApiTests(TestCase):
         subs = acc_resp.json()["subscriptions"]
         self.assertEqual(len(subs), 1)
         self.assertEqual(subs[0]["ladder_id"], self.ladder.id)
+
+    def test_account_deletion_request_endpoints(self):
+        mail.outbox.clear()
+
+        # Status requires JWT authentication
+        anon_status = self.client.get("/v1/account/deletion-request/")
+        self.assertEqual(anon_status.status_code, 401)
+
+        # Validation failures (missing confirm, invalid email)
+        no_confirm = self.client.post(
+            "/v1/account/deletion-request/",
+            data=json.dumps({"email": "charlie@example.com", "confirm": False}),
+            content_type="application/json",
+        )
+        self.assertEqual(no_confirm.status_code, 400)
+
+        bad_email = self.client.post(
+            "/v1/account/deletion-request/",
+            data=json.dumps({"email": "not-an-email", "confirm": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(bad_email.status_code, 400)
+
+        # Honeypot discards silently
+        honeypot = self.client.post(
+            "/v1/account/deletion-request/",
+            data=json.dumps(
+                {
+                    "email": "bot@example.com",
+                    "confirm": True,
+                    "website": "https://spam.example",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(honeypot.status_code, 200)
+        self.assertEqual(AccountDeletionRequest.objects.count(), 0)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # Unauthenticated submission + idempotent duplicate + non-enumerating unknown email
+        unauth_submit = self.client.post(
+            "/v1/account/deletion-request/",
+            data=json.dumps(
+                {
+                    "email": "CHARLIE@example.com",
+                    "full_name": "Charlie Brown",
+                    "reason": "Leaving club",
+                    "confirm": True,
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(unauth_submit.status_code, 200)
+        self.assertEqual(AccountDeletionRequest.objects.count(), 1)
+        req = AccountDeletionRequest.objects.first()
+        self.assertEqual(req.email, "charlie@example.com")
+        self.assertIsNone(req.user)
+        self.assertFalse(req.submitted_authenticated)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [ACCOUNT_DELETION_NOTIFY_EMAIL])
+
+        dup_submit = self.client.post(
+            "/v1/account/deletion-request/",
+            data=json.dumps({"email": "charlie@example.com", "confirm": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(dup_submit.status_code, 200)
+        self.assertEqual(dup_submit.json(), unauth_submit.json())
+        self.assertEqual(AccountDeletionRequest.objects.count(), 1)
+
+        unknown_submit = self.client.post(
+            "/v1/account/deletion-request/",
+            data=json.dumps({"email": "unknown@example.com", "confirm": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(unknown_submit.status_code, 200)
+        self.assertEqual(unknown_submit.json(), unauth_submit.json())
+        self.assertEqual(AccountDeletionRequest.objects.count(), 2)
+
+        # Authenticated status & submission enforce canonical email
+        headers = self._auth_header(self.user1)
+        status_before = self.client.get("/v1/account/deletion-request/", **headers)
+        self.assertEqual(status_before.status_code, 200)
+        self.assertEqual(
+            status_before.json(),
+            {"has_pending_request": False, "request_id": None, "requested_at": None},
+        )
+
+        auth_submit = self.client.post(
+            "/v1/account/deletion-request/",
+            data=json.dumps(
+                {
+                    "email": "someoneelse@example.com",
+                    "reason": "Please delete",
+                    "confirm": True,
+                }
+            ),
+            content_type="application/json",
+            **headers,
+        )
+        self.assertEqual(auth_submit.status_code, 200)
+        auth_req = AccountDeletionRequest.objects.get(user=self.user1)
+        self.assertEqual(auth_req.email, "alice@example.com")
+        self.assertTrue(auth_req.submitted_authenticated)
+
+        status_after = self.client.get("/v1/account/deletion-request/", **headers)
+        self.assertEqual(status_after.status_code, 200)
+        status_body = status_after.json()
+        self.assertTrue(status_body["has_pending_request"])
+        self.assertEqual(status_body["request_id"], auth_req.id)
+        self.assertTrue(status_body["requested_at"])

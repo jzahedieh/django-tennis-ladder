@@ -16,7 +16,15 @@ class PlayerStatsService:
     DEFAULT_HISTORY_PAGE_SIZE = 10
 
     @staticmethod
-    def format_player_name(first_name: str, last_name: str, authenticated: bool) -> str:
+    def format_player_name(
+        first_name: str,
+        last_name: str,
+        authenticated: bool,
+        is_anonymized: bool = False,
+        anonymized_label: str = "Former Member",
+    ) -> str:
+        if is_anonymized:
+            return anonymized_label or "Former Member"
         p = Player(
             first_name=(first_name or "").strip(),
             last_name=(last_name or "").strip(),
@@ -266,9 +274,14 @@ class PlayerStatsService:
 
             opp_id = r.opponent_id
             opp_slug = r.opponent.slug or str(opp_id)
-            opp_first = r.opponent.first_name or ""
-            opp_last = r.opponent.last_name or ""
-            opp_name = cls.format_player_name(opp_first, opp_last, authenticated=authenticated)
+            if r.opponent.is_anonymized:
+                opp_first = ""
+                opp_last = ""
+                opp_name = r.opponent.full_name(authenticated=authenticated)
+            else:
+                opp_first = r.opponent.first_name or ""
+                opp_last = r.opponent.last_name or ""
+                opp_name = r.opponent.full_name(authenticated=authenticated)
 
             h_rec = h2h_by_opponent.get(opp_id)
             if h_rec is None:
@@ -650,7 +663,7 @@ class PlayerStatsService:
         if not terms:
             return []
 
-        qs = Player.objects.all()
+        qs = Player.objects.filter(is_anonymized=False)
 
         if authenticated:
             for term in terms:

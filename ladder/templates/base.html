@@ -5,7 +5,7 @@
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Highgate Ladder Tracker</title>
+        <title>{% block title %}Highgate Ladder Tracker{% endblock %}</title>
         <meta name="description" content="Tennis ladder tracking system for Highgate CLTC current and historical ladders.">
         <meta http-equiv="cache-control" content="max-age=0" />
         <meta http-equiv="cache-control" content="no-cache" />
@@ -104,7 +104,11 @@
                                     </svg>
                                     <span>
                                         {% if nav_player %}
-                                            {{ nav_player.first_name }} {{ nav_player.last_name }}
+                                            {% if nav_player.is_anonymized %}
+                                                {{ nav_player.anonymized_label }}
+                                            {% else %}
+                                                {{ nav_player.first_name }} {{ nav_player.last_name }}
+                                            {% endif %}
                                         {% elif user.get_full_name %}
                                             {{ user.get_full_name }}
                                         {% else %}
@@ -368,9 +372,14 @@
 
             <hr>
 
-            <footer class="text-muted">
-                <p><a href="mailto:feedback@highgate-ladder.co.uk" target="_top">feedback@highgate-ladder.co.uk</a></p>
-                <p>Want to contribute? <a href="https://github.com/jzahedieh/django-tennis-ladder" target="_blank">Github</a></p>
+            <footer class="text-muted small">
+                <p class="mb-2"><a href="mailto:feedback@highgate-ladder.co.uk" target="_top">feedback@highgate-ladder.co.uk</a></p>
+                <p class="mb-2 d-flex flex-wrap gap-3">
+                    <a href="{% url 'privacy_policy' %}" class="text-muted text-decoration-none">Privacy Policy</a>
+                    <a href="{% url 'terms_and_conditions' %}" class="text-muted text-decoration-none">Terms &amp; Conditions</a>
+                    <a href="{% url 'delete_account' %}" class="text-muted text-decoration-none">Delete Account</a>
+                </p>
+                <p class="mb-0">Want to contribute? <a href="https://github.com/jzahedieh/django-tennis-ladder" target="_blank" rel="noopener">Github</a></p>
             </footer>
         </div>
     </body>

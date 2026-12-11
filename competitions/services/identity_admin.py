@@ -137,4 +137,9 @@ def link_competitor_to_ladder_player(
 @transaction.atomic
 def anonymize_competitors(queryset) -> int:
     """Set is_anonymized=True on all selected Competitor records."""
-    return queryset.filter(is_anonymized=False).update(is_anonymized=True)
+    updated = 0
+    for comp in queryset.filter(is_anonymized=False):
+        comp.is_anonymized = True
+        comp.save(update_fields=["is_anonymized", "slug", "updated_at"])
+        updated += 1
+    return updated

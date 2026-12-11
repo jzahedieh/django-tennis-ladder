@@ -5,13 +5,14 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Case, When, Value, FloatField, F, Sum, Count
+from django.db.models import Case, When, Value, FloatField, F, Q, Sum, Count
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 
 from ladder.models import (
+    AccountDeletionRequest,
     DivisionWhatsAppGroup,
     DraftRemoval,
     Ladder,
@@ -21,6 +22,12 @@ from ladder.models import (
     Prospect,
     Result,
     Season,
+)
+from ladder.services.account_deletion import (
+    anonymize_players,
+    find_matching_user_for_deletion_request,
+    process_account_deletion_request,
+    reject_account_deletion_request,
 )
 from ladder.services.whatsapp import bulk_import_whatsapp_links
 
@@ -246,7 +253,9 @@ class SeasonAdmin(DraftHelpers, admin.ModelAdmin):
 
         for old_ladder in Ladder.objects.filter(season=prev).order_by("division"):
             player_ids = list(
-                League.objects.filter(ladder=old_ladder).values_list("player_id", flat=True)
+                League.objects.filter(
+                    ladder=old_ladder, player__is_anonymized=False
+                ).values_list("player_id", flat=True)
             )
             if not player_ids:
                 continue
@@ -340,7 +349,8 @@ class SeasonAdmin(DraftHelpers, admin.ModelAdmin):
             League.objects.filter(ladder__season=season).values_list("player_id", flat=True)
         )
         candidates = (
-            Player.objects.exclude(id__in=assigned_ids)
+            Player.objects.filter(is_anonymized=False)
+            .exclude(id__in=assigned_ids)
             .order_by("last_name", "first_name")
             .values("id", "first_name", "last_name")
         )
@@ -653,9 +663,132 @@ class SeasonAdmin(DraftHelpers, admin.ModelAdmin):
 # ------------------------------
 @admin.register(Player)
 class PlayerAdmin(admin.ModelAdmin):
-    list_display = ("first_name", "last_name")
-    search_fields = ("first_name", "last_name")
+    list_display = ("first_name", "last_name", "user", "is_anonymized", "anonymized_label")
+    list_filter = ("is_anonymized",)
+    search_fields = ("first_name", "last_name", "slug")
     ordering = ("last_name",)
+    raw_id_fields = ("user",)
+    actions = ["anonymize_selected_players"]
+
+    @admin.action(description="Anonymize selected players (set is_anonymized=True)")
+    def anonymize_selected_players(self, request, queryset):
+        updated = anonymize_players(queryset)
+        self.message_user(
+            request,
+            f"Anonymized {updated} player(s).",
+            level=messages.SUCCESS,
+        )
+
+
+@admin.register(AccountDeletionRequest)
+class AccountDeletionRequestAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "email",
+        "full_name",
+        "status",
+        "submitted_authenticated",
+        "matched_account",
+        "requested_at",
+        "processed_at",
+    )
+    list_filter = ("status", "submitted_authenticated")
+    search_fields = ("email", "full_name", "processing_summary", "admin_notes")
+    readonly_fields = (
+        "requested_at",
+        "processed_at",
+        "processed_by",
+        "processing_summary",
+        "matched_account",
+    )
+    raw_id_fields = ("user",)
+    actions = ["process_selected_requests", "reject_selected_requests"]
+
+    @admin.display(description="Matched account")
+    def matched_account(self, obj):
+        if obj.status != AccountDeletionRequest.Status.PENDING:
+            return "—"
+        target_user = find_matching_user_for_deletion_request(obj)
+        if target_user is None:
+            return "No matching user"
+
+        from competitions.models import Competitor
+
+        player_ids = list(
+            Player.objects.filter(user=target_user).values_list("id", flat=True)
+        )
+        comp_q = Q(user=target_user)
+        if player_ids:
+            comp_q |= Q(ladder_player_id__in=player_ids)
+        comp_count = Competitor.objects.filter(comp_q).distinct().count()
+        email_display = (target_user.email or target_user.username or "").strip()
+        staff_suffix = (
+            " [STAFF/SUPERUSER - manual review]"
+            if (target_user.is_staff or target_user.is_superuser)
+            else ""
+        )
+        return (
+            f"user #{target_user.pk} ({email_display}) — "
+            f"{len(player_ids)} player, {comp_count} competitor{staff_suffix}"
+        )
+
+    @admin.action(
+        description="Process selected deletion requests (anonymize & deactivate)"
+    )
+    def process_selected_requests(self, request, queryset):
+        completed = 0
+        skipped_not_pending = 0
+        skipped_no_user = 0
+        skipped_staff = 0
+
+        for req in queryset.order_by("id"):
+            outcome = process_account_deletion_request(req, processed_by=request.user)
+            if outcome["status"] == "completed":
+                completed += 1
+            elif outcome.get("reason") == "no_user_found":
+                skipped_no_user += 1
+            elif outcome.get("reason") == "staff_or_superuser":
+                skipped_staff += 1
+            else:
+                skipped_not_pending += 1
+
+        if completed:
+            self.message_user(
+                request,
+                f"Processed {completed} account deletion request(s).",
+                level=messages.SUCCESS,
+            )
+        if skipped_no_user:
+            self.message_user(
+                request,
+                f"Skipped {skipped_no_user} request(s): no matching user found.",
+                level=messages.WARNING,
+            )
+        if skipped_staff:
+            self.message_user(
+                request,
+                f"Skipped {skipped_staff} request(s): staff/superuser accounts require manual review.",
+                level=messages.WARNING,
+            )
+        if skipped_not_pending:
+            self.message_user(
+                request,
+                f"Skipped {skipped_not_pending} request(s): already processed or rejected.",
+                level=messages.INFO,
+            )
+
+    @admin.action(description="Mark selected deletion requests as Rejected")
+    def reject_selected_requests(self, request, queryset):
+        rejected = 0
+        for req in queryset.order_by("id"):
+            if reject_account_deletion_request(req, processed_by=request.user):
+                rejected += 1
+        level = messages.SUCCESS if rejected else messages.INFO
+        self.message_user(
+            request,
+            f"Marked {rejected} request(s) as Rejected.",
+            level=level,
+        )
 
 
 @admin.register(Ladder)

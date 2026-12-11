@@ -2,7 +2,6 @@ import { useRouter } from "expo-router";
 import React from "react";
 import {
   ActivityIndicator,
-  Linking,
   Pressable,
   ScrollView,
   StyleProp,
@@ -13,6 +12,14 @@ import {
 } from "react-native";
 
 import type { RecentMatchOut } from "../api/types";
+import {
+  DELETE_ACCOUNT_ROUTE,
+  PRIVACY_ROUTE,
+  SUPPORT_EMAIL,
+  SUPPORT_MAILTO_URL,
+  TERMS_ROUTE,
+  openExternalUrl,
+} from "../constants/legal";
 import {
   MAX_CONTENT_WIDTH,
   cardShadow,
@@ -50,18 +57,43 @@ export function PageScroll({
 }
 
 function SiteFooter() {
+  const router = useRouter();
   return (
     <View style={styles.footer}>
-      <Pressable
-        onPress={() => void Linking.openURL("mailto:feedback@highgate-ladder.co.uk")}
-      >
-        <Text style={styles.footerLink}>feedback@highgate-ladder.co.uk</Text>
-      </Pressable>
+      <View style={styles.footerLinksRow}>
+        <Pressable
+          onPress={() => openExternalUrl(SUPPORT_MAILTO_URL)}
+          accessibilityRole="link"
+        >
+          <Text style={styles.footerLink}>{SUPPORT_EMAIL}</Text>
+        </Pressable>
+        <Text style={styles.footerSep}>·</Text>
+        <Pressable
+          onPress={() => router.push(PRIVACY_ROUTE)}
+          accessibilityRole="link"
+        >
+          <Text style={styles.footerLink}>Privacy Policy</Text>
+        </Pressable>
+        <Text style={styles.footerSep}>·</Text>
+        <Pressable
+          onPress={() => router.push(TERMS_ROUTE)}
+          accessibilityRole="link"
+        >
+          <Text style={styles.footerLink}>Terms &amp; Conditions</Text>
+        </Pressable>
+        <Text style={styles.footerSep}>·</Text>
+        <Pressable
+          onPress={() => router.push(DELETE_ACCOUNT_ROUTE)}
+          accessibilityRole="link"
+        >
+          <Text style={styles.footerLink}>Delete Account</Text>
+        </Pressable>
+      </View>
       <Text style={styles.footerText}>
         Want to contribute?{" "}
         <Text
           onPress={() =>
-            void Linking.openURL("https://github.com/jzahedieh/django-tennis-ladder")
+            openExternalUrl("https://github.com/jzahedieh/django-tennis-ladder")
           }
           style={styles.footerLink}
         >
@@ -413,6 +445,16 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     marginTop: spacing.md,
     gap: 6,
+  },
+  footerLinksRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  footerSep: {
+    fontSize: 14,
+    color: colors.textMuted,
   },
   footerText: {
     fontSize: 14,

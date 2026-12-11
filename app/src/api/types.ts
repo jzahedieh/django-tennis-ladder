@@ -8,6 +8,8 @@ export type UserMeOut = ApiSchema<"UserMeOut">;
 export type TokenOut = ApiSchema<"TokenOut">;
 export type AccountOut = ApiSchema<"AccountOut">;
 export type SubscriptionRef = ApiSchema<"SubscriptionRef">;
+export type AccountDeletionRequestIn = ApiSchema<"AccountDeletionRequestIn">;
+export type AccountDeletionStatusOut = ApiSchema<"AccountDeletionStatusOut">;
 
 export type SeasonSummaryRef = ApiSchema<"SeasonSummaryRef">;
 export type SeasonStatsOut = ApiSchema<"SeasonStatsOut">;

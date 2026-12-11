@@ -4,6 +4,12 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { useAuth } from "../src/auth/AuthContext";
 import { Button, Card, PageScroll } from "../src/components/ui";
+import {
+  PRIVACY_ROUTE,
+  SUPPORT_MAILTO_URL,
+  TERMS_ROUTE,
+  openExternalUrl,
+} from "../src/constants/legal";
 import { colors, radii, spacing } from "../src/theme/tokens";
 
 export default function LoginScreen() {
@@ -85,6 +91,29 @@ export default function LoginScreen() {
               First time logging in or forgot password? Set your password →
             </Text>
           </Pressable>
+
+          <View style={styles.legalFooter}>
+            <Pressable
+              onPress={() => router.push(PRIVACY_ROUTE)}
+              accessibilityRole="link"
+            >
+              <Text style={styles.legalLink}>Privacy Policy</Text>
+            </Pressable>
+            <Text style={styles.legalSep}>·</Text>
+            <Pressable
+              onPress={() => router.push(TERMS_ROUTE)}
+              accessibilityRole="link"
+            >
+              <Text style={styles.legalLink}>Terms</Text>
+            </Pressable>
+            <Text style={styles.legalSep}>·</Text>
+            <Pressable
+              onPress={() => openExternalUrl(SUPPORT_MAILTO_URL)}
+              accessibilityRole="link"
+            >
+              <Text style={styles.legalLink}>Support</Text>
+            </Pressable>
+          </View>
         </Card>
       </View>
     </PageScroll>
@@ -158,5 +187,24 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.navy,
     textAlign: "center",
+  },
+  legalFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.surfaceMuted,
+  },
+  legalLink: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.linkBlue,
+  },
+  legalSep: {
+    fontSize: 13,
+    color: colors.textMuted,
   },
 });

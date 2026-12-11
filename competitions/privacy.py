@@ -126,6 +126,10 @@ def serialize_competitor_ref(
     Centralized competitor summary dict — never includes last_name or raw_label,
     and suppresses ladder_player_id when is_anonymized=True.
     """
+    lp_is_anon = bool(
+        competitor.is_anonymized
+        or (competitor.ladder_player is not None and competitor.ladder_player.is_anonymized)
+    )
     return {
         "id": competitor.id,
         "slug": competitor.slug or str(competitor.id),
@@ -134,11 +138,11 @@ def serialize_competitor_ref(
         ),
         "is_anonymized": bool(competitor.is_anonymized),
         "ladder_player_id": (
-            None if competitor.is_anonymized else competitor.ladder_player_id
+            None if lp_is_anon else competitor.ladder_player_id
         ),
         "ladder_player_slug": (
             None
-            if (competitor.is_anonymized or competitor.ladder_player is None)
+            if (lp_is_anon or competitor.ladder_player is None)
             else (competitor.ladder_player.slug or str(competitor.ladder_player_id))
         ),
     }
@@ -152,6 +156,11 @@ def serialize_entrant_members(
     for member in members:
         comp = member.competitor
         is_anon = bool(comp and comp.is_anonymized)
+        lp_is_anon = bool(
+            comp is None
+            or is_anon
+            or (comp.ladder_player is not None and comp.ladder_player.is_anonymized)
+        )
         out.append(
             {
                 "slot": member.slot,
@@ -164,11 +173,11 @@ def serialize_entrant_members(
                 ),
                 "is_anonymized": is_anon,
                 "ladder_player_id": (
-                    None if (comp is None or is_anon) else comp.ladder_player_id
+                    None if lp_is_anon else comp.ladder_player_id
                 ),
                 "ladder_player_slug": (
                     None
-                    if (comp is None or is_anon or comp.ladder_player is None)
+                    if (lp_is_anon or comp.ladder_player is None)
                     else (comp.ladder_player.slug or str(comp.ladder_player_id))
                 ),
             }

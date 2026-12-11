@@ -4,12 +4,21 @@ from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
+from django.core.validators import validate_email
+from django.db.models import Q
 from ninja import Router
 from ninja.errors import HttpError
 
-from api.auth import JWTAuth, revoke_all_user_tokens
+from api.auth import (
+    JWTAuth,
+    OptionalJWTAuth,
+    is_authenticated_request,
+    revoke_all_user_tokens,
+)
 from api.models import DevicePushToken
 from api.schemas.account import (
+    AccountDeletionRequestIn,
+    AccountDeletionStatusOut,
     AccountOut,
     ChangePasswordIn,
     DeviceTokenDeleteIn,
@@ -22,7 +31,8 @@ from api.serializers import (
     get_current_published_season,
 )
 from ladder.forms import EmailChangeForm
-from ladder.models import LadderSubscription, League, Player
+from ladder.models import AccountDeletionRequest, LadderSubscription, League, Player
+from ladder.services.account_deletion import submit_account_deletion_request
 from ladder.services.whatsapp import get_user_active_division_whatsapp_url
 
 router = Router(auth=JWTAuth())
@@ -187,3 +197,71 @@ def unregister_device(
             user=request.auth, expo_push_token=token
         ).update(is_active=False)
     return {"detail": "Device unregistered."}
+
+
+_DELETION_SUBMITTED_MESSAGE = (
+    "If an account matches the email address provided, our administrators have queued "
+    "it for deactivation and anonymization."
+)
+
+
+@router.get("/deletion-request/", response=AccountDeletionStatusOut)
+def get_deletion_request_status(request):
+    user = request.auth
+    user_email = (
+        user.email or (user.username if "@" in (user.username or "") else "")
+    ).strip().lower()
+    pending_q = Q(user=user)
+    if user_email:
+        pending_q |= Q(email__iexact=user_email)
+    pending = (
+        AccountDeletionRequest.objects.filter(
+            status=AccountDeletionRequest.Status.PENDING
+        )
+        .filter(pending_q)
+        .first()
+    )
+    if pending is None:
+        return {"has_pending_request": False}
+    return {
+        "has_pending_request": True,
+        "request_id": pending.id,
+        "requested_at": pending.requested_at,
+    }
+
+
+@router.post("/deletion-request/", response=MessageOut, auth=OptionalJWTAuth())
+def request_account_deletion(request, payload: AccountDeletionRequestIn):
+    if not payload.confirm:
+        raise HttpError(
+            400,
+            "Please confirm that you understand your login will be deactivated and historical match records anonymized.",
+        )
+
+    if (payload.website or "").strip():
+        return {"detail": _DELETION_SUBMITTED_MESSAGE}
+
+    authenticated = is_authenticated_request(request)
+    user = request.auth if authenticated else None
+    target_email = (payload.email or "").strip().lower()
+    if authenticated and user is not None:
+        canonical_email = (
+            user.email or (user.username if "@" in (user.username or "") else "")
+        ).strip().lower()
+        if canonical_email:
+            target_email = canonical_email
+
+    if not target_email:
+        raise HttpError(400, "Please enter a valid account email address.")
+    try:
+        validate_email(target_email)
+    except ValidationError:
+        raise HttpError(400, "Please enter a valid account email address.")
+
+    submit_account_deletion_request(
+        email=target_email,
+        user=user,
+        full_name=(payload.full_name or "")[:200],
+        reason=(payload.reason or "")[:2000],
+    )
+    return {"detail": _DELETION_SUBMITTED_MESSAGE}
