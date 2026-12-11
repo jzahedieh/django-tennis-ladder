@@ -277,6 +277,7 @@ class CompetitionsApiAndAdminTests(TestCase):
             schema = json.loads(out_file.read_text(encoding="utf-8"))
             paths = schema["paths"]
             self.assertIn("/v1/competitions/", paths)
+            self.assertIn("/v1/competitions/{slug}/stats/", paths)
             self.assertIn("/v1/competitions/{slug}/{year}/", paths)
             self.assertIn("/v1/competitions/{slug}/{year}/draws/{draw_slug}/", paths)
             self.assertIn("/v1/competitions/{slug}/{year}/ratings/", paths)

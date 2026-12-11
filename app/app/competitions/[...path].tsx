@@ -17,6 +17,7 @@ import { useCompetitions } from "../../src/competitions/CompetitionContext";
 import { BrooksideRulesSection } from "../../src/components/competitions/BrooksideRulesSection";
 import { CompetitionDrawsSection } from "../../src/components/competitions/CompetitionDrawsSection";
 import { CompetitionOverviewSection } from "../../src/components/competitions/CompetitionOverviewSection";
+import { CompetitionStatsScreen } from "../../src/components/competitions/CompetitionStatsScreen";
 import {
   Badge,
   Card,
@@ -35,7 +36,32 @@ function paramStr(v: string | string[] | undefined): string | null {
   return s && s.trim() ? s.trim() : null;
 }
 
-export default function CompetitionHubScreen() {
+function parsePathSegments(raw: string | string[] | undefined): string[] {
+  const arr = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  return arr
+    .flatMap((seg) => seg.split("/"))
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export default function CompetitionRouteScreen() {
+  const params = useLocalSearchParams<{ path?: string | string[] }>();
+  const pathSegments = useMemo(
+    () => parsePathSegments(params.path),
+    [params.path]
+  );
+  const slug = pathSegments[0] ? decodeURIComponent(pathSegments[0]) : "";
+  const secondSegment = pathSegments[1]
+    ? decodeURIComponent(pathSegments[1]).toLowerCase()
+    : "";
+
+  if (slug && secondSegment === "stats") {
+    return <CompetitionStatsScreen slug={slug} />;
+  }
+  return <CompetitionEditionHubScreen />;
+}
+
+function CompetitionEditionHubScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { competitions } = useCompetitions();
@@ -48,14 +74,10 @@ export default function CompetitionHubScreen() {
     highlightRow?: string;
   }>();
 
-  const pathSegments = useMemo(() => {
-    const raw = params.path;
-    const arr = Array.isArray(raw) ? raw : raw ? [raw] : [];
-    return arr
-      .flatMap((seg) => seg.split("/"))
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }, [params.path]);
+  const pathSegments = useMemo(
+    () => parsePathSegments(params.path),
+    [params.path]
+  );
 
   const slug = pathSegments[0] ? decodeURIComponent(pathSegments[0]) : "";
   const rawPathYear = pathSegments[1] ? decodeURIComponent(pathSegments[1]) : null;

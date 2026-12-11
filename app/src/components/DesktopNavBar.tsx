@@ -91,6 +91,11 @@ export function DesktopNavBar() {
   const isEnterActive =
     pathname.startsWith("/result/entry") || pathname === "/enter";
   const isStatsActive = pathname.startsWith("/stats");
+  const isCompStatsActive = /^\/competitions\/[^/]+\/stats(?:\/|$)/.test(
+    pathname
+  );
+  const isCompTournamentActive =
+    pathname.startsWith("/competitions/") && !isCompStatsActive;
   const myCompetitorKey = myCompetitorSlug ?? (myCompetitorId ? String(myCompetitorId) : null);
   const isCompProfileActive = Boolean(
     (myCompetitorSlug && pathname === `/competitor/${myCompetitorSlug}`) ||
@@ -103,6 +108,12 @@ export function DesktopNavBar() {
   const navBorderStyle: ViewStyle = activeTheme.isDarkHeader
     ? styles.navItemDarkHeader
     : styles.navItemLightHeader;
+  const activeItemStyle = activeTheme.isDarkHeader
+    ? styles.navItemActiveDark
+    : styles.navItemActive;
+  const activeTextStyle = activeTheme.isDarkHeader
+    ? styles.navTextActiveDark
+    : styles.navTextActive;
 
   const navigate = (href: string) => {
     setOpenMenu(null);
@@ -218,6 +229,52 @@ export function DesktopNavBar() {
                 ) : null}
               </View>
 
+              <Pressable
+                onPress={() =>
+                  navigate(
+                    `/competitions/${encodeURIComponent(currentCompetitionSlug)}`
+                  )
+                }
+                style={[
+                  styles.navItem,
+                  navBorderStyle,
+                  isCompTournamentActive && activeItemStyle,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.navText,
+                    { color: headerFg },
+                    isCompTournamentActive && activeTextStyle,
+                  ]}
+                >
+                  Tournament
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() =>
+                  navigate(
+                    `/competitions/${encodeURIComponent(currentCompetitionSlug)}/stats`
+                  )
+                }
+                style={[
+                  styles.navItem,
+                  navBorderStyle,
+                  isCompStatsActive && activeItemStyle,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.navText,
+                    { color: headerFg },
+                    isCompStatsActive && activeTextStyle,
+                  ]}
+                >
+                  Stats
+                </Text>
+              </Pressable>
+
               <View style={styles.menuAnchor}>
                 <Pressable
                   disabled={!myCompetitorId}
@@ -236,7 +293,7 @@ export function DesktopNavBar() {
                   style={[
                     styles.navItem,
                     navBorderStyle,
-                    isCompProfileActive && styles.navItemActive,
+                    isCompProfileActive && activeItemStyle,
                     !myCompetitorId && styles.navItemDisabled,
                     !myCompetitorId && Platform.OS === "web"
                       ? ({ cursor: "not-allowed" } as unknown as ViewStyle)
@@ -247,7 +304,7 @@ export function DesktopNavBar() {
                     style={[
                       styles.navText,
                       { color: headerFg },
-                      isCompProfileActive && styles.navTextActive,
+                      isCompProfileActive && activeTextStyle,
                     ]}
                   >
                     Competition Profile
@@ -618,6 +675,10 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.35)",
     borderColor: "rgba(255, 255, 255, 0.6)",
   },
+  navItemActiveDark: {
+    backgroundColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: "rgba(255, 255, 255, 0.72)",
+  },
   navItemDisabled: {
     opacity: 0.5,
     borderStyle: "dashed",
@@ -648,6 +709,10 @@ const styles = StyleSheet.create({
   navTextActive: {
     fontWeight: "800",
     color: colors.navyDark,
+  },
+  navTextActiveDark: {
+    fontWeight: "800",
+    color: colors.white,
   },
   rightCluster: {
     flexDirection: "row",

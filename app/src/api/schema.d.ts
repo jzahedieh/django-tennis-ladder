@@ -517,6 +517,23 @@ export interface paths {
         patch: operations["competitions_api_admin_update_edition"];
         trace?: never;
     };
+    "/v1/competitions/{slug}/stats/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Competition Stats */
+        get: operations["competitions_api_competition_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/competitions/{slug}/{year}/": {
         parameters: {
             query?: never;
@@ -2203,6 +2220,361 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** CompetitionAppearanceStatOut */
+        CompetitionAppearanceStatOut: {
+            /** Competitor Id */
+            competitor_id: number;
+            /** Competitor Slug */
+            competitor_slug: string;
+            /** Competitor Name */
+            competitor_name: string;
+            /** Is Anonymized */
+            is_anonymized: boolean;
+            /** Editions Entered */
+            editions_entered: number;
+            /** Draws Entered */
+            draws_entered: number;
+            /** Played */
+            played: number;
+            /** Won */
+            won: number;
+            /** Lost */
+            lost: number;
+            /** Titles */
+            titles: number;
+        };
+        /** CompetitionEditionHistoryPointOut */
+        CompetitionEditionHistoryPointOut: {
+            /** Year */
+            year: number;
+            /** Edition Name */
+            edition_name: string;
+            /** Draws Count */
+            draws_count: number;
+            /** Players Count */
+            players_count: number;
+            /** Matches Played */
+            matches_played: number;
+        };
+        /** CompetitionGradeStatOut */
+        CompetitionGradeStatOut: {
+            /** Grade */
+            grade: string;
+            /** Entries */
+            entries: number;
+            /** Played */
+            played: number;
+            /** Won */
+            won: number;
+            /** Lost */
+            lost: number;
+            /** Win Rate */
+            win_rate: number;
+            /** Win Rate Display */
+            win_rate_display: string;
+            /** Titles */
+            titles: number;
+            /** Main Titles */
+            main_titles: number;
+            /** Plate Titles */
+            plate_titles: number;
+            /** Finals */
+            finals: number;
+        };
+        /** CompetitionLeaderboardsOut */
+        CompetitionLeaderboardsOut: {
+            /** Most Titles */
+            most_titles: components["schemas"]["CompetitionTitleStatOut"][];
+            /** Most Finals */
+            most_finals: components["schemas"]["CompetitionTitleStatOut"][];
+            /** Most Won */
+            most_won: components["schemas"]["CompetitionMatchStatOut"][];
+            /** Best Win Rate */
+            best_win_rate: components["schemas"]["CompetitionMatchStatOut"][];
+            /** Most Appearances */
+            most_appearances: components["schemas"]["CompetitionAppearanceStatOut"][];
+            /** Top Partnerships */
+            top_partnerships: components["schemas"]["CompetitionPartnershipStatOut"][];
+            /** Top Rivalries */
+            top_rivalries: components["schemas"]["CompetitionRivalryStatOut"][];
+        };
+        /** CompetitionMatchInsightsOut */
+        CompetitionMatchInsightsOut: {
+            /** Completed Matches */
+            completed_matches: number;
+            /** Scored Matches */
+            scored_matches: number;
+            /** Walkovers Count */
+            walkovers_count: number;
+            /** Retirements Count */
+            retirements_count: number;
+            /** Three Setters Count */
+            three_setters_count: number;
+            /** Three Setters Pct */
+            three_setters_pct: number;
+            /** Straight Sets Count */
+            straight_sets_count: number;
+            /** Straight Sets Pct */
+            straight_sets_pct: number;
+            /** Tiebreaks Count */
+            tiebreaks_count: number;
+        };
+        /** CompetitionMatchStatOut */
+        CompetitionMatchStatOut: {
+            /** Competitor Id */
+            competitor_id: number;
+            /** Competitor Slug */
+            competitor_slug: string;
+            /** Competitor Name */
+            competitor_name: string;
+            /** Is Anonymized */
+            is_anonymized: boolean;
+            /** Played */
+            played: number;
+            /** Won */
+            won: number;
+            /** Lost */
+            lost: number;
+            /** Win Rate */
+            win_rate: number;
+            /** Win Rate Display */
+            win_rate_display: string;
+            /** Editions Entered */
+            editions_entered: number;
+            /** Draws Entered */
+            draws_entered: number;
+        };
+        /** CompetitionMetaOut */
+        CompetitionMetaOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Competition Type */
+            competition_type: string;
+            /**
+             * Accent Color
+             * @default
+             */
+            accent_color: string;
+        };
+        /** CompetitionPartnershipStatOut */
+        CompetitionPartnershipStatOut: {
+            /** Pair Key */
+            pair_key: string;
+            /** Partner A Id */
+            partner_a_id: number;
+            /** Partner A Slug */
+            partner_a_slug: string;
+            /** Partner A Name */
+            partner_a_name: string;
+            /** Partner A Anonymized */
+            partner_a_anonymized: boolean;
+            /** Partner B Id */
+            partner_b_id: number;
+            /** Partner B Slug */
+            partner_b_slug: string;
+            /** Partner B Name */
+            partner_b_name: string;
+            /** Partner B Anonymized */
+            partner_b_anonymized: boolean;
+            /** Draws Together */
+            draws_together: number;
+            /** Played */
+            played: number;
+            /** Won */
+            won: number;
+            /** Lost */
+            lost: number;
+            /** Win Rate */
+            win_rate: number;
+            /** Win Rate Display */
+            win_rate_display: string;
+            /** Titles */
+            titles: number;
+            /** Main Titles */
+            main_titles: number;
+            /** Plate Titles */
+            plate_titles: number;
+            /** Finals */
+            finals: number;
+        };
+        /** CompetitionRivalryStatOut */
+        CompetitionRivalryStatOut: {
+            /** Competitor A Id */
+            competitor_a_id: number;
+            /** Competitor A Slug */
+            competitor_a_slug: string;
+            /** Competitor A Name */
+            competitor_a_name: string;
+            /** Competitor A Anonymized */
+            competitor_a_anonymized: boolean;
+            /** Competitor A Wins */
+            competitor_a_wins: number;
+            /** Competitor B Id */
+            competitor_b_id: number;
+            /** Competitor B Slug */
+            competitor_b_slug: string;
+            /** Competitor B Name */
+            competitor_b_name: string;
+            /** Competitor B Anonymized */
+            competitor_b_anonymized: boolean;
+            /** Competitor B Wins */
+            competitor_b_wins: number;
+            /** Matches Played */
+            matches_played: number;
+            /** Last Year */
+            last_year: number;
+            /** Finals Met */
+            finals_met: number;
+        };
+        /** CompetitionSeedStatOut */
+        CompetitionSeedStatOut: {
+            /** Bucket */
+            bucket: string;
+            /** Entries */
+            entries: number;
+            /** Played */
+            played: number;
+            /** Won */
+            won: number;
+            /** Lost */
+            lost: number;
+            /** Win Rate */
+            win_rate: number;
+            /** Win Rate Display */
+            win_rate_display: string;
+            /** Titles */
+            titles: number;
+            /** Finals */
+            finals: number;
+        };
+        /** CompetitionStatsFilterOut */
+        CompetitionStatsFilterOut: {
+            /** Filter Type */
+            filter_type: string;
+            /** Period */
+            period?: string | null;
+            /** Selected Year */
+            selected_year?: number | null;
+            /** Draw Scope */
+            draw_scope: string;
+            /** Event */
+            event: string;
+            /** Filter Label */
+            filter_label: string;
+            /** Min Matches */
+            min_matches: number;
+        };
+        /** CompetitionStatsOut */
+        CompetitionStatsOut: {
+            competition: components["schemas"]["CompetitionMetaOut"];
+            /** Is Authenticated View */
+            is_authenticated_view: boolean;
+            filter: components["schemas"]["CompetitionStatsFilterOut"];
+            /** Available Years */
+            available_years: number[];
+            /** Available Events */
+            available_events: components["schemas"]["EventFilterOptionOut"][];
+            /** Has Plate Draws */
+            has_plate_draws: boolean;
+            /** Has Handicap Grades */
+            has_handicap_grades: boolean;
+            /** Has Seeds */
+            has_seeds: boolean;
+            summary: components["schemas"]["CompetitionStatsSummaryOut"];
+            match_insights: components["schemas"]["CompetitionMatchInsightsOut"];
+            /** Editions History */
+            editions_history: components["schemas"]["CompetitionEditionHistoryPointOut"][];
+            leaderboards: components["schemas"]["CompetitionLeaderboardsOut"];
+            /** Grade Breakdown */
+            grade_breakdown: components["schemas"]["CompetitionGradeStatOut"][];
+            /** Handicap Upsets */
+            handicap_upsets: number;
+            /** Handicap Upsets Total */
+            handicap_upsets_total: number;
+            /** Handicap Upsets Pct */
+            handicap_upsets_pct: number;
+            /** Seed Breakdown */
+            seed_breakdown: components["schemas"]["CompetitionSeedStatOut"][];
+            /** Seed Upsets */
+            seed_upsets: number;
+            /** Seed Upsets Total */
+            seed_upsets_total: number;
+            /** Seed Upsets Pct */
+            seed_upsets_pct: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** CompetitionStatsSummaryOut */
+        CompetitionStatsSummaryOut: {
+            /** Editions Count */
+            editions_count: number;
+            /** Draws Count */
+            draws_count: number;
+            /** Matches Played */
+            matches_played: number;
+            /** Active Players */
+            active_players: number;
+        };
+        /** CompetitionTitleBadgeOut */
+        CompetitionTitleBadgeOut: {
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
+            /** Is Plate */
+            is_plate: boolean;
+        };
+        /** CompetitionTitleStatOut */
+        CompetitionTitleStatOut: {
+            /** Competitor Id */
+            competitor_id: number;
+            /** Competitor Slug */
+            competitor_slug: string;
+            /** Competitor Name */
+            competitor_name: string;
+            /** Is Anonymized */
+            is_anonymized: boolean;
+            /** Titles */
+            titles: number;
+            /** Main Titles */
+            main_titles: number;
+            /** Plate Titles */
+            plate_titles: number;
+            /** Finals */
+            finals: number;
+            /** Runners Up */
+            runners_up: number;
+            /** Final Win Rate */
+            final_win_rate: number;
+            /** Final Win Rate Display */
+            final_win_rate_display: string;
+            /** Singles Titles */
+            singles_titles: number;
+            /** Doubles Titles */
+            doubles_titles: number;
+            /** Editions Entered */
+            editions_entered: number;
+            /** Title Badges */
+            title_badges: components["schemas"]["CompetitionTitleBadgeOut"][];
+        };
+        /** EventFilterOptionOut */
+        EventFilterOptionOut: {
+            /** Value */
+            value: string;
+            /** Label */
+            label: string;
+            /** Draws Count */
+            draws_count: number;
+        };
         /** DrawSummaryOut */
         DrawSummaryOut: {
             /** Id */
@@ -3329,6 +3701,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompetitionEditionSummaryOut"];
+                };
+            };
+        };
+    };
+    competitions_api_competition_stats: {
+        parameters: {
+            query?: {
+                period?: string;
+                year?: number | null;
+                draw_scope?: string;
+                event?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitionStatsOut"];
                 };
             };
         };

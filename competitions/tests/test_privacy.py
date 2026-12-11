@@ -213,6 +213,7 @@ class CompetitionsPrivacyTests(TestCase):
             f"/v1/competitions/competitors/{self.anon_comp.slug}/",
             f"/v1/competitions/by-ladder-player/{self.ladder_alice.id}/",
             "/v1/competitions/competitors/search/?q=Alice",
+            "/v1/competitions/brookside-handicap/stats/",
         ]
         for url in urls:
             resp = self.client.get(url)
@@ -262,6 +263,19 @@ class CompetitionsPrivacyTests(TestCase):
             **headers,
         )
         self.assertEqual(anon_lookup.status_code, 404)
+
+        # Authenticated stats shows full names for non-anonymized players, keeps anonymized masked
+        stats_data = self.client.get(
+            "/v1/competitions/brookside-handicap/stats/",
+            **headers,
+        ).json()
+        self.assertTrue(stats_data["is_authenticated_view"])
+        stats_dump = json.dumps(stats_data)
+        self.assertIn("Alice Henderson", stats_dump)
+        self.assertIn("Ayrton de Beauffort", stats_dump)
+        self.assertIn("Former Member", stats_dump)
+        self.assertNotIn("Secret", stats_dump)
+        self.assertNotIn("Withdrawn", stats_dump)
 
     def test_search_enumeration_protection_and_anonymized_exclusion(self):
         # < 2 chars returns empty
@@ -332,6 +346,7 @@ class CompetitionsPrivacyTests(TestCase):
             "/v1/competitions/",
             "/v1/competitions/brookside-handicap/2026/",
             "/v1/competitions/brookside-handicap/2026/draws/mixed-doubles/",
+            "/v1/competitions/brookside-handicap/stats/",
             "/v1/competitions/competitors/search/?q=Alice",
         ]:
             resp_exp = self.client.get(
