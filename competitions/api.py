@@ -44,6 +44,7 @@ from competitions.schemas import (
     AdminSchemaOut,
     CompetitionEditionSummaryOut,
     CompetitionsListOut,
+    CompetitionStatsOut,
     CompetitorProfileOut,
     CompetitorSearchOut,
     DrawGraphOut,
@@ -62,6 +63,7 @@ from competitions.services.identities import (
     apply_identities_manifest,
 )
 from competitions.services.profiles import build_competitor_profile_for_request
+from competitions.services.stats import CompetitionStatsService
 
 router = Router(auth=OptionalJWTAuth())
 
@@ -339,6 +341,28 @@ def admin_update_edition(
     if updated_fields:
         edition.save(update_fields=[*updated_fields, "updated_at"])
     return _serialize_edition_summary(edition)
+
+
+@router.get("/{slug}/stats/", response=CompetitionStatsOut)
+def competition_stats(
+    request,
+    slug: str,
+    period: str = "all",
+    year: int | None = None,
+    draw_scope: str = "all",
+    event: str = "all",
+):
+    competition = get_object_or_404(Competition, slug=slug)
+    authenticated = is_authenticated_request(request)
+    return CompetitionStatsService.get_competition_stats(
+        competition,
+        request,
+        period=period,
+        year=year,
+        draw_scope=draw_scope,
+        event=event,
+        authenticated=authenticated,
+    )
 
 
 @router.get("/{slug}/{year}/", response=EditionDetailOut)

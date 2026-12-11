@@ -76,6 +76,23 @@ export type DoublesPartnershipOut = ApiSchema<"DoublesPartnershipOut">;
 export type CompetitorDrawHistoryOut = ApiSchema<"CompetitorDrawHistoryOut">;
 export type CompetitorProfileOut = ApiSchema<"CompetitorProfileOut">;
 
+export type CompetitionMetaOut = ApiSchema<"CompetitionMetaOut">;
+export type CompetitionStatsFilterOut = ApiSchema<"CompetitionStatsFilterOut">;
+export type EventFilterOptionOut = ApiSchema<"EventFilterOptionOut">;
+export type CompetitionStatsSummaryOut = ApiSchema<"CompetitionStatsSummaryOut">;
+export type CompetitionMatchInsightsOut = ApiSchema<"CompetitionMatchInsightsOut">;
+export type CompetitionEditionHistoryPointOut = ApiSchema<"CompetitionEditionHistoryPointOut">;
+export type CompetitionTitleBadgeOut = ApiSchema<"CompetitionTitleBadgeOut">;
+export type CompetitionTitleStatOut = ApiSchema<"CompetitionTitleStatOut">;
+export type CompetitionMatchStatOut = ApiSchema<"CompetitionMatchStatOut">;
+export type CompetitionAppearanceStatOut = ApiSchema<"CompetitionAppearanceStatOut">;
+export type CompetitionPartnershipStatOut = ApiSchema<"CompetitionPartnershipStatOut">;
+export type CompetitionRivalryStatOut = ApiSchema<"CompetitionRivalryStatOut">;
+export type CompetitionGradeStatOut = ApiSchema<"CompetitionGradeStatOut">;
+export type CompetitionSeedStatOut = ApiSchema<"CompetitionSeedStatOut">;
+export type CompetitionLeaderboardsOut = ApiSchema<"CompetitionLeaderboardsOut">;
+export type CompetitionStatsOut = ApiSchema<"CompetitionStatsOut">;
+
 export interface FormulaPointsRow {
   higher_serving: HandicapPointsSideOut;
   lower_serving: HandicapPointsSideOut;

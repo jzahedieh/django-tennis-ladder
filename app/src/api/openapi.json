@@ -1378,6 +1378,89 @@
         ]
       }
     },
+    "/v1/competitions/{slug}/stats/": {
+      "get": {
+        "operationId": "competitions_api_competition_stats",
+        "summary": "Competition Stats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "schema": {
+              "default": "all",
+              "title": "Period",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "draw_scope",
+            "schema": {
+              "default": "all",
+              "title": "Draw Scope",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "event",
+            "schema": {
+              "default": "all",
+              "title": "Event",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionStatsOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "OptionalJWTAuth": []
+          }
+        ]
+      }
+    },
     "/v1/competitions/{slug}/{year}/": {
       "get": {
         "operationId": "competitions_api_edition_detail",
@@ -6088,6 +6171,945 @@
           }
         },
         "title": "AdminEditionUpdateIn",
+        "type": "object"
+      },
+      "CompetitionAppearanceStatOut": {
+        "properties": {
+          "competitor_id": {
+            "title": "Competitor Id",
+            "type": "integer"
+          },
+          "competitor_slug": {
+            "title": "Competitor Slug",
+            "type": "string"
+          },
+          "competitor_name": {
+            "title": "Competitor Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "editions_entered": {
+            "title": "Editions Entered",
+            "type": "integer"
+          },
+          "draws_entered": {
+            "title": "Draws Entered",
+            "type": "integer"
+          },
+          "played": {
+            "title": "Played",
+            "type": "integer"
+          },
+          "won": {
+            "title": "Won",
+            "type": "integer"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "titles": {
+            "title": "Titles",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "competitor_id",
+          "competitor_slug",
+          "competitor_name",
+          "is_anonymized",
+          "editions_entered",
+          "draws_entered",
+          "played",
+          "won",
+          "lost",
+          "titles"
+        ],
+        "title": "CompetitionAppearanceStatOut",
+        "type": "object"
+      },
+      "CompetitionEditionHistoryPointOut": {
+        "properties": {
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "edition_name": {
+            "title": "Edition Name",
+            "type": "string"
+          },
+          "draws_count": {
+            "title": "Draws Count",
+            "type": "integer"
+          },
+          "players_count": {
+            "title": "Players Count",
+            "type": "integer"
+          },
+          "matches_played": {
+            "title": "Matches Played",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "edition_name",
+          "draws_count",
+          "players_count",
+          "matches_played"
+        ],
+        "title": "CompetitionEditionHistoryPointOut",
+        "type": "object"
+      },
+      "CompetitionGradeStatOut": {
+        "properties": {
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "entries": {
+            "title": "Entries",
+            "type": "integer"
+          },
+          "played": {
+            "title": "Played",
+            "type": "integer"
+          },
+          "won": {
+            "title": "Won",
+            "type": "integer"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "win_rate_display": {
+            "title": "Win Rate Display",
+            "type": "string"
+          },
+          "titles": {
+            "title": "Titles",
+            "type": "integer"
+          },
+          "main_titles": {
+            "title": "Main Titles",
+            "type": "integer"
+          },
+          "plate_titles": {
+            "title": "Plate Titles",
+            "type": "integer"
+          },
+          "finals": {
+            "title": "Finals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "grade",
+          "entries",
+          "played",
+          "won",
+          "lost",
+          "win_rate",
+          "win_rate_display",
+          "titles",
+          "main_titles",
+          "plate_titles",
+          "finals"
+        ],
+        "title": "CompetitionGradeStatOut",
+        "type": "object"
+      },
+      "CompetitionLeaderboardsOut": {
+        "properties": {
+          "most_titles": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionTitleStatOut"
+            },
+            "title": "Most Titles",
+            "type": "array"
+          },
+          "most_finals": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionTitleStatOut"
+            },
+            "title": "Most Finals",
+            "type": "array"
+          },
+          "most_won": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionMatchStatOut"
+            },
+            "title": "Most Won",
+            "type": "array"
+          },
+          "best_win_rate": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionMatchStatOut"
+            },
+            "title": "Best Win Rate",
+            "type": "array"
+          },
+          "most_appearances": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionAppearanceStatOut"
+            },
+            "title": "Most Appearances",
+            "type": "array"
+          },
+          "top_partnerships": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionPartnershipStatOut"
+            },
+            "title": "Top Partnerships",
+            "type": "array"
+          },
+          "top_rivalries": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionRivalryStatOut"
+            },
+            "title": "Top Rivalries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "most_titles",
+          "most_finals",
+          "most_won",
+          "best_win_rate",
+          "most_appearances",
+          "top_partnerships",
+          "top_rivalries"
+        ],
+        "title": "CompetitionLeaderboardsOut",
+        "type": "object"
+      },
+      "CompetitionMatchInsightsOut": {
+        "properties": {
+          "completed_matches": {
+            "title": "Completed Matches",
+            "type": "integer"
+          },
+          "scored_matches": {
+            "title": "Scored Matches",
+            "type": "integer"
+          },
+          "walkovers_count": {
+            "title": "Walkovers Count",
+            "type": "integer"
+          },
+          "retirements_count": {
+            "title": "Retirements Count",
+            "type": "integer"
+          },
+          "three_setters_count": {
+            "title": "Three Setters Count",
+            "type": "integer"
+          },
+          "three_setters_pct": {
+            "title": "Three Setters Pct",
+            "type": "number"
+          },
+          "straight_sets_count": {
+            "title": "Straight Sets Count",
+            "type": "integer"
+          },
+          "straight_sets_pct": {
+            "title": "Straight Sets Pct",
+            "type": "number"
+          },
+          "tiebreaks_count": {
+            "title": "Tiebreaks Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "completed_matches",
+          "scored_matches",
+          "walkovers_count",
+          "retirements_count",
+          "three_setters_count",
+          "three_setters_pct",
+          "straight_sets_count",
+          "straight_sets_pct",
+          "tiebreaks_count"
+        ],
+        "title": "CompetitionMatchInsightsOut",
+        "type": "object"
+      },
+      "CompetitionMatchStatOut": {
+        "properties": {
+          "competitor_id": {
+            "title": "Competitor Id",
+            "type": "integer"
+          },
+          "competitor_slug": {
+            "title": "Competitor Slug",
+            "type": "string"
+          },
+          "competitor_name": {
+            "title": "Competitor Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "played": {
+            "title": "Played",
+            "type": "integer"
+          },
+          "won": {
+            "title": "Won",
+            "type": "integer"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "win_rate_display": {
+            "title": "Win Rate Display",
+            "type": "string"
+          },
+          "editions_entered": {
+            "title": "Editions Entered",
+            "type": "integer"
+          },
+          "draws_entered": {
+            "title": "Draws Entered",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "competitor_id",
+          "competitor_slug",
+          "competitor_name",
+          "is_anonymized",
+          "played",
+          "won",
+          "lost",
+          "win_rate",
+          "win_rate_display",
+          "editions_entered",
+          "draws_entered"
+        ],
+        "title": "CompetitionMatchStatOut",
+        "type": "object"
+      },
+      "CompetitionMetaOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "competition_type": {
+            "title": "Competition Type",
+            "type": "string"
+          },
+          "accent_color": {
+            "default": "",
+            "title": "Accent Color",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "competition_type"
+        ],
+        "title": "CompetitionMetaOut",
+        "type": "object"
+      },
+      "CompetitionPartnershipStatOut": {
+        "properties": {
+          "pair_key": {
+            "title": "Pair Key",
+            "type": "string"
+          },
+          "partner_a_id": {
+            "title": "Partner A Id",
+            "type": "integer"
+          },
+          "partner_a_slug": {
+            "title": "Partner A Slug",
+            "type": "string"
+          },
+          "partner_a_name": {
+            "title": "Partner A Name",
+            "type": "string"
+          },
+          "partner_a_anonymized": {
+            "title": "Partner A Anonymized",
+            "type": "boolean"
+          },
+          "partner_b_id": {
+            "title": "Partner B Id",
+            "type": "integer"
+          },
+          "partner_b_slug": {
+            "title": "Partner B Slug",
+            "type": "string"
+          },
+          "partner_b_name": {
+            "title": "Partner B Name",
+            "type": "string"
+          },
+          "partner_b_anonymized": {
+            "title": "Partner B Anonymized",
+            "type": "boolean"
+          },
+          "draws_together": {
+            "title": "Draws Together",
+            "type": "integer"
+          },
+          "played": {
+            "title": "Played",
+            "type": "integer"
+          },
+          "won": {
+            "title": "Won",
+            "type": "integer"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "win_rate_display": {
+            "title": "Win Rate Display",
+            "type": "string"
+          },
+          "titles": {
+            "title": "Titles",
+            "type": "integer"
+          },
+          "main_titles": {
+            "title": "Main Titles",
+            "type": "integer"
+          },
+          "plate_titles": {
+            "title": "Plate Titles",
+            "type": "integer"
+          },
+          "finals": {
+            "title": "Finals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pair_key",
+          "partner_a_id",
+          "partner_a_slug",
+          "partner_a_name",
+          "partner_a_anonymized",
+          "partner_b_id",
+          "partner_b_slug",
+          "partner_b_name",
+          "partner_b_anonymized",
+          "draws_together",
+          "played",
+          "won",
+          "lost",
+          "win_rate",
+          "win_rate_display",
+          "titles",
+          "main_titles",
+          "plate_titles",
+          "finals"
+        ],
+        "title": "CompetitionPartnershipStatOut",
+        "type": "object"
+      },
+      "CompetitionRivalryStatOut": {
+        "properties": {
+          "competitor_a_id": {
+            "title": "Competitor A Id",
+            "type": "integer"
+          },
+          "competitor_a_slug": {
+            "title": "Competitor A Slug",
+            "type": "string"
+          },
+          "competitor_a_name": {
+            "title": "Competitor A Name",
+            "type": "string"
+          },
+          "competitor_a_anonymized": {
+            "title": "Competitor A Anonymized",
+            "type": "boolean"
+          },
+          "competitor_a_wins": {
+            "title": "Competitor A Wins",
+            "type": "integer"
+          },
+          "competitor_b_id": {
+            "title": "Competitor B Id",
+            "type": "integer"
+          },
+          "competitor_b_slug": {
+            "title": "Competitor B Slug",
+            "type": "string"
+          },
+          "competitor_b_name": {
+            "title": "Competitor B Name",
+            "type": "string"
+          },
+          "competitor_b_anonymized": {
+            "title": "Competitor B Anonymized",
+            "type": "boolean"
+          },
+          "competitor_b_wins": {
+            "title": "Competitor B Wins",
+            "type": "integer"
+          },
+          "matches_played": {
+            "title": "Matches Played",
+            "type": "integer"
+          },
+          "last_year": {
+            "title": "Last Year",
+            "type": "integer"
+          },
+          "finals_met": {
+            "title": "Finals Met",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "competitor_a_id",
+          "competitor_a_slug",
+          "competitor_a_name",
+          "competitor_a_anonymized",
+          "competitor_a_wins",
+          "competitor_b_id",
+          "competitor_b_slug",
+          "competitor_b_name",
+          "competitor_b_anonymized",
+          "competitor_b_wins",
+          "matches_played",
+          "last_year",
+          "finals_met"
+        ],
+        "title": "CompetitionRivalryStatOut",
+        "type": "object"
+      },
+      "CompetitionSeedStatOut": {
+        "properties": {
+          "bucket": {
+            "title": "Bucket",
+            "type": "string"
+          },
+          "entries": {
+            "title": "Entries",
+            "type": "integer"
+          },
+          "played": {
+            "title": "Played",
+            "type": "integer"
+          },
+          "won": {
+            "title": "Won",
+            "type": "integer"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "win_rate": {
+            "title": "Win Rate",
+            "type": "number"
+          },
+          "win_rate_display": {
+            "title": "Win Rate Display",
+            "type": "string"
+          },
+          "titles": {
+            "title": "Titles",
+            "type": "integer"
+          },
+          "finals": {
+            "title": "Finals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bucket",
+          "entries",
+          "played",
+          "won",
+          "lost",
+          "win_rate",
+          "win_rate_display",
+          "titles",
+          "finals"
+        ],
+        "title": "CompetitionSeedStatOut",
+        "type": "object"
+      },
+      "CompetitionStatsFilterOut": {
+        "properties": {
+          "filter_type": {
+            "title": "Filter Type",
+            "type": "string"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "selected_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Year"
+          },
+          "draw_scope": {
+            "title": "Draw Scope",
+            "type": "string"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "filter_label": {
+            "title": "Filter Label",
+            "type": "string"
+          },
+          "min_matches": {
+            "title": "Min Matches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filter_type",
+          "draw_scope",
+          "event",
+          "filter_label",
+          "min_matches"
+        ],
+        "title": "CompetitionStatsFilterOut",
+        "type": "object"
+      },
+      "CompetitionStatsOut": {
+        "properties": {
+          "competition": {
+            "$ref": "#/components/schemas/CompetitionMetaOut"
+          },
+          "is_authenticated_view": {
+            "title": "Is Authenticated View",
+            "type": "boolean"
+          },
+          "filter": {
+            "$ref": "#/components/schemas/CompetitionStatsFilterOut"
+          },
+          "available_years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Available Years",
+            "type": "array"
+          },
+          "available_events": {
+            "items": {
+              "$ref": "#/components/schemas/EventFilterOptionOut"
+            },
+            "title": "Available Events",
+            "type": "array"
+          },
+          "has_plate_draws": {
+            "title": "Has Plate Draws",
+            "type": "boolean"
+          },
+          "has_handicap_grades": {
+            "title": "Has Handicap Grades",
+            "type": "boolean"
+          },
+          "has_seeds": {
+            "title": "Has Seeds",
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CompetitionStatsSummaryOut"
+          },
+          "match_insights": {
+            "$ref": "#/components/schemas/CompetitionMatchInsightsOut"
+          },
+          "editions_history": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionEditionHistoryPointOut"
+            },
+            "title": "Editions History",
+            "type": "array"
+          },
+          "leaderboards": {
+            "$ref": "#/components/schemas/CompetitionLeaderboardsOut"
+          },
+          "grade_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionGradeStatOut"
+            },
+            "title": "Grade Breakdown",
+            "type": "array"
+          },
+          "handicap_upsets": {
+            "title": "Handicap Upsets",
+            "type": "integer"
+          },
+          "handicap_upsets_total": {
+            "title": "Handicap Upsets Total",
+            "type": "integer"
+          },
+          "handicap_upsets_pct": {
+            "title": "Handicap Upsets Pct",
+            "type": "number"
+          },
+          "seed_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionSeedStatOut"
+            },
+            "title": "Seed Breakdown",
+            "type": "array"
+          },
+          "seed_upsets": {
+            "title": "Seed Upsets",
+            "type": "integer"
+          },
+          "seed_upsets_total": {
+            "title": "Seed Upsets Total",
+            "type": "integer"
+          },
+          "seed_upsets_pct": {
+            "title": "Seed Upsets Pct",
+            "type": "number"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "competition",
+          "is_authenticated_view",
+          "filter",
+          "available_years",
+          "available_events",
+          "has_plate_draws",
+          "has_handicap_grades",
+          "has_seeds",
+          "summary",
+          "match_insights",
+          "editions_history",
+          "leaderboards",
+          "grade_breakdown",
+          "handicap_upsets",
+          "handicap_upsets_total",
+          "handicap_upsets_pct",
+          "seed_breakdown",
+          "seed_upsets",
+          "seed_upsets_total",
+          "seed_upsets_pct",
+          "page_size"
+        ],
+        "title": "CompetitionStatsOut",
+        "type": "object"
+      },
+      "CompetitionStatsSummaryOut": {
+        "properties": {
+          "editions_count": {
+            "title": "Editions Count",
+            "type": "integer"
+          },
+          "draws_count": {
+            "title": "Draws Count",
+            "type": "integer"
+          },
+          "matches_played": {
+            "title": "Matches Played",
+            "type": "integer"
+          },
+          "active_players": {
+            "title": "Active Players",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "editions_count",
+          "draws_count",
+          "matches_played",
+          "active_players"
+        ],
+        "title": "CompetitionStatsSummaryOut",
+        "type": "object"
+      },
+      "CompetitionTitleBadgeOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "count",
+          "is_plate"
+        ],
+        "title": "CompetitionTitleBadgeOut",
+        "type": "object"
+      },
+      "CompetitionTitleStatOut": {
+        "properties": {
+          "competitor_id": {
+            "title": "Competitor Id",
+            "type": "integer"
+          },
+          "competitor_slug": {
+            "title": "Competitor Slug",
+            "type": "string"
+          },
+          "competitor_name": {
+            "title": "Competitor Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "titles": {
+            "title": "Titles",
+            "type": "integer"
+          },
+          "main_titles": {
+            "title": "Main Titles",
+            "type": "integer"
+          },
+          "plate_titles": {
+            "title": "Plate Titles",
+            "type": "integer"
+          },
+          "finals": {
+            "title": "Finals",
+            "type": "integer"
+          },
+          "runners_up": {
+            "title": "Runners Up",
+            "type": "integer"
+          },
+          "final_win_rate": {
+            "title": "Final Win Rate",
+            "type": "number"
+          },
+          "final_win_rate_display": {
+            "title": "Final Win Rate Display",
+            "type": "string"
+          },
+          "singles_titles": {
+            "title": "Singles Titles",
+            "type": "integer"
+          },
+          "doubles_titles": {
+            "title": "Doubles Titles",
+            "type": "integer"
+          },
+          "editions_entered": {
+            "title": "Editions Entered",
+            "type": "integer"
+          },
+          "title_badges": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionTitleBadgeOut"
+            },
+            "title": "Title Badges",
+            "type": "array"
+          }
+        },
+        "required": [
+          "competitor_id",
+          "competitor_slug",
+          "competitor_name",
+          "is_anonymized",
+          "titles",
+          "main_titles",
+          "plate_titles",
+          "finals",
+          "runners_up",
+          "final_win_rate",
+          "final_win_rate_display",
+          "singles_titles",
+          "doubles_titles",
+          "editions_entered",
+          "title_badges"
+        ],
+        "title": "CompetitionTitleStatOut",
+        "type": "object"
+      },
+      "EventFilterOptionOut": {
+        "properties": {
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "draws_count": {
+            "title": "Draws Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "draws_count"
+        ],
+        "title": "EventFilterOptionOut",
         "type": "object"
       },
       "DrawSummaryOut": {

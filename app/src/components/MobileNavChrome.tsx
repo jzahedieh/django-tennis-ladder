@@ -173,6 +173,9 @@ export function MobileBottomNav() {
   const compYearMatch = /^\/competitions\/[^/]+\/(\d{4})(?:\/|$)/.exec(pathname);
   const currentCompYear = compYearMatch ? compYearMatch[1] : null;
   const hasDrawSegment = /^\/competitions\/[^/]+\/\d{4}\/[^/?#]+/.test(pathname);
+  const isCompStatsActive = /^\/competitions\/[^/]+\/stats(?:\/|$)/.test(
+    pathname
+  );
   const isDrawsActive = activeTabParam === "draws" || hasDrawSegment;
   const compBasePath = currentCompYear
     ? `/competitions/${currentCompetitionSlug}/${currentCompYear}`
@@ -189,6 +192,7 @@ export function MobileBottomNav() {
           isActive: (p) =>
             p.startsWith("/competitions/") &&
             !isDrawsActive &&
+            !isCompStatsActive &&
             activeTabParam !== "rules",
         },
         {
@@ -197,17 +201,16 @@ export function MobileBottomNav() {
           href: `${compBasePath}?tab=draws`,
           icon: "git-branch-outline",
           iconActive: "git-branch",
-          isActive: (p) => p.startsWith("/competitions/") && isDrawsActive,
+          isActive: (p) =>
+            p.startsWith("/competitions/") && isDrawsActive && !isCompStatsActive,
         },
         {
-          key: "comp-enter",
-          label: "Enter",
-          href: "",
-          icon: "add-circle-outline",
-          iconActive: "add-circle",
-          accessibilityLabel: "Enter Result (Unavailable)",
-          disabled: true,
-          isActive: () => false,
+          key: "comp-stats",
+          label: "Stats",
+          href: `/competitions/${encodeURIComponent(currentCompetitionSlug)}/stats`,
+          icon: "bar-chart-outline",
+          iconActive: "bar-chart",
+          isActive: () => isCompStatsActive,
         },
         {
           key: "comp-profile",
