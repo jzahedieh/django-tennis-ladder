@@ -36,6 +36,9 @@
       "autoIncrement": true,
       "channel": "production",
       "environment": "production",
+      "android": {
+        "buildType": "app-bundle"
+      },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.highgate-ladder.co.uk"
       }

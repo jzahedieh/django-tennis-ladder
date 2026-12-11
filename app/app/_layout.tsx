@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -11,15 +11,28 @@ import { CompetitionProvider, useCompetitions } from "../src/competitions/Compet
 import { CompetitionSwitcherModal } from "../src/components/competitions/CompetitionSwitcherModal";
 import { DesktopNavBar } from "../src/components/DesktopNavBar";
 import { MobileBottomNav, MobileTopBar } from "../src/components/MobileNavChrome";
+import {
+  configureForegroundNotificationHandler,
+  subscribeToNotificationResponses,
+} from "../src/notifications/pushNotifications";
 import { colors, useResponsive } from "../src/theme/tokens";
 
+configureForegroundNotificationHandler();
+
 function RootShell() {
+  const router = useRouter();
   const { isDesktop } = useResponsive();
   const { activeTheme } = useCompetitions();
 
+  useEffect(() => {
+    return subscribeToNotificationResponses((href) => {
+      router.push(href as never);
+    });
+  }, [router]);
+
   return (
     <View style={styles.root}>
-      <StatusBar style={activeTheme.isDarkHeader && !isDesktop ? "light" : "dark"} />
+      <StatusBar style={activeTheme.isDarkHeader ? "light" : "dark"} />
       {isDesktop ? <DesktopNavBar /> : <MobileTopBar />}
       <View style={styles.stackWrap}>
         <Stack

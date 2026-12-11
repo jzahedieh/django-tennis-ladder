@@ -10,6 +10,7 @@ import {
   View,
   ViewStyle,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { RecentMatchOut } from "../api/types";
 import {
@@ -39,13 +40,25 @@ export function PageScroll({
   desktopClean?: boolean;
 }) {
   const { isDesktop } = useResponsive();
+  const insets = useSafeAreaInsets();
+  const bottomInset = isDesktop ? insets.bottom : 0;
+
   return (
     <ScrollView
       style={[
         styles.pageScroll,
         isDesktop && desktopClean && styles.pageScrollClean,
       ]}
-      contentContainerStyle={[styles.pageScrollContent, contentStyle]}
+      scrollIndicatorInsets={{ bottom: bottomInset }}
+      contentContainerStyle={[
+        styles.pageScrollContent,
+        {
+          paddingBottom: spacing.xxl + 24 + bottomInset,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+        contentStyle,
+      ]}
       keyboardShouldPersistTaps="handled"
     >
       <ResponsiveContainer>

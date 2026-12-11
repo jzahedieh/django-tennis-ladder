@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { apiClient, extractApiError } from "../api/client";
 import { colors, radii, spacing } from "../theme/tokens";
@@ -29,6 +30,7 @@ export function H2HSheet({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["h2h", target?.playerId, target?.opponentId],
@@ -59,10 +61,23 @@ export function H2HSheet({
     <Modal
       visible={Boolean(target)}
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       animationType="fade"
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <Pressable
+        style={[
+          styles.backdrop,
+          {
+            paddingTop: Math.max(spacing.lg, insets.top + spacing.md),
+            paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md),
+            paddingLeft: Math.max(spacing.lg, insets.left + spacing.md),
+            paddingRight: Math.max(spacing.lg, insets.right + spacing.md),
+          },
+        ]}
+        onPress={onClose}
+      >
         <Pressable style={styles.sheet} onPress={() => {}}>
           <View style={styles.header}>
             <View style={{ flex: 1 }}>

@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { apiClient, extractApiError } from "../../src/api/client";
 import { useAuth } from "../../src/auth/AuthContext";
@@ -63,6 +64,7 @@ export default function CompetitionRouteScreen() {
 
 function CompetitionEditionHubScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { competitions } = useCompetitions();
   const params = useLocalSearchParams<{
@@ -437,11 +439,21 @@ function CompetitionEditionHubScreen() {
       <Modal
         visible={yearPickerOpen}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="fade"
         onRequestClose={() => setYearPickerOpen(false)}
       >
         <Pressable
-          style={styles.modalBackdrop}
+          style={[
+            styles.modalBackdrop,
+            {
+              paddingTop: Math.max(spacing.lg, insets.top + spacing.md),
+              paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md),
+              paddingLeft: Math.max(spacing.lg, insets.left + spacing.md),
+              paddingRight: Math.max(spacing.lg, insets.right + spacing.md),
+            },
+          ]}
           onPress={() => setYearPickerOpen(false)}
         >
           <Pressable style={styles.modalCard} onPress={() => {}}>

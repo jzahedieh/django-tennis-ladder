@@ -17,6 +17,7 @@ import {
   setAccessToken,
 } from "../api/client";
 import type { UserMeOut } from "../api/types";
+import { disablePushNotificationsAsync } from "../notifications/pushNotifications";
 import { tokenStorage } from "./tokenStorage";
 
 interface AuthContextValue {
@@ -95,6 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      await disablePushNotificationsAsync().catch(() => {});
       const refreshToken = await tokenStorage.getRefreshToken();
       await apiClient.POST("/v1/auth/logout", {
         body: refreshToken ? { refresh_token: refreshToken } : undefined,

@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { apiClient, extractApiError } from "../../api/client";
 import type {
@@ -138,6 +139,7 @@ export function BrooksideRulesSection({
   deepLinkNonce?: number;
 }) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
 
   const [subTab, setSubTab] = useState<RulesSubTab>(initialSubTab);
@@ -1143,11 +1145,21 @@ export function BrooksideRulesSection({
       <Modal
         visible={Boolean(gradePickerSlot)}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="fade"
         onRequestClose={() => setGradePickerSlot(null)}
       >
         <Pressable
-          style={styles.modalBackdrop}
+          style={[
+            styles.modalBackdrop,
+            {
+              paddingTop: Math.max(spacing.lg, insets.top + spacing.md),
+              paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md),
+              paddingLeft: Math.max(spacing.lg, insets.left + spacing.md),
+              paddingRight: Math.max(spacing.lg, insets.right + spacing.md),
+            },
+          ]}
           onPress={() => setGradePickerSlot(null)}
         >
           <Pressable style={styles.modalCard} onPress={() => {}}>
@@ -1186,11 +1198,21 @@ export function BrooksideRulesSection({
       <Modal
         visible={Boolean(entryPickerSlot)}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="fade"
         onRequestClose={() => setEntryPickerSlot(null)}
       >
         <Pressable
-          style={styles.modalBackdrop}
+          style={[
+            styles.modalBackdrop,
+            {
+              paddingTop: Math.max(spacing.lg, insets.top + spacing.md),
+              paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md),
+              paddingLeft: Math.max(spacing.lg, insets.left + spacing.md),
+              paddingRight: Math.max(spacing.lg, insets.right + spacing.md),
+            },
+          ]}
           onPress={() => setEntryPickerSlot(null)}
         >
           <Pressable style={styles.modalCard} onPress={() => {}}>
