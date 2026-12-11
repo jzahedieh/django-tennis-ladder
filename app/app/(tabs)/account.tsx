@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
@@ -20,6 +21,14 @@ import {
   PageScroll,
   SectionHeader,
 } from "../../src/components/ui";
+import {
+  DELETE_ACCOUNT_ROUTE,
+  PRIVACY_ROUTE,
+  SUPPORT_EMAIL,
+  SUPPORT_MAILTO_URL,
+  TERMS_ROUTE,
+  openExternalUrl,
+} from "../../src/constants/legal";
 import { colors, radii, spacing } from "../../src/theme/tokens";
 
 export default function AccountScreen() {
@@ -165,6 +174,7 @@ export default function AccountScreen() {
           }
         />
         <AppUpdateCard />
+        <SupportAndLegalCard />
       </PageScroll>
     );
   }
@@ -177,6 +187,7 @@ export default function AccountScreen() {
           onRetry={() => void refetch()}
         />
         <AppUpdateCard />
+        <SupportAndLegalCard />
       </PageScroll>
     );
   }
@@ -346,7 +357,86 @@ export default function AccountScreen() {
       </Card>
 
       <AppUpdateCard />
+      <SupportAndLegalCard />
     </PageScroll>
+  );
+}
+
+const LEGAL_LINKS = [
+  {
+    key: "support",
+    title: "Support & Feedback",
+    subtitle: SUPPORT_EMAIL,
+    action: { type: "external" as const, url: SUPPORT_MAILTO_URL },
+    icon: "mail-outline" as const,
+  },
+  {
+    key: "privacy",
+    title: "Privacy Policy",
+    subtitle: "highgate-ladder.co.uk/privacy",
+    action: { type: "route" as const, href: PRIVACY_ROUTE },
+    icon: "shield-checkmark-outline" as const,
+  },
+  {
+    key: "terms",
+    title: "Terms & Conditions",
+    subtitle: "highgate-ladder.co.uk/terms",
+    action: { type: "route" as const, href: TERMS_ROUTE },
+    icon: "document-text-outline" as const,
+  },
+  {
+    key: "delete-account",
+    title: "Delete Account",
+    subtitle: "highgate-ladder.co.uk/delete-account",
+    action: { type: "route" as const, href: DELETE_ACCOUNT_ROUTE },
+    icon: "trash-outline" as const,
+  },
+] as const;
+
+function SupportAndLegalCard() {
+  const router = useRouter();
+  return (
+    <Card>
+      <SectionHeader title="Support & Legal" />
+      <View style={styles.legalList}>
+        {LEGAL_LINKS.map((item, idx) => (
+          <Pressable
+            key={item.key}
+            onPress={() => {
+              if (item.action.type === "external") {
+                openExternalUrl(item.action.url);
+              } else {
+                router.push(item.action.href);
+              }
+            }}
+            accessibilityRole="link"
+            accessibilityLabel={`${item.title} (${item.subtitle})`}
+            style={({ pressed }) => [
+              styles.legalRow,
+              idx === LEGAL_LINKS.length - 1 && styles.legalRowLast,
+              pressed && styles.legalRowPressed,
+            ]}
+          >
+            <View style={styles.legalIconWrap}>
+              <Ionicons name={item.icon} size={18} color={colors.navy} />
+            </View>
+            <View style={styles.legalTextCol}>
+              <Text style={styles.legalTitle}>{item.title}</Text>
+              <Text style={styles.legalSub}>{item.subtitle}</Text>
+            </View>
+            <Ionicons
+              name={
+                item.action.type === "external"
+                  ? "open-outline"
+                  : "chevron-forward"
+              }
+              size={16}
+              color={colors.textMuted}
+            />
+          </Pressable>
+        ))}
+      </View>
+    </Card>
   );
 }
 
@@ -584,5 +674,45 @@ const styles = StyleSheet.create({
   },
   updateStatusErr: {
     color: colors.danger,
+  },
+  legalList: {
+    gap: 2,
+  },
+  legalRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.surfaceMuted,
+  },
+  legalRowLast: {
+    borderBottomWidth: 0,
+    paddingBottom: 0,
+  },
+  legalRowPressed: {
+    opacity: 0.72,
+  },
+  legalIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.md,
+    backgroundColor: colors.clubBlueSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  legalTextCol: {
+    flex: 1,
+  },
+  legalTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  legalSub: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textMuted,
+    marginTop: 1,
   },
 });

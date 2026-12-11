@@ -59,6 +59,15 @@ function RootShell() {
             name="reset-password"
             options={{ title: "Set / Reset Password" }}
           />
+          <Stack.Screen name="privacy" options={{ title: "Privacy Policy" }} />
+          <Stack.Screen
+            name="terms"
+            options={{ title: "Terms & Conditions" }}
+          />
+          <Stack.Screen
+            name="delete-account"
+            options={{ title: "Delete Account" }}
+          />
         </Stack>
       </View>
       {!isDesktop ? <MobileBottomNav /> : null}

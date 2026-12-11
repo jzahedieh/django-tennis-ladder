@@ -404,6 +404,68 @@
         ]
       }
     },
+    "/v1/account/deletion-request/": {
+      "get": {
+        "operationId": "api_routers_account_get_deletion_request_status",
+        "summary": "Get Deletion Request Status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeletionStatusOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "api_routers_account_request_account_deletion",
+        "summary": "Request Account Deletion",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Account"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletionRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "OptionalJWTAuth": []
+          }
+        ]
+      }
+    },
     "/v1/players/search/": {
       "get": {
         "operationId": "api_routers_players_search_players",
@@ -2241,6 +2303,73 @@
           "expo_push_token"
         ],
         "title": "DeviceTokenDeleteIn",
+        "type": "object"
+      },
+      "AccountDeletionStatusOut": {
+        "properties": {
+          "has_pending_request": {
+            "title": "Has Pending Request",
+            "type": "boolean"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "requested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested At"
+          }
+        },
+        "required": [
+          "has_pending_request"
+        ],
+        "title": "AccountDeletionStatusOut",
+        "type": "object"
+      },
+      "AccountDeletionRequestIn": {
+        "properties": {
+          "email": {
+            "default": "",
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "default": "",
+            "title": "Full Name",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "confirm": {
+            "default": false,
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "website": {
+            "default": "",
+            "title": "Website",
+            "type": "string"
+          }
+        },
+        "title": "AccountDeletionRequestIn",
         "type": "object"
       },
       "PlayerAutocompleteOption": {
