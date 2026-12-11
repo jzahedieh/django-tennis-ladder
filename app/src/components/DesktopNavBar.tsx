@@ -13,6 +13,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { apiClient } from "../api/client";
 import { getAdminUrl } from "../api/config";
@@ -33,6 +34,7 @@ type OpenMenu = "prev" | "login" | "account" | null;
 export function DesktopNavBar() {
   const router = useRouter();
   const pathname = usePathname();
+  const insets = useSafeAreaInsets();
   const { user, login, logout } = useAuth();
   const adminUrl = getAdminUrl(user);
   const {
@@ -147,6 +149,9 @@ export function DesktopNavBar() {
         {
           backgroundColor: activeTheme.headerBg,
           borderBottomColor: activeTheme.headerBorder,
+          paddingTop: insets.top,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
         },
       ]}
     >

@@ -1,12 +1,22 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
+declare const __dirname: string;
+
+const fs = require("fs") as { existsSync: (filePath: string) => boolean };
+const path = require("path") as { resolve: (...paths: string[]) => string };
+
+const localGoogleServicesPath = path.resolve(__dirname, "google-services.json");
+const googleServicesFile =
+  process.env.GOOGLE_SERVICES_JSON ||
+  (fs.existsSync(localGoogleServicesPath) ? "./google-services.json" : undefined);
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   owner: "jz-apps",
   name: "Highgate Competitions",
   slug: "highgate-competitions",
   scheme: "highgate",
-  version: "1.0.0",
+  version: "1.1.0",
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
@@ -22,7 +32,35 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       projectId: "1b1a5f8a-4327-439c-a4dd-1f599f8b0cb9",
     },
   },
-  plugins: ["expo-router", "expo-secure-store"],
+  plugins: [
+    "expo-router",
+    "expo-secure-store",
+    [
+      "expo-build-properties",
+      {
+        android: {
+          compileSdkVersion: 36,
+          targetSdkVersion: 36,
+        },
+      },
+    ],
+    [
+      "expo-splash-screen",
+      {
+        image: "./assets/splash-icon.png",
+        backgroundColor: "#47704C",
+        imageWidth: 200,
+      },
+    ],
+    [
+      "expo-notifications",
+      {
+        icon: "./assets/notification-icon.png",
+        color: "#47704C",
+        defaultChannel: "default",
+      },
+    ],
+  ],
   experiments: {
     typedRoutes: true,
   },
@@ -32,10 +70,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: "uk.co.highgateladder.competitions",
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
-      foregroundImage: "./assets/icon.png",
-      backgroundColor: "#1D3557",
+      foregroundImage: "./assets/android-icon-foreground.png",
+      backgroundColor: "#47704C",
     },
+    blockedPermissions: [
+      "android.permission.READ_MEDIA_IMAGES",
+      "android.permission.READ_MEDIA_VIDEO",
+      "android.permission.READ_EXTERNAL_STORAGE",
+      "android.permission.WRITE_EXTERNAL_STORAGE",
+    ],
   },
   web: {
     bundler: "metro",

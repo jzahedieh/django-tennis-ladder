@@ -4,7 +4,15 @@ import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import * as Updates from "expo-updates";
 import React, { useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 import { apiClient, extractApiError } from "../../src/api/client";
 import { getAdminUrl } from "../../src/api/config";
@@ -13,6 +21,7 @@ import { useAuth } from "../../src/auth/AuthContext";
 import { AdminLinkButton } from "../../src/components/AdminLinkButton";
 import { WhatsAppLinkButton } from "../../src/components/WhatsAppLinkButton";
 import {
+  Badge,
   Button,
   Card,
   EmptyState,
@@ -29,6 +38,13 @@ import {
   TERMS_ROUTE,
   openExternalUrl,
 } from "../../src/constants/legal";
+import {
+  type NotificationState,
+  disablePushNotificationsAsync,
+  enablePushNotificationsAsync,
+  getNotificationStateAsync,
+  sendLocalTestNotificationAsync,
+} from "../../src/notifications/pushNotifications";
 import { colors, radii, spacing } from "../../src/theme/tokens";
 
 export default function AccountScreen() {
@@ -356,9 +372,204 @@ export default function AccountScreen() {
         />
       </Card>
 
+      <PushNotificationsCard />
       <AppUpdateCard />
       <SupportAndLegalCard />
     </PageScroll>
+  );
+}
+
+/** Opt-in push notification registration and local test alert controls for native builds. */
+function PushNotificationsCard() {
+  const [notifState, setNotifState] = useState<NotificationState | null>(null);
+  const [busyAction, setBusyAction] = useState<"toggle" | "test" | null>(null);
+  const [status, setStatus] = useState<{
+    tone: "neutral" | "ok" | "err";
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    let active = true;
+    void getNotificationStateAsync().then((state) => {
+      if (active) {
+        setNotifState(state);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (Platform.OS === "web") {
+    return null;
+  }
+
+  const permissionStatus = notifState?.permissionStatus ?? "undetermined";
+  const canAskAgain = notifState?.canAskAgain ?? true;
+  const registeredToken = notifState?.registeredToken ?? null;
+  const isBlocked = permissionStatus === "denied" && !canAskAgain;
+
+  const badge = registeredToken
+    ? ({ label: "Enabled", variant: "green" } as const)
+    : permissionStatus === "granted"
+    ? ({ label: "Local Only", variant: "blue" } as const)
+    : isBlocked
+    ? ({ label: "Blocked", variant: "danger" } as const)
+    : ({ label: "Off", variant: "neutral" } as const);
+
+  async function refreshState() {
+    const fresh = await getNotificationStateAsync();
+    setNotifState(fresh);
+  }
+
+  async function handleEnable() {
+    setBusyAction("toggle");
+    setStatus(null);
+    try {
+      const res = await enablePushNotificationsAsync();
+      await refreshState();
+      setStatus({
+        tone: res.registeredOnServer
+          ? "ok"
+          : res.permissionStatus === "granted"
+          ? "neutral"
+          : "err",
+        text: res.notice,
+      });
+    } catch (err) {
+      setStatus({
+        tone: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Could not enable push notifications.",
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleDisable() {
+    setBusyAction("toggle");
+    setStatus(null);
+    try {
+      await disablePushNotificationsAsync();
+      await refreshState();
+      setStatus({
+        tone: "neutral",
+        text: "Push notifications disabled for this device.",
+      });
+    } catch (err) {
+      setStatus({
+        tone: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Could not disable push notifications.",
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleSendTest() {
+    setBusyAction("test");
+    setStatus(null);
+    try {
+      const res = await sendLocalTestNotificationAsync();
+      await refreshState();
+      setStatus({
+        tone: res.sent ? "ok" : "err",
+        text: res.notice,
+      });
+    } catch (err) {
+      setStatus({
+        tone: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Could not send test notification.",
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  return (
+    <Card>
+      <SectionHeader
+        title="Push Notifications"
+        subtitle="Opt in to receive match and club updates on this device"
+        right={<Badge label={badge.label} variant={badge.variant} />}
+      />
+
+      {registeredToken ? (
+        <View style={styles.tokenBox}>
+          <Text style={styles.tokenLabel}>Expo Push Token</Text>
+          <Text selectable style={styles.tokenValue}>
+            {registeredToken}
+          </Text>
+        </View>
+      ) : (
+        <Text style={styles.mutedText}>
+          {isBlocked
+            ? "Notifications are currently disabled in system settings."
+            : "Enable push notifications to register this device for alerts."}
+        </Text>
+      )}
+
+      {status ? (
+        <Text
+          style={[
+            styles.updateStatus,
+            styles.notifStatusSpacing,
+            status.tone === "ok" && styles.updateStatusOk,
+            status.tone === "err" && styles.updateStatusErr,
+          ]}
+        >
+          {status.text}
+        </Text>
+      ) : null}
+
+      <View style={styles.notifActions}>
+        {registeredToken ? (
+          <Button
+            label="Disable Push Notifications"
+            variant="outline"
+            size="sm"
+            loading={busyAction === "toggle"}
+            disabled={busyAction !== null}
+            onPress={() => void handleDisable()}
+          />
+        ) : isBlocked ? (
+          <Button
+            label="Open Device Settings"
+            variant="secondary"
+            size="sm"
+            disabled={busyAction !== null}
+            onPress={() => void Linking.openSettings()}
+          />
+        ) : (
+          <Button
+            label="Enable Push Notifications"
+            variant="primary"
+            size="sm"
+            loading={busyAction === "toggle"}
+            disabled={busyAction !== null}
+            onPress={() => void handleEnable()}
+          />
+        )}
+        <Button
+          label="Send Test Notification"
+          variant="outline"
+          size="sm"
+          loading={busyAction === "test"}
+          disabled={busyAction !== null}
+          onPress={() => void handleSendTest()}
+        />
+      </View>
+    </Card>
   );
 }
 
@@ -675,6 +886,41 @@ const styles = StyleSheet.create({
   updateStatusErr: {
     color: colors.danger,
   },
+  notifStatusSpacing: {
+    marginTop: spacing.sm,
+    marginBottom: 0,
+  },
+  notifActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  tokenBox: {
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    padding: spacing.sm,
+  },
+  tokenLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.textMuted,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  tokenValue: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textSecondary,
+    fontFamily: Platform.select({
+      ios: "Menlo",
+      android: "monospace",
+      default: "monospace",
+    }),
+    marginTop: 2,
+  },
   legalList: {
     gap: 2,
   },
@@ -703,6 +949,7 @@ const styles = StyleSheet.create({
   },
   legalTextCol: {
     flex: 1,
+    minWidth: 0,
   },
   legalTitle: {
     fontSize: 15,

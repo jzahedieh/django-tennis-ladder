@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { apiClient, extractApiError } from "../api/client";
 import type { EnteredMatchOut } from "../api/types";
@@ -25,6 +26,7 @@ const SCORE_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
 export function EnterResultView() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { user, isHydrating } = useAuth();
 
@@ -619,11 +621,28 @@ export function EnterResultView() {
       <Modal
         visible={Boolean(editingMatch)}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="fade"
         onRequestClose={() => setEditingMatch(null)}
       >
-        <View style={styles.modalBackdrop}>
-          <Card style={styles.modalCard}>
+        <View
+          style={[
+            styles.modalBackdrop,
+            {
+              paddingTop: Math.max(spacing.lg, insets.top + spacing.md),
+              paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md),
+              paddingLeft: Math.max(spacing.lg, insets.left + spacing.md),
+              paddingRight: Math.max(spacing.lg, insets.right + spacing.md),
+            },
+          ]}
+        >
+          <Card style={[styles.modalCard, styles.editModalCard]}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.modalScrollContent}
+            >
             <Text style={styles.modalTitle}>
               Edit Match vs {editingMatch?.opponent_name}
             </Text>
@@ -780,6 +799,7 @@ export function EnterResultView() {
                 onPress={() => editMutation.mutate()}
               />
             </View>
+            </ScrollView>
           </Card>
         </View>
       </Modal>
@@ -788,10 +808,22 @@ export function EnterResultView() {
       <Modal
         visible={Boolean(deletingMatch)}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="fade"
         onRequestClose={() => setDeletingMatch(null)}
       >
-        <View style={styles.modalBackdrop}>
+        <View
+          style={[
+            styles.modalBackdrop,
+            {
+              paddingTop: Math.max(spacing.lg, insets.top + spacing.md),
+              paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md),
+              paddingLeft: Math.max(spacing.lg, insets.left + spacing.md),
+              paddingRight: Math.max(spacing.lg, insets.right + spacing.md),
+            },
+          ]}
+        >
           <Card style={styles.modalCard}>
             <Text style={styles.modalTitle}>Delete Match Result?</Text>
             <Text style={styles.closedSub}>
@@ -1032,6 +1064,12 @@ const styles = StyleSheet.create({
   modalCard: {
     width: "100%",
     maxWidth: 460,
+    gap: spacing.sm,
+  },
+  editModalCard: {
+    maxHeight: "90%",
+  },
+  modalScrollContent: {
     gap: spacing.sm,
   },
   modalTitle: {

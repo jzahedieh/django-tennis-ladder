@@ -11,6 +11,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { apiClient, extractApiError } from "../../api/client";
 import type {
@@ -166,6 +167,7 @@ export function MatchDetailSheet({
   onJumpToFormula: (tableUsed: string, rowKey: string) => void;
 }) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
 
   const snapshot = match ? asHandicapSnapshot(match.handicap_snapshot) : null;
@@ -265,15 +267,36 @@ export function MatchDetailSheet({
     <Modal
       visible={Boolean(match)}
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       animationType={isDesktop ? "fade" : "slide"}
       onRequestClose={onClose}
     >
       <Pressable
-        style={[styles.backdrop, isDesktop && styles.backdropDesktop]}
+        style={[
+          styles.backdrop,
+          isDesktop && styles.backdropDesktop,
+          isDesktop
+            ? {
+                paddingTop: Math.max(spacing.lg, insets.top + spacing.md),
+                paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md),
+                paddingLeft: Math.max(spacing.lg, insets.left + spacing.md),
+                paddingRight: Math.max(spacing.lg, insets.right + spacing.md),
+              }
+            : { paddingTop: insets.top + spacing.md },
+        ]}
         onPress={onClose}
       >
         <Pressable
-          style={[styles.sheet, isDesktop && styles.sheetDesktop]}
+          style={[
+            styles.sheet,
+            isDesktop && styles.sheetDesktop,
+            !isDesktop && {
+              paddingBottom: insets.bottom,
+              paddingLeft: insets.left,
+              paddingRight: insets.right,
+            },
+          ]}
           onPress={() => {}}
         >
           {!isDesktop ? <View style={styles.handle} /> : null}

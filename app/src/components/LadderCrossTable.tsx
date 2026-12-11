@@ -550,9 +550,20 @@ export function LadderCrossTable({
         visible={landscapeOpen}
         animationType="fade"
         statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setLandscapeOpen(false)}
       >
-        <View style={styles.landscapeBackdrop}>
+        <View
+          style={[
+            styles.landscapeBackdrop,
+            {
+              paddingTop: insets.top,
+              paddingBottom: insets.bottom,
+              paddingLeft: insets.left,
+              paddingRight: insets.right,
+            },
+          ]}
+        >
           <View
             style={[
               styles.landscapeStage,

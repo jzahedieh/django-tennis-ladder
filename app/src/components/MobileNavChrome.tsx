@@ -96,7 +96,7 @@ export function MobileTopBar() {
 
   return (
     <SafeAreaView
-      edges={["top"]}
+      edges={["top", "left", "right"]}
       style={[
         styles.topSafe,
         { backgroundColor: headerBg, borderBottomColor: headerBorder },
@@ -240,7 +240,7 @@ export function MobileBottomNav() {
   const activeAccent = isCompetitionView ? activeTheme.accent : colors.navy;
 
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.bottomSafe}>
+    <SafeAreaView edges={["bottom", "left", "right"]} style={styles.bottomSafe}>
       <View style={styles.bottomBar}>
         {tabs.map((tab) => {
           const active = !tab.disabled && tab.isActive(pathname);
