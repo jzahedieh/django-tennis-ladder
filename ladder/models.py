@@ -151,37 +151,48 @@ class Player(models.Model):
     last_name = models.CharField(max_length=100)
     slug = models.SlugField(max_length=140, unique=True, null=True, blank=True)
     user = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, blank=True)
+    is_anonymized = models.BooleanField(default=False, db_index=True)
+    anonymized_label = models.CharField(max_length=100, default="Former Member")
     is_authed = False
+
+    def _build_unique_slug(self) -> str:
+        assert self.pk is not None
+        if self.is_anonymized:
+            return f"former-member-{self.pk}"
+        return build_person_slug(
+            first_name=self.first_name,
+            last_name=self.last_name,
+            pk=self.pk,
+            existing_queryset=Player.objects,
+            fallback_prefix="player",
+        )
 
     def save(self, *args, **kwargs):
         creating = self.pk is None
         if creating:
             super().save(*args, **kwargs)
-            if not self.slug:
-                self.slug = build_person_slug(
-                    first_name=self.first_name,
-                    last_name=self.last_name,
-                    pk=self.pk,
-                    existing_queryset=Player.objects,
-                    fallback_prefix="player",
-                )
+            if not self.slug or (
+                self.is_anonymized and not self.slug.startswith("former-member-")
+            ):
+                self.slug = self._build_unique_slug()
                 Player.objects.filter(pk=self.pk).update(slug=self.slug)
             return
 
-        if not self.slug:
-            self.slug = build_person_slug(
-                first_name=self.first_name,
-                last_name=self.last_name,
-                pk=self.pk,
-                existing_queryset=Player.objects,
-                fallback_prefix="player",
-            )
+        if not self.slug or (
+            self.is_anonymized and not self.slug.startswith("former-member-")
+        ):
+            self.slug = self._build_unique_slug()
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None and "slug" not in update_fields:
+                kwargs["update_fields"] = list(update_fields) + ["slug"]
         super().save(*args, **kwargs)
 
     def __str__(self):
         return self.full_name(authenticated=self.is_authed)
 
     def full_name(self, authenticated = False):
+        if self.is_anonymized:
+            return self.anonymized_label or "Former Member"
         string = self.first_name
         if self.last_name:
             last_names = self.last_name.split()
@@ -564,7 +575,7 @@ class League(models.Model):
         ordering = ['sort_order']
 
     def __str__(self):
-        return self.player.first_name + ' ' + self.player.last_name
+        return self.player.full_name(authenticated=True)
 
     def player_stats(self):
         """
@@ -630,8 +641,10 @@ class Result(models.Model):
     entered_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='entered_results')
 
     def __str__(self):
-        return (self.player.first_name + ' ' + self.player.last_name) + ' vs ' + (
-            self.opponent.first_name + ' ' + self.opponent.last_name) + (' score: ' + str(self.result))
+        return (
+            f"{self.player.full_name(authenticated=True)} vs "
+            f"{self.opponent.full_name(authenticated=True)} score: {self.result}"
+        )
 
 
 class Prospect(models.Model):
@@ -700,5 +713,50 @@ class DivisionWhatsAppGroup(models.Model):
 
     def __str__(self):
         return f"Division {self.division_number}"
+
+
+class AccountDeletionRequest(models.Model):
+    """Queued account deletion and anonymization request submitted via the web."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        COMPLETED = "completed", "Completed"
+        REJECTED = "rejected", "Rejected"
+
+    user = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="deletion_requests",
+    )
+    email = models.EmailField(db_index=True)
+    full_name = models.CharField(max_length=200, blank=True, default="")
+    reason = models.TextField(blank=True, default="")
+    submitted_authenticated = models.BooleanField(default=False)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    requested_at = models.DateTimeField(auto_now_add=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+    processed_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="processed_deletion_requests",
+    )
+    admin_notes = models.TextField(blank=True, default="")
+    processing_summary = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ("-requested_at",)
+        indexes = [models.Index(fields=["status", "requested_at"])]
+
+    def __str__(self):
+        return f"Deletion request #{self.pk} ({self.get_status_display()})"
 
 

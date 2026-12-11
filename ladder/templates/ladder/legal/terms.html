@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+
+{% block title %}Terms &amp; Conditions - Highgate Ladder Tracker{% endblock %}
+
+{% block container %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-9">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+            <div>
+                <h1 class="mb-1">Terms &amp; Conditions</h1>
+                <p class="text-muted mb-0">Highgate Cricket &amp; Lawn Tennis Club &ndash; Highgate Ladder &amp; Competitions</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'privacy_policy' %}" class="btn btn-sm btn-outline-secondary">Privacy Policy</a>
+                <a href="{% url 'delete_account' %}" class="btn btn-sm btn-outline-danger">Delete Account</a>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-4 p-md-5">
+                <p class="text-muted small mb-4">Last updated: December 2026</p>
+
+                <h2 class="h5 fw-bold mt-2">1. About This Service</h2>
+                <p>
+                    Highgate Ladder Tracker (<a href="https://highgate-ladder.co.uk">highgate-ladder.co.uk</a>) and the
+                    <strong>Highgate Competitions / Ladder Tracker</strong> mobile and web apps are non-commercial,
+                    volunteer-run tools provided for members of <strong>Highgate Cricket &amp; Lawn Tennis Club (Highgate CLTC)</strong>.
+                    By creating or using an account, or submitting match scores, you agree to these Terms &amp; Conditions.
+                </p>
+
+                <h2 class="h5 fw-bold mt-4">2. Club Membership &amp; Account Security</h2>
+                <ul>
+                    <li>Player accounts are provisioned for current or past club ladder and tournament participants and kept aligned with the club membership list.</li>
+                    <li>You are responsible for keeping your password confidential and updating your email address via <a href="{% url 'account' %}">My Account</a> if it changes.</li>
+                    <li>If you suspect unauthorised access to your account, please notify <a href="mailto:feedback@highgate-ladder.co.uk">feedback@highgate-ladder.co.uk</a> promptly.</li>
+                </ul>
+
+                <h2 class="h5 fw-bold mt-4">3. Match Reporting &amp; Fair Play</h2>
+                <ul>
+                    <li>Members must only submit accurate scores for matches genuinely played within the relevant ladder round or tournament draw.</li>
+                    <li>Club ladder administrators may amend or remove erroneous results, adjust divisions, or resolve scheduling disputes at their discretion in accordance with club rules.</li>
+                </ul>
+
+                <h2 class="h5 fw-bold mt-4">4. Acceptable Use</h2>
+                <p>You agree not to:</p>
+                <ul>
+                    <li>Scrape, harvest, or bulk-collect member names, contact details, or division information from the website or API.</li>
+                    <li>Share private division WhatsApp invite links or fellow members' contact information outside Highgate CLTC.</li>
+                    <li>Attempt to disrupt, bypass authentication on, or overload the website, API, or database.</li>
+                </ul>
+
+                <h2 class="h5 fw-bold mt-4">5. Privacy &amp; Account Deletion</h2>
+                <p>
+                    How we handle personal data is described in our <a href="{% url 'privacy_policy' %}">Privacy Policy</a>.
+                    You may request permanent deactivation of your account and anonymization of your historical sporting records
+                    to <strong>"Former Member"</strong> at any time on our <a href="{% url 'delete_account' %}">Account Deletion page</a>.
+                </p>
+
+                <h2 class="h5 fw-bold mt-4">6. Service Availability &amp; Liability</h2>
+                <p>
+                    Because this service is maintained by volunteers for the club community, it is provided on an "as-is" and
+                    best-effort basis without guarantees of uninterrupted uptime. To the fullest extent permitted by law,
+                    Highgate CLTC and its volunteer maintainers are not liable for any indirect loss or inconvenience arising
+                    from temporary outages, scheduling changes, or data correction errors.
+                </p>
+
+                <h2 class="h5 fw-bold mt-4">7. Governing Law &amp; Contact</h2>
+                <p class="mb-0">
+                    These Terms &amp; Conditions are governed by the laws of England and Wales. Questions or feedback can be sent to
+                    <a href="mailto:feedback@highgate-ladder.co.uk">feedback@highgate-ladder.co.uk</a>.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

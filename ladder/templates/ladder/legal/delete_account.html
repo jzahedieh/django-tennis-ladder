@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Account - Highgate Ladder Tracker{% endblock %}
+
+{% block container %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+            <div>
+                <h1 class="mb-1">Delete Your Account</h1>
+                <p class="text-muted mb-0">Highgate Ladder &amp; Highgate Competitions (Highgate CLTC)</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'privacy_policy' %}" class="btn btn-sm btn-outline-secondary">Privacy Policy</a>
+                <a href="{% url 'terms_and_conditions' %}" class="btn btn-sm btn-outline-secondary">Terms</a>
+            </div>
+        </div>
+
+        {% if submitted %}
+            <div class="alert alert-success" role="alert">
+                <h5 class="alert-heading mb-1">Deletion Request Received</h5>
+                <p class="mb-0">
+                    If an account matches the email address provided, our administrators have queued it for deactivation and anonymization. Requests are typically completed within 7 days (and at most 30 days). If you need urgent assistance, email <a href="mailto:feedback@highgate-ladder.co.uk" class="alert-link">feedback@highgate-ladder.co.uk</a>.
+                </p>
+            </div>
+        {% endif %}
+
+        {% if existing_pending_request %}
+            <div class="alert alert-info" role="alert">
+                <h5 class="alert-heading mb-1">Pending Deletion Request Already Queued</h5>
+                <p class="mb-0">
+                    Your account already has a pending deletion request (#{{ existing_pending_request.id }}, submitted {{ existing_pending_request.requested_at|date:"j M Y" }}). Our volunteer administrators will complete it shortly.
+                </p>
+            </div>
+        {% endif %}
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-light py-3">
+                <h5 class="mb-0">What Happens When Your Account Is Deleted</h5>
+            </div>
+            <div class="card-body p-4">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <h6 class="fw-bold text-danger">Permanently Deleted</h6>
+                        <ul class="small mb-0">
+                            <li>Your login account and password credentials</li>
+                            <li>Your email address and personal profile details</li>
+                            <li>Active web &amp; mobile refresh tokens</li>
+                            <li>Push notification device tokens</li>
+                            <li>Division email notification subscriptions</li>
+                        </ul>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <h6 class="fw-bold text-secondary">Retained in Anonymized Form</h6>
+                        <ul class="small mb-0">
+                            <li>Historical match scores, division standings, and competition draws remain visible as <strong>"Former Member"</strong> with all links to your identity removed so other players' match histories and club records remain accurate.</li>
+                            <li>Processed promptly by club administrators &mdash; typically within 7 days (at most 30 days under UK GDPR).</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-light py-3">
+                <h5 class="mb-0">Submit an Account Deletion Request</h5>
+            </div>
+            <div class="card-body p-4">
+                <form method="post" action="{% url 'delete_account' %}" novalidate>
+                    {% csrf_token %}
+
+                    <div class="d-none" aria-hidden="true">
+                        <label for="{{ form.website.id_for_label }}">Leave this field blank</label>
+                        {{ form.website }}
+                    </div>
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger py-2 small">
+                            {% for error in form.non_field_errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label for="{{ form.email.id_for_label }}" class="form-label fw-bold">{{ form.email.label }}</label>
+                        {{ form.email }}
+                        {% if form.email.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.email.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-text small text-muted">
+                            Enter the email address associated with your Highgate Ladder login.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.full_name.id_for_label }}" class="form-label fw-bold">{{ form.full_name.label }}</label>
+                        {{ form.full_name }}
+                        {% if form.full_name.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.full_name.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.reason.id_for_label }}" class="form-label fw-bold">{{ form.reason.label }}</label>
+                        {{ form.reason }}
+                        {% if form.reason.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.reason.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="form-check mb-4">
+                        {{ form.confirm }}
+                        <label for="{{ form.confirm.id_for_label }}" class="form-check-label">
+                            {{ form.confirm.label }}
+                        </label>
+                        {% if form.confirm.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.confirm.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <button type="submit" class="btn btn-danger">Submit Deletion Request</button>
+                </form>
+
+                <hr class="my-4">
+                <p class="small text-muted mb-0">
+                    Prefer to contact us directly? Email <a href="mailto:feedback@highgate-ladder.co.uk">feedback@highgate-ladder.co.uk</a> from the email address registered to your account.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+
+{% block title %}Privacy Policy - Highgate Ladder Tracker{% endblock %}
+
+{% block container %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-9">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+            <div>
+                <h1 class="mb-1">Privacy Policy</h1>
+                <p class="text-muted mb-0">Highgate Cricket &amp; Lawn Tennis Club &ndash; Highgate Ladder &amp; Competitions</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'terms_and_conditions' %}" class="btn btn-sm btn-outline-secondary">Terms &amp; Conditions</a>
+                <a href="{% url 'delete_account' %}" class="btn btn-sm btn-outline-danger">Delete Account</a>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-4 p-md-5">
+                <p class="text-muted small mb-4">Last updated: December 2026</p>
+
+                <h2 class="h5 fw-bold mt-2">1. Who We Are</h2>
+                <p>
+                    Highgate Ladder Tracker (<a href="https://highgate-ladder.co.uk">highgate-ladder.co.uk</a>) and the
+                    <strong>Highgate Competitions / Ladder Tracker</strong> mobile and web apps are volunteer-run services
+                    operated for members of <strong>Highgate Cricket &amp; Lawn Tennis Club (Highgate CLTC)</strong> to
+                    organise club singles ladders, annual club competitions, division tables, and historical statistics.
+                </p>
+                <p>
+                    For any privacy questions or data requests, contact the club ladder administrators at
+                    <a href="mailto:feedback@highgate-ladder.co.uk">feedback@highgate-ladder.co.uk</a>.
+                </p>
+
+                <h2 class="h5 fw-bold mt-4">2. Information We Collect</h2>
+                <ul>
+                    <li><strong>Account &amp; Profile Details:</strong> your name, email address (used as your login identifier), and securely hashed password. Passwords are stored using Django's salted password hashing and are never stored in plain text.</li>
+                    <li><strong>Match &amp; Competition Activity:</strong> division assignments, singles ladder match scores, who entered or updated a score, tournament draws, and competition match results.</li>
+                    <li><strong>Communication Preferences &amp; Device Tokens:</strong> division email notification subscriptions and, if you opt in on the mobile app, push notification device tokens (<code>DevicePushToken</code>) so we can deliver round and match alerts.</li>
+                    <li><strong>Session &amp; Security Data:</strong> session cookies on the website and hashed refresh tokens for keeping you signed in on the web and mobile apps, plus standard server access logs for security and troubleshooting.</li>
+                </ul>
+
+                <h2 class="h5 fw-bold mt-4">3. How Your Name Is Displayed</h2>
+                <ul>
+                    <li><strong>Public visitors (not signed in):</strong> player names are masked as <code>FirstName L.</code> (first name and surname initial) across division grids, match lists, leaderboards, search results, and competition draws so full surnames are not exposed publicly.</li>
+                    <li><strong>Signed-in club members:</strong> full names are displayed so club players can identify division opponents and tournament partners.</li>
+                    <li><strong>Administrators:</strong> volunteer club administrators can view and manage account details to keep ladder divisions in sync with club membership.</li>
+                </ul>
+
+                <h2 class="h5 fw-bold mt-4">4. Third-Party Services &amp; Data Sharing</h2>
+                <p>
+                    We do <strong>not</strong> sell your personal data, run third-party advertising, use tracking SDKs for ad targeting, or process financial payments through the service. Data is shared only with essential technical providers needed to operate the service:
+                </p>
+                <ul>
+                    <li><strong>Web hosting &amp; database infrastructure</strong> hosting the Django application and club database.</li>
+                    <li><strong>Transactional email delivery</strong> for account updates, password resets, and division email digests.</li>
+                    <li><strong>Expo Push / Over-the-Air Updates &amp; Google Firebase Cloud Messaging (FCM)</strong> to deliver optional Android/iOS push notifications and compatible app updates.</li>
+                </ul>
+
+                <h2 class="h5 fw-bold mt-4">5. Data Retention &amp; Historical Club Records</h2>
+                <p>
+                    We keep your account details for as long as you participate in club ladders or competitions. Because division tables, head-to-head histories, and tournament brackets involve other club players, historical match scores and fixtures form part of the club's sporting archive.
+                </p>
+                <p>
+                    When you request account deletion, we permanently delete your login credentials, email address, active sessions/refresh tokens, push notification tokens, and email subscriptions, while historical match records are preserved in anonymized form under the label <strong>"Former Member"</strong> with all links to your personal identity removed.
+                </p>
+
+                <h2 class="h5 fw-bold mt-4">6. Children's Privacy</h2>
+                <p>
+                    This service is intended for Highgate CLTC ladder and adult/eligible tournament participants. We do not knowingly allow unsupervised sign-ups by children under 13 without club/parental oversight. If you believe a child's details should be removed or anonymized, please contact <a href="mailto:feedback@highgate-ladder.co.uk">feedback@highgate-ladder.co.uk</a>.
+                </p>
+
+                <h2 class="h5 fw-bold mt-4">7. Your UK GDPR Rights</h2>
+                <p>Under UK data protection law (UK GDPR), you have the right to:</p>
+                <ul>
+                    <li>Request access to the personal data we hold about you.</li>
+                    <li>Request correction of inaccurate details (such as your name or email address).</li>
+                    <li>Request erasure and anonymization of your account via our <a href="{% url 'delete_account' %}">Account Deletion page</a>.</li>
+                    <li>Unsubscribe from division emails using any email unsubscribe link or disable push notifications in the app/device settings.</li>
+                    <li>Lodge a complaint with the UK Information Commissioner's Office (ICO) at <a href="https://ico.org.uk" target="_blank" rel="noopener">ico.org.uk</a> if you have unresolved concerns.</li>
+                </ul>
+
+                <div class="alert alert-light border mt-4 mb-0">
+                    Need to update your details or delete your account? Visit the <a href="{% url 'delete_account' %}" class="fw-semibold">Account Deletion page</a> or email <a href="mailto:feedback@highgate-ladder.co.uk">feedback@highgate-ladder.co.uk</a>.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

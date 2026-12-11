@@ -111,7 +111,9 @@ class _IdentityResolver:
                     alias.competitor
                 )
 
-        self._ladder_players: list[LadderPlayer] = list(LadderPlayer.objects.all())
+        self._ladder_players: list[LadderPlayer] = list(
+            LadderPlayer.objects.filter(is_anonymized=False)
+        )
         self._ladder_by_norm: dict[str, list[LadderPlayer]] = {}
         for lp in self._ladder_players:
             norm = normalize_name(f"{lp.first_name} {lp.last_name}".strip())

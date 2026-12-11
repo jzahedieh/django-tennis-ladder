@@ -82,7 +82,11 @@ def apply_identities_manifest(
 
     with transaction.atomic():
         ladder_by_norm: dict[str, list[LadderPlayer]] = {}
-        for lp in LadderPlayer.objects.select_related("user").all().order_by("id"):
+        for lp in (
+            LadderPlayer.objects.select_related("user")
+            .filter(is_anonymized=False)
+            .order_by("id")
+        ):
             norm = normalize_name(f"{lp.first_name} {lp.last_name}".strip())
             if norm:
                 ladder_by_norm.setdefault(norm, []).append(lp)

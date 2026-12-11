@@ -6,7 +6,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.core.mail import send_mail
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import HttpResponseRedirect, Http404, HttpResponse, HttpResponseForbidden, JsonResponse, \
     HttpResponseBadRequest
 from django.shortcuts import render, get_object_or_404
@@ -15,8 +15,9 @@ from django.views.decorators.cache import never_cache
 from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
 
-from ladder.forms import AddResultForm, AddEntryForm, EmailChangeForm
-from ladder.models import Ladder, League, Player, Result, Season, LadderSubscription
+from ladder.forms import AddResultForm, AddEntryForm, EmailChangeForm, AccountDeletionRequestForm
+from ladder.models import AccountDeletionRequest, Ladder, League, Player, Result, Season, LadderSubscription
+from ladder.services.account_deletion import submit_account_deletion_request
 from ladder.services.grid import LadderGridService
 from ladder.services.player import PlayerStatsService
 from ladder.services.result_entry import ResultMutationService, ResultNotFoundError
@@ -682,5 +683,74 @@ def account(request):
         'email_form': email_form,
         'password_form': password_form,
     })
+
+
+def privacy_policy(request):
+    return render(request, 'ladder/legal/privacy.html')
+
+
+def terms_and_conditions(request):
+    return render(request, 'ladder/legal/terms.html')
+
+
+def delete_account(request):
+    submitted = request.GET.get('submitted') == '1'
+    existing_pending_request = None
+    if request.user.is_authenticated:
+        user_email = (
+            request.user.email
+            or (request.user.username if '@' in (request.user.username or '') else '')
+        ).strip().lower()
+        pending_q = Q(user=request.user)
+        if user_email:
+            pending_q |= Q(email__iexact=user_email)
+        existing_pending_request = (
+            AccountDeletionRequest.objects.filter(
+                status=AccountDeletionRequest.Status.PENDING
+            )
+            .filter(pending_q)
+            .first()
+        )
+
+    form = AccountDeletionRequestForm(user=request.user)
+    if request.method == 'POST':
+        form = AccountDeletionRequestForm(user=request.user, data=request.POST)
+        if form.is_valid():
+            if form.cleaned_data.get('website'):
+                return HttpResponseRedirect(f"{reverse('delete_account')}?submitted=1")
+
+            target_email = form.cleaned_data['email']
+            if request.user.is_authenticated:
+                canonical_email = (
+                    request.user.email
+                    or (request.user.username if '@' in (request.user.username or '') else '')
+                ).strip().lower()
+                if canonical_email:
+                    target_email = canonical_email
+
+            submit_account_deletion_request(
+                email=target_email,
+                user=request.user if request.user.is_authenticated else None,
+                full_name=form.cleaned_data.get('full_name', ''),
+                reason=form.cleaned_data.get('reason', ''),
+            )
+            return HttpResponseRedirect(f"{reverse('delete_account')}?submitted=1")
+
+    for name, field in form.fields.items():
+        if name in ('confirm', 'website'):
+            continue
+        css_class = 'form-control'
+        if form.is_bound and form[name].errors:
+            css_class += ' is-invalid'
+        field.widget.attrs['class'] = css_class
+    if form.is_bound and form['confirm'].errors:
+        form.fields['confirm'].widget.attrs['class'] = 'form-check-input is-invalid'
+
+    return render(request, 'ladder/legal/delete_account.html', {
+        'form': form,
+        'submitted': submitted,
+        'existing_pending_request': existing_pending_request,
+    })
+
 
 

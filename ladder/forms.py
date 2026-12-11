@@ -126,7 +126,7 @@ class AddEntryForm(forms.ModelForm):
 
     @staticmethod
     def opponent_label(player):
-        return player.first_name + " " + player.last_name
+        return player.full_name(authenticated=True)
 
     def clean(self):
         cleaned_data = super(AddEntryForm, self).clean()
@@ -167,3 +167,71 @@ class AddEntryForm(forms.ModelForm):
             cleaned_data['incomplete_reason'] = None
 
         return cleaned_data
+
+
+class AccountDeletionRequestForm(forms.Form):
+    email = forms.EmailField(
+        label='Account Email',
+        max_length=150,
+        widget=forms.EmailInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'you@example.com',
+            'autocomplete': 'email',
+        }),
+    )
+    full_name = forms.CharField(
+        label='Full Name (optional)',
+        required=False,
+        max_length=200,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'First and last name',
+            'autocomplete': 'name',
+        }),
+    )
+    reason = forms.CharField(
+        label='Additional details (optional)',
+        required=False,
+        widget=forms.Textarea(attrs={
+            'class': 'form-control',
+            'rows': 3,
+            'placeholder': 'Optional note for the ladder administrators...',
+        }),
+    )
+    confirm = forms.BooleanField(
+        required=True,
+        label=(
+            'I understand that my login account will be permanently deactivated and my '
+            'historical match records will be anonymized as "Former Member".'
+        ),
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+    )
+    website = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={
+            'tabindex': '-1',
+            'autocomplete': 'off',
+        }),
+    )
+
+    def __init__(self, user=None, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        if user and getattr(user, 'is_authenticated', False):
+            canonical_email = (
+                user.email or (user.username if '@' in (user.username or '') else '')
+            ).strip()
+            if canonical_email:
+                self.fields['email'].initial = canonical_email
+                self.fields['email'].widget.attrs['readonly'] = True
+
+            player = Player.objects.filter(user=user).first()
+            if player and not player.is_anonymized:
+                default_name = f"{player.first_name} {player.last_name}".strip()
+            else:
+                default_name = (user.get_full_name() or '').strip()
+            if default_name:
+                self.fields['full_name'].initial = default_name
+
+    def clean_email(self):
+        return self.cleaned_data['email'].strip().lower()
