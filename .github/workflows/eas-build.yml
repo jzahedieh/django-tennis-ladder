@@ -1,0 +1,180 @@
+name: EAS Native Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Platform to build with EAS"
+        type: choice
+        required: true
+        default: android
+        options:
+          - android
+          - ios
+          - all
+      profile:
+        description: "EAS build profile (from app/eas.json)"
+        type: choice
+        required: true
+        default: production
+        options:
+          - production
+          - production-apk
+          - preview
+      wait:
+        description: "Wait in GitHub Actions until EAS finishes building"
+        type: boolean
+        required: true
+        default: false
+
+concurrency:
+  group: eas-build-${{ inputs.platform }}-${{ inputs.profile }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: EAS Build (${{ inputs.platform }} / ${{ inputs.profile }})
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Validate EXPO_TOKEN secret
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Missing EXPO_TOKEN secret in the 'production' GitHub Environment."
+            exit 1
+          fi
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "app/package-lock.json"
+
+      - name: Install Expo dependencies
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck Expo app
+        working-directory: app
+        run: npm run typecheck
+
+      - name: Set up EAS CLI
+        uses: expo/expo-github-action@v9
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Sync google-services.json to EAS environment
+        if: inputs.platform == 'android' || inputs.platform == 'all'
+        working-directory: app
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          GOOGLE_SERVICES_JSON_SECRET: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          BUILD_PROFILE: ${{ inputs.profile }}
+          TMP_GOOGLE_SERVICES: ${{ runner.temp }}/google-services.json
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON_SECRET" ]; then
+            echo "::notice::GOOGLE_SERVICES_JSON secret not set; relying on any existing GOOGLE_SERVICES_JSON file variable configured on expo.dev."
+            exit 0
+          fi
+
+          python3 - <<'PY'
+          import base64
+          import binascii
+          import json
+          import os
+          import pathlib
+
+          raw = os.environ["GOOGLE_SERVICES_JSON_SECRET"].strip()
+          data = None
+          try:
+              data = json.loads(raw)
+          except json.JSONDecodeError:
+              try:
+                  decoded = base64.b64decode(raw, validate=True).decode("utf-8")
+                  data = json.loads(decoded)
+              except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                  raise SystemExit(
+                      "GOOGLE_SERVICES_JSON secret is neither valid JSON nor valid base64-encoded JSON."
+                  ) from exc
+
+          if not isinstance(data, dict):
+              raise SystemExit("GOOGLE_SERVICES_JSON must parse to a JSON object.")
+
+          if data.get("type") == "service_account" or "private_key" in data:
+              raise SystemExit(
+                  "GOOGLE_SERVICES_JSON appears to contain a Firebase service account key "
+                  "(FCM v1 server credential) instead of the Android client google-services.json. "
+                  "Upload the service account JSON on expo.dev Credentials -> Android -> FCM V1 service account key, "
+                  "and put google-services.json into the GitHub GOOGLE_SERVICES_JSON secret."
+              )
+
+          if "project_info" not in data or "client" not in data:
+              raise SystemExit(
+                  "GOOGLE_SERVICES_JSON is missing expected 'project_info' or 'client' keys."
+              )
+
+          packages = [
+              c.get("client_info", {})
+              .get("android_client_info", {})
+              .get("package_name")
+              for c in (data.get("client") or [])
+              if isinstance(c, dict)
+          ]
+          expected_pkg = "uk.co.highgateladder.competitions"
+          if expected_pkg not in packages:
+              raise SystemExit(
+                  f"GOOGLE_SERVICES_JSON does not contain Android client package '{expected_pkg}' (found: {packages})."
+              )
+
+          out_path = pathlib.Path(os.environ["TMP_GOOGLE_SERVICES"])
+          out_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          PY
+
+          EAS_ENV="production"
+          if [ "$BUILD_PROFILE" = "preview" ]; then
+            EAS_ENV="preview"
+          fi
+
+          eas env:create \
+            --scope project \
+            --name GOOGLE_SERVICES_JSON \
+            --type file \
+            --value "$TMP_GOOGLE_SERVICES" \
+            --environment "$EAS_ENV" \
+            --visibility secret \
+            --force \
+            --non-interactive
+
+      - name: Queue EAS cloud build
+        working-directory: app
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          BUILD_PLATFORM: ${{ inputs.platform }}
+          BUILD_PROFILE: ${{ inputs.profile }}
+          WAIT_FOR_BUILD: ${{ inputs.wait }}
+        run: |
+          EXTRA_ARGS=()
+          if [ "$WAIT_FOR_BUILD" != "true" ]; then
+            EXTRA_ARGS+=(--no-wait)
+          fi
+
+          eas build \
+            --platform "$BUILD_PLATFORM" \
+            --profile "$BUILD_PROFILE" \
+            --non-interactive \
+            "${EXTRA_ARGS[@]}"
+
+      - name: Clean up temporary google-services.json
+        if: always()
+        env:
+          TMP_GOOGLE_SERVICES: ${{ runner.temp }}/google-services.json
+        run: rm -f "$TMP_GOOGLE_SERVICES"
