@@ -90,10 +90,19 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
   const myCompetitorId = myCompetitorProfile?.competitor?.id ?? null;
   const myCompetitorSlug = myCompetitorProfile?.competitor?.slug || null;
 
+  const isOrganiserBrooksidePath = pathname.startsWith("/organiser/brookside");
+
   const urlCompetitionSlug = useMemo(() => {
     const match = /^\/competitions\/([^/?#]+)/.exec(pathname);
-    return match ? decodeURIComponent(match[1]) : null;
-  }, [pathname]);
+    if (match) return decodeURIComponent(match[1]);
+    if (isOrganiserBrooksidePath) {
+      return (
+        competitions.find((c) => c.competition_type === "handicap")?.slug ??
+        "brookside"
+      );
+    }
+    return null;
+  }, [pathname, isOrganiserBrooksidePath, competitions]);
 
   useEffect(() => {
     if (urlCompetitionSlug) {

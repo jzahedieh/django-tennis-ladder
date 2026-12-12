@@ -98,12 +98,14 @@ class CompetitorAdmin(admin.ModelAdmin):
         "id",
         "first_name",
         "last_name",
+        "gender",
+        "club_team_tier",
         "ladder_player",
         "user",
         "is_anonymized",
         "anonymized_label",
     )
-    list_filter = ("is_anonymized",)
+    list_filter = ("is_anonymized", "gender", "club_team_tier")
     search_fields = ("first_name", "last_name", "aliases__raw_name", "aliases__normalized_name")
     raw_id_fields = ("ladder_player", "user")
     inlines = [CompetitorAliasInline]
@@ -318,7 +320,17 @@ class UnresolvedIdentityAdmin(admin.ModelAdmin):
 
 @admin.register(EditionRating)
 class EditionRatingAdmin(admin.ModelAdmin):
-    list_display = ("edition", "category", "grade", "competitor", "competitor_a", "competitor_b")
+    list_display = (
+        "edition",
+        "category",
+        "grade",
+        "suggested_grade",
+        "competitor",
+        "competitor_a",
+        "competitor_b",
+        "overridden_by",
+        "overridden_at",
+    )
     list_filter = ("edition", "category", "grade")
     search_fields = (
         "competitor__first_name",
@@ -327,8 +339,9 @@ class EditionRatingAdmin(admin.ModelAdmin):
         "competitor_a__last_name",
         "competitor_b__first_name",
         "competitor_b__last_name",
+        "override_reason",
     )
-    raw_id_fields = ("competitor", "competitor_a", "competitor_b")
+    raw_id_fields = ("competitor", "competitor_a", "competitor_b", "overridden_by")
 
 
 @admin.register(Draw)

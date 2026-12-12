@@ -1,14 +1,17 @@
 from collections import defaultdict
 
-from django.db.models import Q
+from django.contrib.auth.models import Group
+from django.db.models import Exists, Q
 
 from competitions.models import (
+    Competition,
     Competitor,
     DrawEntrant,
     EditionRating,
     TournamentMatch,
     draw_sort_key,
 )
+from competitions.permissions import BROOKSIDE_ORGANISER_GROUP, get_request_user
 from competitions.privacy import (
     can_view_non_public_editions,
     serialize_competitor_ref,
@@ -20,6 +23,7 @@ def build_competitor_profile(
     *,
     authenticated: bool,
     include_non_public: bool = False,
+    include_non_public_handicap_user=None,
 ) -> dict:
     """
     Aggregates tournament history, titles, finals, win/loss summary,
@@ -33,7 +37,26 @@ def build_competitor_profile(
         .distinct()
     )
     if not include_non_public:
-        entrant_qs = entrant_qs.filter(draw__edition__is_public=True)
+        if include_non_public_handicap_user is not None and getattr(
+            include_non_public_handicap_user, "pk", None
+        ):
+            is_brookside_org = Exists(
+                Group.objects.filter(
+                    name=BROOKSIDE_ORGANISER_GROUP,
+                    user=include_non_public_handicap_user.pk,
+                )
+            )
+            entrant_qs = entrant_qs.filter(
+                Q(draw__edition__is_public=True)
+                | (
+                    Q(
+                        draw__edition__competition__competition_type=Competition.CompetitionType.HANDICAP
+                    )
+                    & is_brookside_org
+                )
+            )
+        else:
+            entrant_qs = entrant_qs.filter(draw__edition__is_public=True)
 
     entrants = list(entrant_qs)
     entrant_ids = [e.id for e in entrants]
@@ -217,7 +240,26 @@ def build_competitor_profile(
         .order_by("-edition__year", "edition__competition__name", "category")
     )
     if not include_non_public:
-        ratings_qs = ratings_qs.filter(edition__is_public=True)
+        if include_non_public_handicap_user is not None and getattr(
+            include_non_public_handicap_user, "pk", None
+        ):
+            is_brookside_org = Exists(
+                Group.objects.filter(
+                    name=BROOKSIDE_ORGANISER_GROUP,
+                    user=include_non_public_handicap_user.pk,
+                )
+            )
+            ratings_qs = ratings_qs.filter(
+                Q(edition__is_public=True)
+                | (
+                    Q(
+                        edition__competition__competition_type=Competition.CompetitionType.HANDICAP
+                    )
+                    & is_brookside_org
+                )
+            )
+        else:
+            ratings_qs = ratings_qs.filter(edition__is_public=True)
 
     ratings_history = []
     for rating in ratings_qs:
@@ -278,8 +320,13 @@ def build_competitor_profile(
 def build_competitor_profile_for_request(
     competitor: Competitor, request, *, authenticated: bool
 ) -> dict:
+    include_non_public = can_view_non_public_editions(request)
+    auth_obj = get_request_user(request)
     return build_competitor_profile(
         competitor,
         authenticated=authenticated,
-        include_non_public=can_view_non_public_editions(request),
+        include_non_public=include_non_public,
+        include_non_public_handicap_user=(
+            auth_obj if (authenticated and not include_non_public) else None
+        ),
     )

@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiClient } from "../api/client";
 import { getAdminUrl } from "../api/config";
 import { useAuth } from "../auth/AuthContext";
+import { canAccessBrooksideOrganiser } from "../auth/roles";
 import { useCompetitions } from "../competitions/CompetitionContext";
 import {
   MAX_CONTENT_WIDTH,
@@ -37,6 +38,7 @@ export function DesktopNavBar() {
   const insets = useSafeAreaInsets();
   const { user, login, logout } = useAuth();
   const adminUrl = getAdminUrl(user);
+  const isOrganiser = canAccessBrooksideOrganiser(user);
   const {
     hasActiveEdition,
     activeTheme,
@@ -96,6 +98,7 @@ export function DesktopNavBar() {
   const isCompStatsActive = /^\/competitions\/[^/]+\/stats(?:\/|$)/.test(
     pathname
   );
+  const isOrganiserActive = pathname.startsWith("/organiser/brookside");
   const isCompTournamentActive =
     pathname.startsWith("/competitions/") && !isCompStatsActive;
   const myCompetitorKey = myCompetitorSlug ?? (myCompetitorId ? String(myCompetitorId) : null);
@@ -323,6 +326,29 @@ export function DesktopNavBar() {
                   </View>
                 ) : null}
               </View>
+
+              {isOrganiser &&
+              (currentCompetition?.competition_type === "handicap" ||
+                isOrganiserActive) ? (
+                <Pressable
+                  onPress={() => navigate("/organiser/brookside")}
+                  style={[
+                    styles.navItem,
+                    navBorderStyle,
+                    isOrganiserActive && activeItemStyle,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.navText,
+                      { color: headerFg },
+                      isOrganiserActive && activeTextStyle,
+                    ]}
+                  >
+                    Organiser
+                  </Text>
+                </Pressable>
+              ) : null}
             </>
           ) : (
             <>
@@ -476,6 +502,19 @@ export function DesktopNavBar() {
                       ]}
                     >
                       <Text style={styles.dropdownItemText}>My Profile</Text>
+                    </Pressable>
+                  ) : null}
+                  {isOrganiser ? (
+                    <Pressable
+                      onPress={() => navigate("/organiser/brookside")}
+                      style={({ pressed }) => [
+                        styles.dropdownItem,
+                        pressed && styles.dropdownItemPressed,
+                      ]}
+                    >
+                      <Text style={styles.dropdownItemText}>
+                        Brookside Organiser
+                      </Text>
                     </Pressable>
                   ) : null}
                   {adminUrl ? (

@@ -18,6 +18,7 @@ import { apiClient, extractApiError } from "../../src/api/client";
 import { getAdminUrl } from "../../src/api/config";
 import type { SubscriptionRef } from "../../src/api/types";
 import { useAuth } from "../../src/auth/AuthContext";
+import { canAccessBrooksideOrganiser } from "../../src/auth/roles";
 import { AdminLinkButton } from "../../src/components/AdminLinkButton";
 import { WhatsAppLinkButton } from "../../src/components/WhatsAppLinkButton";
 import {
@@ -224,6 +225,14 @@ export default function AccountScreen() {
                 variant="secondary"
                 size="sm"
                 onPress={() => router.push(`/player/${data.player_slug || data.player_id}` as never)}
+              />
+            ) : null}
+            {canAccessBrooksideOrganiser(user) ? (
+              <Button
+                label="Brookside Organiser"
+                variant="primary"
+                size="sm"
+                onPress={() => router.push("/organiser/brookside" as never)}
               />
             ) : null}
             {adminUrl ? <AdminLinkButton url={adminUrl} /> : null}

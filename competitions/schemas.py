@@ -26,6 +26,7 @@ class CompetitionEditionSummaryOut(Schema):
     status: str
     is_public: bool
     has_handicap_ruleset: bool
+    handicap_ruleset_id: int | None = None
     notes: str = ""
 
 
@@ -551,3 +552,578 @@ class CompetitionStatsOut(Schema):
     seed_upsets_total: int
     seed_upsets_pct: float
     page_size: int
+
+
+class OrganiserRuleSetOptionOut(Schema):
+    id: int
+    name: str
+    year: int
+    notes: str = ""
+
+
+class OrganiserEditionHealthOut(Schema):
+    id: int
+    competition_slug: str
+    competition_name: str
+    year: int
+    slug: str
+    name: str
+    start_date: datetime.date | None = None
+    end_date: datetime.date | None = None
+    finals_date: datetime.date | None = None
+    status: str
+    is_public: bool
+    handicap_ruleset_id: int | None = None
+    notes: str = ""
+    ratings_count: int
+    draws_count: int
+    tbc_entrants_count: int
+    unplayed_matches_count: int
+    missing_scores_count: int
+
+
+class OrganiserEditionsListOut(Schema):
+    competition_slug: str
+    competition_name: str
+    editions: list[OrganiserEditionHealthOut]
+    rulesets: list[OrganiserRuleSetOptionOut]
+
+
+class OrganiserEditionCreateIn(Schema):
+    year: int
+    name: str | None = None
+    start_date: datetime.date | None = None
+    end_date: datetime.date | None = None
+    finals_date: datetime.date | None = None
+    status: str = "upcoming"
+    is_public: bool = False
+    handicap_ruleset_id: int | None = None
+    notes: str = ""
+    competition_slug: str | None = None
+
+
+class OrganiserEditionUpdateIn(Schema):
+    name: str | None = None
+    status: str | None = None
+    is_public: bool | None = None
+    start_date: datetime.date | None = None
+    end_date: datetime.date | None = None
+    finals_date: datetime.date | None = None
+    handicap_ruleset_id: int | None = None
+    notes: str | None = None
+
+
+class OrganiserCompetitorOut(Schema):
+    id: int
+    slug: str = ""
+    display_name: str
+    first_name: str
+    last_name: str = ""
+    is_anonymized: bool
+    ladder_player_id: int | None = None
+    club_team_tier: int | None = None
+    gender: str = ""
+    coach_notes: str = ""
+
+
+class RatingSignalsOut(Schema):
+    ladder_division: int | None = None
+    ladder_season_name: str | None = None
+    ladder_matches_recent: int = 0
+    ladder_win_rate: float | None = None
+    ladder_div_delta: int | None = None
+    club_team_tier: int | None = None
+    prior_brookside_grade: str | None = None
+    prior_brookside_year: int | None = None
+    prior_brookside_finish: str | None = None
+    prior_champs_finish: str | None = None
+
+
+class OrganiserRatingRowOut(Schema):
+    row_key: str
+    rating_id: int | None = None
+    category: str
+    final_grade: str
+    persisted_suggested_grade: str = ""
+    suggested_grade: str
+    suggested_index: float | None = None
+    confidence: str
+    is_new_player: bool
+    woman_a_override_indicator: bool
+    is_overridden: bool
+    formula_summary: str
+    adjustment_hints: list[str]
+    override_reason: str = ""
+    notes: str = ""
+    overridden_by: str | None = None
+    overridden_at: datetime.datetime | None = None
+    competitor: OrganiserCompetitorOut | None = None
+    competitor_a: OrganiserCompetitorOut | None = None
+    competitor_b: OrganiserCompetitorOut | None = None
+    display_label: str
+    signals: RatingSignalsOut
+
+
+class OrganiserEntrantMemberOut(Schema):
+    slot: int
+    competitor_id: int | None = None
+    raw_name: str = ""
+    display_name: str = ""
+    is_tbc_placeholder: bool = False
+    gender: str = ""
+    individual_grade: str = ""
+
+
+class OrganiserEntrantQueueItemOut(Schema):
+    entrant_id: int
+    draw_id: int
+    draw_slug: str
+    draw_name: str
+    gender_category: str
+    is_doubles: bool
+    is_plate: bool
+    display_label: str
+    effective_grade: str = ""
+    suggested_effective_grade: str = ""
+    seed: int | None = None
+    issue_reasons: list[str]
+    members: list[OrganiserEntrantMemberOut]
+
+
+class OrganiserMatchQueueItemOut(Schema):
+    match_id: int
+    draw_id: int
+    draw_slug: str
+    draw_name: str
+    round_number: int
+    round_name: str
+    round_deadline_date: datetime.date | None = None
+    position_in_round: int
+    source_key: str
+    entrant_a_id: int | None = None
+    entrant_a_label: str
+    entrant_a_grade: str = ""
+    entrant_b_id: int | None = None
+    entrant_b_label: str
+    entrant_b_grade: str = ""
+    winner_id: int | None = None
+    outcome_type: str
+    raw_score: str = ""
+    sets: list[SetScoreOut]
+    played_at: datetime.date | None = None
+    notes: str = ""
+    queue_reason: str
+    awaiting_feeder: bool = False
+
+
+class OrganiserCompetitorTeamItemOut(Schema):
+    competitor: OrganiserCompetitorOut
+    ladder_division: int | None = None
+    ladder_season_name: str | None = None
+    current_rating: str | None = None
+
+
+class OrganiserDrawMetaOut(Schema):
+    id: int
+    slug: str
+    name: str
+    gender_category: str
+    is_doubles: bool
+    is_plate: bool
+    parent_draw_slug: str | None = None
+    draw_format: str
+    draw_size: int | None = None
+    entrants_count: int
+    matches_count: int
+
+
+class OrganiserWorkspaceCountsOut(Schema):
+    total_ratings_rows: int
+    rated_count: int
+    overridden_count: int
+    tbc_or_unrated_entrants: int
+    low_or_new_players: int
+    unrecorded_matches: int
+    missing_score_matches: int
+    missing_club_team: int
+
+
+class OrganiserWorkspaceOut(Schema):
+    edition: CompetitionEditionSummaryOut
+    handicap_ruleset: HandicapRuleSetDetailOut | None = None
+    counts: OrganiserWorkspaceCountsOut
+    ratings_review: list[OrganiserRatingRowOut]
+    tbc_entrants: list[OrganiserEntrantQueueItemOut]
+    matches_queue: list[OrganiserMatchQueueItemOut]
+    missing_team_competitors: list[OrganiserCompetitorTeamItemOut]
+    draws: list[OrganiserDrawMetaOut]
+
+
+class OrganiserRatingUpsertIn(Schema):
+    category: str
+    competitor_id: int | None = None
+    competitor_a_id: int | None = None
+    competitor_b_id: int | None = None
+    grade: str
+    suggested_grade: str = ""
+    override_reason: str = ""
+    notes: str = ""
+    sync_draw_entrants: bool = True
+
+
+class OrganiserRatingUpsertOut(Schema):
+    rating_id: int
+    category: str
+    final_grade: str
+    suggested_grade: str = ""
+    override_reason: str = ""
+    notes: str = ""
+    overridden_by: str | None = None
+    overridden_at: datetime.datetime | None = None
+    updated_entrants_count: int = 0
+
+
+class OrganiserBulkApplyIn(Schema):
+    confidence_levels: list[str] = ["high"]
+    overwrite_existing: bool = False
+    categories: list[str] | None = None
+
+
+class OrganiserBulkApplyOut(Schema):
+    applied_count: int
+    skipped_count: int
+    updated_entrants_count: int
+
+
+class OrganiserCsvMappingIn(Schema):
+    event_col: str | None = None
+    name_col: str | None = None
+    first_name_col: str | None = None
+    last_name_col: str | None = None
+    partner_name_col: str | None = None
+    partner_first_col: str | None = None
+    partner_last_col: str | None = None
+    email_col: str | None = None
+    partner_email_col: str | None = None
+    team_col: str | None = None
+    grade_col: str | None = None
+    notes_col: str | None = None
+
+
+class OrganiserCsvPreviewIn(Schema):
+    event_key: str = "auto"
+    csv_text: str
+    mapping: OrganiserCsvMappingIn | None = None
+
+
+class OrganiserCsvCandidateOut(Schema):
+    kind: str
+    competitor_id: int | None = None
+    ladder_player_id: int | None = None
+    display_name: str
+    score: float
+    reasons: list[str]
+
+
+class OrganiserCsvMemberPreviewOut(Schema):
+    raw_name: str
+    email: str = ""
+    status: str
+    match_method: str | None = None
+    competitor_id: int | None = None
+    ladder_player_id: int | None = None
+    matched_display_name: str | None = None
+    candidates: list[OrganiserCsvCandidateOut]
+
+
+class OrganiserCsvRowPreviewOut(Schema):
+    row_index: int
+    person_key: str = ""
+    event_key: str = ""
+    event_label: str = ""
+    raw_display: str
+    members: list[OrganiserCsvMemberPreviewOut]
+    already_in_draw: bool
+    awaiting_partner: bool = False
+    inferred_gender: str = ""
+    existing_grade: str = ""
+    prior_grade: str = ""
+    prior_year: int | None = None
+    auto_grade: str = ""
+    auto_grade_source: str = ""
+    parsed_team: int | None = None
+    parsed_grade: str = ""
+    notes: str = ""
+    warnings: list[str]
+
+
+class OrganiserCsvPreviewOut(Schema):
+    event_key: str
+    headers: list[str]
+    detected_mapping: dict[str, str | None]
+    rows: list[OrganiserCsvRowPreviewOut]
+    total_rows: int
+    matched_ready: int
+    needs_review: int
+    duplicates: int
+    filtered_out_rows: int = 0
+    events_detected: dict[str, int] = {}
+
+
+class OrganiserCsvMemberCommitIn(Schema):
+    competitor_id: int | None = None
+    ladder_player_id: int | None = None
+    raw_name: str = ""
+    gender: str = ""
+
+
+class OrganiserCsvRowCommitIn(Schema):
+    event_key: str = ""
+    members: list[OrganiserCsvMemberCommitIn]
+    parsed_team: int | None = None
+    grade: str = ""
+    notes: str = ""
+    skip: bool = False
+
+
+class OrganiserCsvCommitIn(Schema):
+    event_key: str = "auto"
+    rows: list[OrganiserCsvRowCommitIn]
+    create_draw_if_missing: bool = True
+    auto_assign_ratings: bool = True
+
+
+class OrganiserCsvCommitOut(Schema):
+    draw_slug: str
+    draws_touched: list[str] = []
+    entrants_created: int
+    entrants_skipped_duplicate: int
+    competitors_created: int
+    ratings_created: int
+    ratings_auto_assigned: int = 0
+
+
+class OrganiserNewPersonIn(Schema):
+    first_name: str
+    last_name: str = ""
+    gender: str = ""
+    club_team_tier: int | None = None
+
+
+class OrganiserManualEntryIn(Schema):
+    category: str  # "men" | "women" | "mixed"
+    is_doubles: bool = False
+    draw_slug: str | None = None
+    add_to_draw: bool = True
+    competitor_ids: list[int] = []
+    ladder_player_ids: list[int] = []
+    new_players: list[OrganiserNewPersonIn] = []
+    grade: str = "TBC"
+    override_reason: str = ""
+    notes: str = ""
+
+
+class OrganiserManualEntryOut(Schema):
+    rating_id: int | None = None
+    entrant_id: int | None = None
+    draw_slug: str | None = None
+    competitor_ids: list[int]
+    display_label: str
+    grade: str
+
+
+class OrganiserPeopleSearchOptionOut(Schema):
+    kind: str
+    competitor_id: int | None = None
+    ladder_player_id: int | None = None
+    display_name: str
+    club_team_tier: int | None = None
+    gender: str = ""
+    latest_ladder_div: int | None = None
+
+
+class OrganiserPeopleSearchOut(Schema):
+    options: list[OrganiserPeopleSearchOptionOut]
+
+
+class OrganiserCompetitorCreateIn(Schema):
+    first_name: str
+    last_name: str = ""
+    gender: str = ""
+    club_team_tier: int | None = None
+    coach_notes: str = ""
+
+
+class OrganiserCompetitorUpdateIn(Schema):
+    club_team_tier: int | None = None
+    clear_club_team_tier: bool = False
+    gender: str | None = None
+    coach_notes: str | None = None
+
+
+class OrganiserEntrantMemberSlotIn(Schema):
+    slot: int
+    competitor_id: int | None = None
+    ladder_player_id: int | None = None
+    raw_name: str = ""
+
+
+class OrganiserEntrantUpdateIn(Schema):
+    members: list[OrganiserEntrantMemberSlotIn] | None = None
+    effective_grade: str | None = None
+    seed: int | None = None
+    clear_seed: bool = False
+    also_save_edition_rating: bool = True
+    withdraw_mode: str | None = None  # "bye_walkover"
+
+
+class OrganiserEntrantActionOut(Schema):
+    entrant_id: int | None = None
+    display_label: str = ""
+    effective_grade: str = ""
+    walkovers_awarded: int = 0
+    propagated_match_ids: list[int] = []
+
+
+class OrganiserMatchUpdateIn(Schema):
+    winner_id: int | None = None
+    clear_winner: bool = False
+    outcome_type: str | None = None
+    raw_score: str | None = None
+    played_at: datetime.date | None = None
+    clear_played_at: bool = False
+    notes: str | None = None
+    propagate_to_next_round: bool = True
+
+
+class OrganiserMatchUpdateOut(Schema):
+    match: OrganiserMatchQueueItemOut
+    score_warnings: list[str]
+    propagated_match_ids: list[int]
+
+
+class OrganiserDrawEntrantOptionOut(Schema):
+    id: int
+    display_label: str
+    effective_grade: str = ""
+    seed: int | None = None
+    is_bye: bool
+    is_pending_feeder: bool = False
+    feeder_match_id: int | None = None
+    members: list[OrganiserEntrantMemberOut]
+
+
+class OrganiserRoundOut(Schema):
+    id: int
+    round_number: int
+    name: str
+    deadline_date: datetime.date | None = None
+    matches_count: int = 0
+
+
+class OrganiserRoundUpdateIn(Schema):
+    deadline_date: datetime.date | None = None
+    clear_deadline_date: bool = False
+    name: str | None = None
+    apply_to_same_round_name: bool = False
+
+
+class OrganiserRoundUpdateOut(Schema):
+    round: OrganiserRoundOut
+    updated_round_ids: list[int]
+
+
+class OrganiserDrawMatchesOut(Schema):
+    draw: OrganiserDrawMetaOut
+    rounds: list[OrganiserRoundOut] = []
+    entrants: list[OrganiserDrawEntrantOptionOut]
+    matches: list[OrganiserMatchQueueItemOut]
+
+
+class OrganiserRandomPairIn(Schema):
+    seed: int | None = None
+    reset_existing_pairs: bool = False
+
+
+class OrganiserPairDrawOut(Schema):
+    draw_slug: str
+    pairs_created: int
+    unpaired_remaining: int
+    unresolved_gender_count: int
+    mixed_ratings_created: int
+
+
+class OrganiserManualPairIn(Schema):
+    entrant_a_id: int
+    entrant_b_id: int
+
+
+class OrganiserUnpairOut(Schema):
+    draw_slug: str
+    unpaired_entrant_ids: list[int]
+
+
+class OrganiserGenerateBracketIn(Schema):
+    seed: int | None = None
+    force_reset: bool = False
+    ignore_unpaired: bool = False
+
+
+class OrganiserGenerateBracketOut(Schema):
+    draw_slug: str
+    draw_size: int
+    entrants_placed: int
+    byes_count: int
+    rounds_created: int
+    matches_created: int
+
+
+class OrganiserPlateCandidateOut(Schema):
+    slot_key: str
+    kind: str
+    source_round_number: int
+    source_round_name: str
+    main_match_id: int
+    main_entrant_id: int | None = None
+    eligible_entrant_id: int | None = None
+    display_label: str
+    effective_grade: str = ""
+    main_outcome_type: str = ""
+    detail: str = ""
+    default_included: bool = True
+
+
+class OrganiserPlatePreviewOut(Schema):
+    main_draw_slug: str
+    main_draw_name: str
+    existing_plate_slug: str | None = None
+    existing_plate_name: str | None = None
+    existing_plate_matches_count: int = 0
+    existing_plate_has_played_matches: bool = False
+    confirmed_count: int
+    conditional_either_count: int
+    conditional_single_count: int
+    projected_draw_size: int
+    projected_byes_count: int
+    active_r1_slots: int
+    conditional_exceeds_r1_slots: bool
+    candidates: list[OrganiserPlateCandidateOut]
+
+
+class OrganiserGeneratePlateIn(Schema):
+    excluded_slot_keys: list[str] = []
+    seed: int | None = None
+    force_reset: bool = False
+
+
+class OrganiserGeneratePlateOut(Schema):
+    plate_draw_slug: str
+    plate_draw_name: str
+    draw_size: int
+    entrants_placed: int
+    confirmed_count: int
+    conditional_count: int
+    conditional_in_r1_count: int
+    byes_count: int
+    rounds_created: int
+    matches_created: int

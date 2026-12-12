@@ -29,6 +29,7 @@ from competitions.models import (
     TournamentMatch,
     draw_sort_key,
 )
+from competitions.organiser_api import organiser_router
 from competitions.privacy import (
     filter_visible_editions,
     format_competitor_name,
@@ -108,6 +109,7 @@ def _serialize_edition_summary(ed: CompetitionEdition) -> dict:
         "status": ed.status,
         "is_public": bool(ed.is_public),
         "has_handicap_ruleset": ed.handicap_ruleset_id is not None,
+        "handicap_ruleset_id": ed.handicap_ruleset_id,
         "notes": ed.notes or "",
     }
 
@@ -343,6 +345,9 @@ def admin_update_edition(
     return _serialize_edition_summary(edition)
 
 
+router.add_router("/organiser", organiser_router, tags=["Brookside Organiser"])
+
+
 @router.get("/{slug}/stats/", response=CompetitionStatsOut)
 def competition_stats(
     request,
@@ -456,14 +461,22 @@ def draw_graph(request, slug: str, year: int, draw_slug: str):
             "rounds",
             Prefetch(
                 "entrants",
-                queryset=DrawEntrant.objects.prefetch_related(
+                queryset=DrawEntrant.objects.select_related(
+                    "feeder_match__round",
+                    "feeder_eligible_entrant",
+                )
+                .prefetch_related(
                     Prefetch(
                         "members",
                         queryset=DrawEntrantMember.objects.select_related(
                             "competitor__ladder_player"
                         ),
-                    )
-                ).order_by("seed", "id"),
+                    ),
+                    "feeder_match__entrant_a__members__competitor",
+                    "feeder_match__entrant_b__members__competitor",
+                    "feeder_eligible_entrant__members__competitor",
+                )
+                .order_by("seed", "id"),
             ),
             Prefetch(
                 "matches",
