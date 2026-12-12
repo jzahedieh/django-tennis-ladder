@@ -108,6 +108,8 @@ export function PlayerSearchBar({
           placeholderTextColor={colors.textMuted}
           autoCapitalize="words"
           autoCorrect={false}
+          autoComplete="off"
+          importantForAutofill="no"
           returnKeyType="search"
           style={[styles.input, compact && styles.inputCompact]}
         />

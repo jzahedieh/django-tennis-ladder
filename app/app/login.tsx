@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { useAuth } from "../src/auth/AuthContext";
@@ -10,11 +10,14 @@ import {
   TERMS_ROUTE,
   openExternalUrl,
 } from "../src/constants/legal";
+import { useAndroidAutofillKey } from "../src/hooks/useAndroidAutofillKey";
 import { colors, radii, spacing } from "../src/theme/tokens";
 
 export default function LoginScreen() {
   const router = useRouter();
   const { login } = useAuth();
+  const autofillKey = useAndroidAutofillKey();
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -54,34 +57,38 @@ export default function LoginScreen() {
             </View>
           ) : null}
 
-          <Text style={styles.label}>Email / Username</Text>
-          <TextInput
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="username"
-            textContentType="username"
-            importantForAutofill="yes"
-            keyboardType="email-address"
-            returnKeyType="next"
-            placeholder="you@example.com"
-            style={styles.input}
-          />
+          <View key={autofillKey} style={styles.fieldsGroup}>
+            <Text style={styles.label}>Email / Username</Text>
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="username"
+              textContentType="username"
+              importantForAutofill="yes"
+              keyboardType="email-address"
+              returnKeyType="next"
+              onSubmitEditing={() => passwordRef.current?.focus()}
+              placeholder="you@example.com"
+              style={styles.input}
+            />
 
-          <Text style={styles.label}>Password</Text>
-          <TextInput
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoComplete="current-password"
-            textContentType="password"
-            importantForAutofill="yes"
-            returnKeyType="go"
-            placeholder="Password"
-            style={styles.input}
-            onSubmitEditing={() => void handleLogin()}
-          />
+            <Text style={styles.label}>Password</Text>
+            <TextInput
+              ref={passwordRef}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoComplete="current-password"
+              textContentType="password"
+              importantForAutofill="yes"
+              returnKeyType="go"
+              placeholder="Password"
+              style={styles.input}
+              onSubmitEditing={() => void handleLogin()}
+            />
+          </View>
 
           <Button
             label="Log In"
@@ -135,6 +142,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   card: {
+    gap: spacing.xs,
+  },
+  fieldsGroup: {
     gap: spacing.xs,
   },
   eyebrow: {

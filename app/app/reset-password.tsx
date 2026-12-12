@@ -4,12 +4,14 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 
 import { apiClient, extractApiError } from "../src/api/client";
 import { Button, Card, PageScroll } from "../src/components/ui";
+import { useAndroidAutofillKey } from "../src/hooks/useAndroidAutofillKey";
 import { colors, radii, spacing } from "../src/theme/tokens";
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ uid?: string; token?: string }>();
   const hasConfirmParams = Boolean(params.uid && params.token);
+  const autofillKey = useAndroidAutofillKey();
 
   const [email, setEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -99,7 +101,7 @@ export default function ResetPasswordScreen() {
           ) : null}
 
           {hasConfirmParams ? (
-            <>
+            <View key={autofillKey} style={styles.fieldsGroup}>
               <TextInput
                 value={newPassword}
                 onChangeText={setNewPassword}
@@ -116,9 +118,9 @@ export default function ResetPasswordScreen() {
                 disabled={!newPassword}
                 onPress={() => void confirmReset()}
               />
-            </>
+            </View>
           ) : (
-            <>
+            <View key={autofillKey} style={styles.fieldsGroup}>
               <TextInput
                 value={email}
                 onChangeText={setEmail}
@@ -137,7 +139,7 @@ export default function ResetPasswordScreen() {
                 disabled={!email.trim()}
                 onPress={() => void requestReset()}
               />
-            </>
+            </View>
           )}
 
           <Button
@@ -161,6 +163,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   card: {
+    gap: spacing.sm,
+  },
+  fieldsGroup: {
     gap: spacing.sm,
   },
   title: {
