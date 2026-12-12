@@ -860,6 +860,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/organiser/rounds/{round_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Organiser Round */
+        patch: operations["competitions_organiser_api_update_organiser_round"];
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/plate-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plate Preview Endpoint */
+        get: operations["competitions_organiser_api_plate_preview_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/generate-plate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Plate Endpoint */
+        post: operations["competitions_organiser_api_generate_plate_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/pair-random/": {
         parameters: {
             query?: never;
@@ -3483,6 +3534,8 @@ export interface components {
             is_doubles: boolean;
             /** Is Plate */
             is_plate: boolean;
+            /** Parent Draw Slug */
+            parent_draw_slug?: string | null;
             /** Draw Format */
             draw_format: string;
             /** Draw Size */
@@ -3573,6 +3626,8 @@ export interface components {
             round_number: number;
             /** Round Name */
             round_name: string;
+            /** Round Deadline Date */
+            round_deadline_date?: string | null;
             /** Position In Round */
             position_in_round: number;
             /** Source Key */
@@ -4308,16 +4363,181 @@ export interface components {
             seed?: number | null;
             /** Is Bye */
             is_bye: boolean;
+            /**
+             * Is Pending Feeder
+             * @default false
+             */
+            is_pending_feeder: boolean;
+            /** Feeder Match Id */
+            feeder_match_id?: number | null;
             /** Members */
             members: components["schemas"]["OrganiserEntrantMemberOut"][];
         };
         /** OrganiserDrawMatchesOut */
         OrganiserDrawMatchesOut: {
             draw: components["schemas"]["OrganiserDrawMetaOut"];
+            /**
+             * Rounds
+             * @default []
+             */
+            rounds: components["schemas"]["OrganiserRoundOut"][];
             /** Entrants */
             entrants: components["schemas"]["OrganiserDrawEntrantOptionOut"][];
             /** Matches */
             matches: components["schemas"]["OrganiserMatchQueueItemOut"][];
+        };
+        /** OrganiserRoundOut */
+        OrganiserRoundOut: {
+            /** Id */
+            id: number;
+            /** Round Number */
+            round_number: number;
+            /** Name */
+            name: string;
+            /** Deadline Date */
+            deadline_date?: string | null;
+            /**
+             * Matches Count
+             * @default 0
+             */
+            matches_count: number;
+        };
+        /** OrganiserRoundUpdateOut */
+        OrganiserRoundUpdateOut: {
+            round: components["schemas"]["OrganiserRoundOut"];
+            /** Updated Round Ids */
+            updated_round_ids: number[];
+        };
+        /** OrganiserRoundUpdateIn */
+        OrganiserRoundUpdateIn: {
+            /** Deadline Date */
+            deadline_date?: string | null;
+            /**
+             * Clear Deadline Date
+             * @default false
+             */
+            clear_deadline_date: boolean;
+            /** Name */
+            name?: string | null;
+            /**
+             * Apply To Same Round Name
+             * @default false
+             */
+            apply_to_same_round_name: boolean;
+        };
+        /** OrganiserPlateCandidateOut */
+        OrganiserPlateCandidateOut: {
+            /** Slot Key */
+            slot_key: string;
+            /** Kind */
+            kind: string;
+            /** Source Round Number */
+            source_round_number: number;
+            /** Source Round Name */
+            source_round_name: string;
+            /** Main Match Id */
+            main_match_id: number;
+            /** Main Entrant Id */
+            main_entrant_id?: number | null;
+            /** Eligible Entrant Id */
+            eligible_entrant_id?: number | null;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Effective Grade
+             * @default
+             */
+            effective_grade: string;
+            /**
+             * Main Outcome Type
+             * @default
+             */
+            main_outcome_type: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * Default Included
+             * @default true
+             */
+            default_included: boolean;
+        };
+        /** OrganiserPlatePreviewOut */
+        OrganiserPlatePreviewOut: {
+            /** Main Draw Slug */
+            main_draw_slug: string;
+            /** Main Draw Name */
+            main_draw_name: string;
+            /** Existing Plate Slug */
+            existing_plate_slug?: string | null;
+            /** Existing Plate Name */
+            existing_plate_name?: string | null;
+            /**
+             * Existing Plate Matches Count
+             * @default 0
+             */
+            existing_plate_matches_count: number;
+            /**
+             * Existing Plate Has Played Matches
+             * @default false
+             */
+            existing_plate_has_played_matches: boolean;
+            /** Confirmed Count */
+            confirmed_count: number;
+            /** Conditional Either Count */
+            conditional_either_count: number;
+            /** Conditional Single Count */
+            conditional_single_count: number;
+            /** Projected Draw Size */
+            projected_draw_size: number;
+            /** Projected Byes Count */
+            projected_byes_count: number;
+            /** Active R1 Slots */
+            active_r1_slots: number;
+            /** Conditional Exceeds R1 Slots */
+            conditional_exceeds_r1_slots: boolean;
+            /** Candidates */
+            candidates: components["schemas"]["OrganiserPlateCandidateOut"][];
+        };
+        /** OrganiserGeneratePlateOut */
+        OrganiserGeneratePlateOut: {
+            /** Plate Draw Slug */
+            plate_draw_slug: string;
+            /** Plate Draw Name */
+            plate_draw_name: string;
+            /** Draw Size */
+            draw_size: number;
+            /** Entrants Placed */
+            entrants_placed: number;
+            /** Confirmed Count */
+            confirmed_count: number;
+            /** Conditional Count */
+            conditional_count: number;
+            /** Conditional In R1 Count */
+            conditional_in_r1_count: number;
+            /** Byes Count */
+            byes_count: number;
+            /** Rounds Created */
+            rounds_created: number;
+            /** Matches Created */
+            matches_created: number;
+        };
+        /** OrganiserGeneratePlateIn */
+        OrganiserGeneratePlateIn: {
+            /**
+             * Excluded Slot Keys
+             * @default []
+             */
+            excluded_slot_keys: string[];
+            /** Seed */
+            seed?: number | null;
+            /**
+             * Force Reset
+             * @default false
+             */
+            force_reset: boolean;
         };
         /** OrganiserPairDrawOut */
         OrganiserPairDrawOut: {
@@ -5785,6 +6005,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganiserDrawMatchesOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_update_organiser_round: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserRoundUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserRoundUpdateOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_plate_preview_endpoint: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserPlatePreviewOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_generate_plate_endpoint: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserGeneratePlateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserGeneratePlateOut"];
                 };
             };
         };

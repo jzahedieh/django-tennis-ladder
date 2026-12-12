@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,7 +14,6 @@ import {
 } from "react-native";
 
 import { apiClient, extractApiError } from "../../../src/api/client";
-import type { OrganiserRatingRowOut } from "../../../src/api/types";
 import { useAuth } from "../../../src/auth/AuthContext";
 import { canAccessBrooksideOrganiser } from "../../../src/auth/roles";
 import { DrawBuilderPanel } from "../../../src/components/organiser/DrawBuilderPanel";
@@ -83,6 +83,12 @@ export default function BrooksideOrganiserScreen() {
   );
   const [newNameText, setNewNameText] = useState("");
   const [newRulesetId, setNewRulesetId] = useState<number | null>(null);
+  const [newStartDate, setNewStartDate] = useState("");
+  const [newEndDate, setNewEndDate] = useState("");
+  const [newFinalsDate, setNewFinalsDate] = useState("");
+  const [startDateDraft, setStartDateDraft] = useState("");
+  const [endDateDraft, setEndDateDraft] = useState("");
+  const [finalsDateDraft, setFinalsDateDraft] = useState("");
   const [editionNotesDraft, setEditionNotesDraft] = useState("");
   const [notice, setNotice] = useState<{
     type: "ok" | "err";
@@ -161,6 +167,9 @@ export default function BrooksideOrganiserScreen() {
   useEffect(() => {
     if (workspace?.edition) {
       setEditionNotesDraft(workspace.edition.notes || "");
+      setStartDateDraft(workspace.edition.start_date || "");
+      setEndDateDraft(workspace.edition.end_date || "");
+      setFinalsDateDraft(workspace.edition.finals_date || "");
     }
   }, [workspace?.edition]);
 
@@ -182,6 +191,9 @@ export default function BrooksideOrganiserScreen() {
       status?: string;
       notes?: string;
       handicap_ruleset_id?: number | null;
+      start_date?: string | null;
+      end_date?: string | null;
+      finals_date?: string | null;
     }) => {
       if (!selectedYear) throw new Error("No edition selected.");
       const { data, error } = await apiClient.PATCH(
@@ -217,6 +229,9 @@ export default function BrooksideOrganiserScreen() {
           body: {
             year: yr,
             name: newNameText.trim() || null,
+            start_date: newStartDate.trim() || null,
+            end_date: newEndDate.trim() || null,
+            finals_date: newFinalsDate.trim() || null,
             status: "upcoming",
             is_public: false,
             handicap_ruleset_id: newRulesetId,
@@ -232,6 +247,9 @@ export default function BrooksideOrganiserScreen() {
     onSuccess: (res) => {
       setNewEditionOpen(false);
       setNewNameText("");
+      setNewStartDate("");
+      setNewEndDate("");
+      setNewFinalsDate("");
       setSelectedYear(res.year);
       setNotice({
         type: "ok",
@@ -504,6 +522,7 @@ export default function BrooksideOrganiserScreen() {
             <DrawBuilderPanel
               year={workspace.edition.year}
               competitionSlug={workspace.edition.competition_slug}
+              edition={workspace.edition}
               draws={workspace.draws}
               onWorkspaceChanged={refreshWorkspace}
               onOpenMixedRatings={() => {
@@ -673,6 +692,81 @@ export default function BrooksideOrganiserScreen() {
                   })}
                 </View>
 
+                <Text style={styles.settingLabel}>Tournament Dates</Text>
+                {Platform.OS === "web" ? (
+                  <View style={styles.datesRow}>
+                    <View style={styles.dateCol}>
+                      <Text style={styles.dateFieldLabel}>From</Text>
+                      <input
+                        type="date"
+                        value={startDateDraft}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setStartDateDraft(v);
+                          updateEditionMutation.mutate({ start_date: v || null });
+                        }}
+                        style={webDateInputStyle}
+                      />
+                    </View>
+                    <View style={styles.dateCol}>
+                      <Text style={styles.dateFieldLabel}>To</Text>
+                      <input
+                        type="date"
+                        value={endDateDraft}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setEndDateDraft(v);
+                          updateEditionMutation.mutate({ end_date: v || null });
+                        }}
+                        style={webDateInputStyle}
+                      />
+                    </View>
+                    <View style={styles.dateCol}>
+                      <Text style={styles.dateFieldLabel}>Finals Day</Text>
+                      <input
+                        type="date"
+                        value={finalsDateDraft}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setFinalsDateDraft(v);
+                          updateEditionMutation.mutate({ finals_date: v || null });
+                        }}
+                        style={webDateInputStyle}
+                      />
+                    </View>
+                  </View>
+                ) : (
+                  <View style={styles.datesRow}>
+                    <View style={styles.dateCol}>
+                      <Text style={styles.dateFieldLabel}>From</Text>
+                      <TextInput
+                        value={startDateDraft}
+                        onChangeText={setStartDateDraft}
+                        placeholder="YYYY-MM-DD"
+                        style={styles.notesInput}
+                      />
+                    </View>
+                    <View style={styles.dateCol}>
+                      <Text style={styles.dateFieldLabel}>To</Text>
+                      <TextInput
+                        value={endDateDraft}
+                        onChangeText={setEndDateDraft}
+                        placeholder="YYYY-MM-DD"
+                        style={styles.notesInput}
+                      />
+                    </View>
+                    <View style={styles.dateCol}>
+                      <Text style={styles.dateFieldLabel}>Finals Day</Text>
+                      <TextInput
+                        value={finalsDateDraft}
+                        onChangeText={setFinalsDateDraft}
+                        placeholder="YYYY-MM-DD"
+                        style={styles.notesInput}
+                      />
+                    </View>
+                  </View>
+                )}
+
                 <Text style={styles.settingLabel}>Edition Notes</Text>
                 <TextInput
                   value={editionNotesDraft}
@@ -682,12 +776,17 @@ export default function BrooksideOrganiserScreen() {
                   style={styles.notesInput}
                 />
                 <Button
-                  label="Save Notes"
+                  label="Save Notes & Dates"
                   size="sm"
                   variant="outline"
                   loading={updateEditionMutation.isPending}
                   onPress={() =>
-                    updateEditionMutation.mutate({ notes: editionNotesDraft })
+                    updateEditionMutation.mutate({
+                      notes: editionNotesDraft,
+                      start_date: startDateDraft.trim() || null,
+                      end_date: endDateDraft.trim() || null,
+                      finals_date: finalsDateDraft.trim() || null,
+                    })
                   }
                 />
               </View>
@@ -742,6 +841,64 @@ export default function BrooksideOrganiserScreen() {
                 placeholder={`Brookside ${newYearText || "2027"}`}
                 style={styles.notesInput}
               />
+
+              <Text style={styles.settingLabel}>Tournament Dates (optional)</Text>
+              <View style={styles.datesRow}>
+                <View style={styles.dateCol}>
+                  <Text style={styles.dateFieldLabel}>From</Text>
+                  {Platform.OS === "web" ? (
+                    <input
+                      type="date"
+                      value={newStartDate}
+                      onChange={(e) => setNewStartDate(e.target.value)}
+                      style={webDateInputStyle}
+                    />
+                  ) : (
+                    <TextInput
+                      value={newStartDate}
+                      onChangeText={setNewStartDate}
+                      placeholder="YYYY-MM-DD"
+                      style={styles.notesInput}
+                    />
+                  )}
+                </View>
+                <View style={styles.dateCol}>
+                  <Text style={styles.dateFieldLabel}>To</Text>
+                  {Platform.OS === "web" ? (
+                    <input
+                      type="date"
+                      value={newEndDate}
+                      onChange={(e) => setNewEndDate(e.target.value)}
+                      style={webDateInputStyle}
+                    />
+                  ) : (
+                    <TextInput
+                      value={newEndDate}
+                      onChangeText={setNewEndDate}
+                      placeholder="YYYY-MM-DD"
+                      style={styles.notesInput}
+                    />
+                  )}
+                </View>
+                <View style={styles.dateCol}>
+                  <Text style={styles.dateFieldLabel}>Finals Day</Text>
+                  {Platform.OS === "web" ? (
+                    <input
+                      type="date"
+                      value={newFinalsDate}
+                      onChange={(e) => setNewFinalsDate(e.target.value)}
+                      style={webDateInputStyle}
+                    />
+                  ) : (
+                    <TextInput
+                      value={newFinalsDate}
+                      onChangeText={setNewFinalsDate}
+                      placeholder="YYYY-MM-DD"
+                      style={styles.notesInput}
+                    />
+                  )}
+                </View>
+              </View>
 
               {rulesets.length > 0 ? (
                 <>
@@ -1028,4 +1185,32 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: 2,
   },
+  datesRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  dateCol: {
+    flex: 1,
+    minWidth: 118,
+    gap: 3,
+  },
+  dateFieldLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.textSecondary,
+  },
 });
+
+const webDateInputStyle: React.CSSProperties = {
+  boxSizing: "border-box",
+  width: "100%",
+  fontSize: 12,
+  fontWeight: 600,
+  padding: "5px 7px",
+  borderRadius: 6,
+  border: "1px solid #CBD5E1",
+  backgroundColor: "#F8FAFC",
+  color: "#0F172A",
+  fontFamily: "system-ui, -apple-system, sans-serif",
+};

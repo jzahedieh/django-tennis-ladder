@@ -58,12 +58,17 @@ def serialize_draw_entrant(
                 "individual_grade": indiv_grade,
             }
         )
+    is_pending = bool(
+        ent.feeder_match_id is not None and not ent.is_bye and len(members_out) == 0
+    )
     return {
         "id": ent.id,
         "display_label": format_entrant_label(ent, authenticated=True),
         "effective_grade": ent.effective_grade,
         "seed": ent.seed,
         "is_bye": bool(ent.is_bye),
+        "is_pending_feeder": is_pending,
+        "feeder_match_id": ent.feeder_match_id,
         "members": members_out,
     }
 
@@ -467,7 +472,11 @@ def generate_knockout_bracket(
                 f"Need at least 2 ready entrants in '{draw.name}' to generate a bracket (found {len(ready)})."
             )
 
+        preserved_deadlines: dict[str, object] = {}
         if existing_matches or draw.rounds.exists():
+            for rnd in draw.rounds.all():
+                if rnd.deadline_date:
+                    preserved_deadlines[rnd.name] = rnd.deadline_date
             draw.matches.all().delete()
             draw.rounds.all().delete()
             draw.entrants.filter(is_bye=True).delete()
@@ -514,12 +523,18 @@ def generate_knockout_bracket(
 
         rounds_created: list[Round] = []
         matches_by_round: list[list[TournamentMatch]] = []
+        finals_default = draw.edition.finals_date
 
         for rn in range(1, total_rounds + 1):
+            r_name = _knockout_round_name(total_rounds - rn, rn)
+            r_deadline = preserved_deadlines.get(r_name)
+            if r_deadline is None and total_rounds - rn == 0:
+                r_deadline = finals_default
             r_obj = Round.objects.create(
                 draw=draw,
                 round_number=rn,
-                name=_knockout_round_name(total_rounds - rn, rn),
+                name=r_name,
+                deadline_date=r_deadline,
             )
             rounds_created.append(r_obj)
             match_count = draw_size // (2**rn)

@@ -697,6 +697,7 @@ class OrganiserMatchQueueItemOut(Schema):
     draw_name: str
     round_number: int
     round_name: str
+    round_deadline_date: datetime.date | None = None
     position_in_round: int
     source_key: str
     entrant_a_id: int | None = None
@@ -729,6 +730,7 @@ class OrganiserDrawMetaOut(Schema):
     gender_category: str
     is_doubles: bool
     is_plate: bool
+    parent_draw_slug: str | None = None
     draw_format: str
     draw_size: int | None = None
     entrants_count: int
@@ -1006,11 +1008,34 @@ class OrganiserDrawEntrantOptionOut(Schema):
     effective_grade: str = ""
     seed: int | None = None
     is_bye: bool
+    is_pending_feeder: bool = False
+    feeder_match_id: int | None = None
     members: list[OrganiserEntrantMemberOut]
+
+
+class OrganiserRoundOut(Schema):
+    id: int
+    round_number: int
+    name: str
+    deadline_date: datetime.date | None = None
+    matches_count: int = 0
+
+
+class OrganiserRoundUpdateIn(Schema):
+    deadline_date: datetime.date | None = None
+    clear_deadline_date: bool = False
+    name: str | None = None
+    apply_to_same_round_name: bool = False
+
+
+class OrganiserRoundUpdateOut(Schema):
+    round: OrganiserRoundOut
+    updated_round_ids: list[int]
 
 
 class OrganiserDrawMatchesOut(Schema):
     draw: OrganiserDrawMetaOut
+    rounds: list[OrganiserRoundOut] = []
     entrants: list[OrganiserDrawEntrantOptionOut]
     matches: list[OrganiserMatchQueueItemOut]
 
@@ -1048,6 +1073,57 @@ class OrganiserGenerateBracketOut(Schema):
     draw_slug: str
     draw_size: int
     entrants_placed: int
+    byes_count: int
+    rounds_created: int
+    matches_created: int
+
+
+class OrganiserPlateCandidateOut(Schema):
+    slot_key: str
+    kind: str
+    source_round_number: int
+    source_round_name: str
+    main_match_id: int
+    main_entrant_id: int | None = None
+    eligible_entrant_id: int | None = None
+    display_label: str
+    effective_grade: str = ""
+    main_outcome_type: str = ""
+    detail: str = ""
+    default_included: bool = True
+
+
+class OrganiserPlatePreviewOut(Schema):
+    main_draw_slug: str
+    main_draw_name: str
+    existing_plate_slug: str | None = None
+    existing_plate_name: str | None = None
+    existing_plate_matches_count: int = 0
+    existing_plate_has_played_matches: bool = False
+    confirmed_count: int
+    conditional_either_count: int
+    conditional_single_count: int
+    projected_draw_size: int
+    projected_byes_count: int
+    active_r1_slots: int
+    conditional_exceeds_r1_slots: bool
+    candidates: list[OrganiserPlateCandidateOut]
+
+
+class OrganiserGeneratePlateIn(Schema):
+    excluded_slot_keys: list[str] = []
+    seed: int | None = None
+    force_reset: bool = False
+
+
+class OrganiserGeneratePlateOut(Schema):
+    plate_draw_slug: str
+    plate_draw_name: str
+    draw_size: int
+    entrants_placed: int
+    confirmed_count: int
+    conditional_count: int
+    conditional_in_r1_count: int
     byes_count: int
     rounds_created: int
     matches_created: int

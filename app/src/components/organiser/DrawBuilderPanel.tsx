@@ -1,13 +1,24 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 import { apiClient, extractApiError } from "../../api/client";
 import type {
+  CompetitionEditionSummaryOut,
   OrganiserDrawEntrantOptionOut,
   OrganiserDrawMetaOut,
+  OrganiserPlateCandidateOut,
+  OrganiserRoundOut,
 } from "../../api/types";
 import { BROOKSIDE_THEME } from "../../theme/competitionThemes";
 import { colors, radii, spacing } from "../../theme/tokens";
@@ -38,22 +49,31 @@ function nextPowerOfTwo(n: number): number {
 export function DrawBuilderPanel({
   year,
   competitionSlug,
+  edition,
   draws,
   onWorkspaceChanged,
   onOpenMixedRatings,
 }: {
   year: number;
   competitionSlug: string;
+  edition: CompetitionEditionSummaryOut;
   draws: OrganiserDrawMetaOut[];
   onWorkspaceChanged: () => void;
   onOpenMixedRatings: () => void;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [selectedDrawSlug, setSelectedDrawSlug] = useState<string>(() =>
     pickDefaultDrawSlug(draws)
   );
   const [selectedUnpairedIds, setSelectedUnpairedIds] = useState<number[]>([]);
   const [ignoreUnpaired, setIgnoreUnpaired] = useState<boolean>(false);
+  const [excludedPlateKeys, setExcludedPlateKeys] = useState<
+    Record<string, boolean>
+  >({});
+  const [roundDateDrafts, setRoundDateDrafts] = useState<
+    Record<number, string>
+  >({});
   const [notice, setNotice] = useState<{
     type: "ok" | "err";
     text: string;
@@ -62,6 +82,8 @@ export function DrawBuilderPanel({
   useEffect(() => {
     setSelectedUnpairedIds([]);
     setIgnoreUnpaired(false);
+    setExcludedPlateKeys({});
+    setRoundDateDrafts({});
     if (draws.length > 0 && !draws.some((d) => d.slug === selectedDrawSlug)) {
       setSelectedDrawSlug(pickDefaultDrawSlug(draws));
     }
@@ -85,8 +107,30 @@ export function DrawBuilderPanel({
   });
 
   const drawMeta = drawQuery.data?.draw;
+  const rounds: OrganiserRoundOut[] = drawQuery.data?.rounds ?? [];
   const entrants = drawQuery.data?.entrants ?? [];
   const matches = drawQuery.data?.matches ?? [];
+
+  const hasMatches = matches.length > 0;
+
+  const platePreviewQuery = useQuery({
+    queryKey: ["organiser-plate-preview", year, selectedDrawSlug],
+    enabled: Boolean(drawMeta && !drawMeta.is_plate && hasMatches),
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET(
+        "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/plate-preview/",
+        {
+          params: { path: { year, draw_slug: selectedDrawSlug } },
+        }
+      );
+      if (error || !data) {
+        throw new Error(
+          extractApiError(error, "Could not load Plate draw preview.")
+        );
+      }
+      return data;
+    },
+  });
 
   const nonByeEntrants = useMemo(
     () => entrants.filter((e) => !e.is_bye),
@@ -114,7 +158,6 @@ export function DrawBuilderPanel({
     return { men, women, unknown };
   }, [unpairedEntrants]);
 
-  const hasMatches = matches.length > 0;
   const hasPlayedMatches = useMemo(
     () =>
       matches.some(
@@ -126,6 +169,97 @@ export function DrawBuilderPanel({
       ),
     [matches]
   );
+
+  const updateRoundMutation = useMutation({
+    mutationFn: async ({
+      roundId,
+      deadlineDate,
+      applyToAll,
+    }: {
+      roundId: number;
+      deadlineDate: string;
+      applyToAll?: boolean;
+    }) => {
+      const trimmed = deadlineDate.trim();
+      const { data, error } = await apiClient.PATCH(
+        "/v1/competitions/organiser/rounds/{round_id}/",
+        {
+          params: { path: { round_id: roundId } },
+          body: trimmed
+            ? {
+                deadline_date: trimmed,
+                clear_deadline_date: false,
+                apply_to_same_round_name: Boolean(applyToAll),
+              }
+            : {
+                clear_deadline_date: true,
+                apply_to_same_round_name: Boolean(applyToAll),
+              },
+        }
+      );
+      if (error || !data) {
+        throw new Error(
+          extractApiError(error, "Could not update round deadline.")
+        );
+      }
+      return data;
+    },
+    onSuccess: (res) => {
+      const n = res.updated_round_ids.length;
+      const dateTxt = res.round.deadline_date || "cleared";
+      setNotice({
+        type: "ok",
+        text:
+          n > 1
+            ? `${res.round.name} play-by date (${dateTxt}) applied to ${n} draws.`
+            : `${res.round.name} play-by date set to ${dateTxt}.`,
+      });
+      void drawQuery.refetch();
+      void queryClient.invalidateQueries({ queryKey: ["competition-draw"] });
+      onWorkspaceChanged();
+    },
+    onError: (err: Error) => {
+      setNotice({ type: "err", text: err.message });
+    },
+  });
+
+  const generatePlateMutation = useMutation({
+    mutationFn: async (forceReset: boolean) => {
+      const excluded = Object.entries(excludedPlateKeys)
+        .filter(([, v]) => v)
+        .map(([k]) => k);
+      const { data, error } = await apiClient.POST(
+        "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/generate-plate/",
+        {
+          params: { path: { year, draw_slug: selectedDrawSlug } },
+          body: {
+            excluded_slot_keys: excluded,
+            force_reset: forceReset,
+          },
+        }
+      );
+      if (error || !data) {
+        throw new Error(
+          extractApiError(error, "Could not generate Plate draw.")
+        );
+      }
+      return data;
+    },
+    onSuccess: (res) => {
+      setNotice({
+        type: "ok",
+        text: `Generated ${res.plate_draw_name} (${res.draw_size}-draw: ${res.confirmed_count} confirmed, ${res.conditional_count} pending feeder(s) in R1, ${res.byes_count} BYEs).`,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["organiser-plate-preview", year, selectedDrawSlug],
+      });
+      onWorkspaceChanged();
+      setSelectedDrawSlug(res.plate_draw_slug);
+    },
+    onError: (err: Error) => {
+      setNotice({ type: "err", text: err.message });
+    },
+  });
 
   const randomPairMutation = useMutation({
     mutationFn: async (resetExisting: boolean) => {
@@ -365,8 +499,22 @@ export function DrawBuilderPanel({
         <LoadingState label="Loading draw entrants..." />
       ) : (
         <>
-          {/* Doubles & Mixed Partner Pairing Card */}
-          {drawMeta.is_doubles ? (
+          {drawMeta.is_plate && drawMeta.parent_draw_slug ? (
+            <View style={styles.parentNavRow}>
+              <Badge label="PLATE DRAW" variant="amber" />
+              <Pressable
+                onPress={() => setSelectedDrawSlug(drawMeta.parent_draw_slug!)}
+                style={styles.backToMainBtn}
+              >
+                <Text style={styles.backToMainText}>
+                  ← Open Main Draw ({drawMeta.parent_draw_slug})
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {/* Doubles & Mixed Partner Pairing Card (Main draws only) */}
+          {drawMeta.is_doubles && !drawMeta.is_plate ? (
             <Card style={styles.panelCard}>
               <View style={styles.headerRow}>
                 <View style={{ flex: 1, gap: 4 }}>
@@ -775,7 +923,424 @@ export function DrawBuilderPanel({
                 />
               ) : null}
             </View>
+
+            {/* Round Play-By Dates Schedule Table */}
+            {rounds.length > 0 ? (
+              <View style={styles.sectionBlock}>
+                <View style={styles.scheduleHeaderRow}>
+                  <Text style={styles.sectionHeading}>
+                    Round Play-By Dates
+                  </Text>
+                  {edition.start_date ||
+                  edition.end_date ||
+                  edition.finals_date ? (
+                    <Text style={styles.windowHint}>
+                      Window: {edition.start_date || "?"} →{" "}
+                      {edition.end_date || "?"}
+                      {edition.finals_date
+                        ? ` · Finals: ${edition.finals_date}`
+                        : ""}
+                    </Text>
+                  ) : null}
+                </View>
+
+                {Platform.OS === "web" ? (
+                  <div style={compactTableBoxStyle}>
+                    <table style={compactTableStyle}>
+                      <thead>
+                        <tr style={compactTheadRowStyle}>
+                          <th style={compactThStyle}>Round</th>
+                          <th style={{ ...compactThStyle, width: 72, textAlign: "center" }}>
+                            Matches
+                          </th>
+                          <th style={{ ...compactThStyle, width: 158 }}>
+                            Play By
+                          </th>
+                          <th style={{ ...compactThStyle, width: 150 }} />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rounds.map((r, idx) => {
+                          const dateVal =
+                            roundDateDrafts[r.id] ?? r.deadline_date ?? "";
+                          return (
+                            <tr
+                              key={r.id}
+                              style={{
+                                backgroundColor:
+                                  idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF",
+                                borderBottom: "1px solid #E2E8F0",
+                              }}
+                            >
+                              <td style={{ ...compactTdStyle, fontWeight: 700, color: "#0F172A" }}>
+                                {r.name}
+                              </td>
+                              <td style={{ ...compactTdStyle, textAlign: "center", color: "#475569" }}>
+                                {r.matches_count}
+                              </td>
+                              <td style={compactTdStyle}>
+                                <input
+                                  type="date"
+                                  value={dateVal}
+                                  disabled={updateRoundMutation.isPending}
+                                  onChange={(e) => {
+                                    const v = e.target.value;
+                                    setRoundDateDrafts((prev) => ({
+                                      ...prev,
+                                      [r.id]: v,
+                                    }));
+                                    updateRoundMutation.mutate({
+                                      roundId: r.id,
+                                      deadlineDate: v,
+                                    });
+                                  }}
+                                  style={scheduleDateInputStyle}
+                                />
+                              </td>
+                              <td style={{ ...compactTdStyle, textAlign: "right" }}>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    !dateVal || updateRoundMutation.isPending
+                                  }
+                                  onClick={() =>
+                                    updateRoundMutation.mutate({
+                                      roundId: r.id,
+                                      deadlineDate: dateVal,
+                                      applyToAll: true,
+                                    })
+                                  }
+                                  style={{
+                                    ...miniTableBtnStyle,
+                                    opacity: !dateVal ? 0.45 : 1,
+                                    cursor: !dateVal ? "default" : "pointer",
+                                  }}
+                                >
+                                  Apply to all{" "}
+                                  {drawMeta.is_plate ? "Plate" : "Main"}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <View style={styles.list}>
+                    {rounds.map((r) => {
+                      const dateVal =
+                        roundDateDrafts[r.id] ?? r.deadline_date ?? "";
+                      return (
+                        <View key={r.id} style={styles.pairedRow}>
+                          <Text style={styles.pairedTitle}>{r.name}</Text>
+                          <TextInput
+                            value={dateVal}
+                            onChangeText={(txt) =>
+                              setRoundDateDrafts((prev) => ({
+                                ...prev,
+                                [r.id]: txt,
+                              }))
+                            }
+                            onBlur={() =>
+                              updateRoundMutation.mutate({
+                                roundId: r.id,
+                                deadlineDate: dateVal,
+                              })
+                            }
+                            placeholder="YYYY-MM-DD"
+                            style={styles.nativeDateInput}
+                          />
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            ) : null}
           </Card>
+
+          {/* Plate Draw Builder Card (Main draws with bracket matches) */}
+          {!drawMeta.is_plate && hasMatches ? (
+            <Card style={styles.panelCard}>
+              <View style={styles.headerRow}>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={styles.panelTitle}>
+                    Plate Draw — {drawMeta.name} Plate
+                  </Text>
+                  <Text style={styles.panelSub}>
+                    Auto-builds Plate from Main R1 losers plus R1 BYE recipients
+                    if they lose their R2 first match. Unplayed feeders show as{" "}
+                    “X or Y” or “X (if loses R2)” in Plate Round 1 and resolve
+                    live when Main results come in.
+                  </Text>
+                </View>
+              </View>
+
+              {platePreviewQuery.isLoading ? (
+                <LoadingState label="Checking Plate qualifiers & feeder matches..." />
+              ) : platePreviewQuery.error ? (
+                <Text style={{ color: colors.danger, fontSize: 13 }}>
+                  {(platePreviewQuery.error as Error).message}
+                </Text>
+              ) : platePreviewQuery.data ? (() => {
+                const pv = platePreviewQuery.data;
+                const includedCount = pv.candidates.filter(
+                  (c: OrganiserPlateCandidateOut) => !excludedPlateKeys[c.slot_key]
+                ).length;
+                return (
+                  <>
+                    <View style={styles.kpiRow}>
+                      <Badge
+                        label={`${pv.confirmed_count} Confirmed`}
+                        variant="green"
+                      />
+                      {pv.conditional_either_count > 0 ? (
+                        <Badge
+                          label={`${pv.conditional_either_count} "X or Y"`}
+                          variant="amber"
+                        />
+                      ) : null}
+                      {pv.conditional_single_count > 0 ? (
+                        <Badge
+                          label={`${pv.conditional_single_count} "If Loses R2"`}
+                          variant="blue"
+                        />
+                      ) : null}
+                      <Badge
+                        label={
+                          pv.projected_draw_size >= 2
+                            ? `${pv.projected_draw_size}-Draw (${pv.projected_byes_count} BYEs)`
+                            : "Need ≥ 2 Entrants"
+                        }
+                        variant="navy"
+                      />
+                    </View>
+
+                    {pv.conditional_exceeds_r1_slots ? (
+                      <View style={styles.warnBanner}>
+                        <Text style={styles.warnText}>
+                          More conditional feeder slots (
+                          {pv.conditional_either_count +
+                            pv.conditional_single_count}
+                          ) than active Plate Round 1 slots ({pv.active_r1_slots}
+                          ). Wait for more Main R1 results or uncheck dropouts so
+                          conditional slots don’t sit on R1 BYEs.
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {Platform.OS === "web" && pv.candidates.length > 0 ? (
+                      <div style={{ ...compactTableBoxStyle, maxHeight: 340, overflowY: "auto" }}>
+                        <table style={compactTableStyle}>
+                          <thead>
+                            <tr style={compactTheadRowStyle}>
+                              <th style={{ ...compactThStyle, width: 34, textAlign: "center" }}>
+                                In
+                              </th>
+                              <th style={compactThStyle}>Plate Entrant / Slot</th>
+                              <th style={compactThStyle}>Main Draw Source</th>
+                              <th style={{ ...compactThStyle, width: 58, textAlign: "center" }}>
+                                Grade
+                              </th>
+                              <th style={{ ...compactThStyle, width: 108 }}>
+                                Status
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {pv.candidates.map((c, idx) => {
+                              const included = !excludedPlateKeys[c.slot_key];
+                              const isWo = c.main_outcome_type === "walkover";
+                              const badgeBg =
+                                c.kind === "confirmed"
+                                  ? "#DCFCE7"
+                                  : c.kind === "conditional_single"
+                                  ? "#DBEAFE"
+                                  : "#FEF3C7";
+                              const badgeFg =
+                                c.kind === "confirmed"
+                                  ? "#166534"
+                                  : c.kind === "conditional_single"
+                                  ? "#1E40AF"
+                                  : "#92400E";
+                              const statusTxt =
+                                c.kind === "confirmed"
+                                  ? "Confirmed"
+                                  : c.kind === "conditional_single"
+                                  ? "If loses R2"
+                                  : "Pending match";
+                              return (
+                                <tr
+                                  key={c.slot_key}
+                                  style={{
+                                    backgroundColor:
+                                      idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF",
+                                    borderBottom: "1px solid #E2E8F0",
+                                    opacity: included ? 1 : 0.45,
+                                  }}
+                                >
+                                  <td style={{ ...compactTdStyle, textAlign: "center" }}>
+                                    <input
+                                      type="checkbox"
+                                      checked={included}
+                                      onChange={(e) =>
+                                        setExcludedPlateKeys((prev) => ({
+                                          ...prev,
+                                          [c.slot_key]: !e.target.checked,
+                                        }))
+                                      }
+                                    />
+                                  </td>
+                                  <td style={{ ...compactTdStyle, fontWeight: 700, color: "#0F172A" }}>
+                                    {c.display_label}
+                                  </td>
+                                  <td style={{ ...compactTdStyle, color: "#475569" }}>
+                                    {c.detail}
+                                    {isWo ? (
+                                      <span
+                                        style={{
+                                          marginLeft: 6,
+                                          fontSize: 10,
+                                          fontWeight: 800,
+                                          padding: "1px 5px",
+                                          borderRadius: 4,
+                                          backgroundColor: "#FEF3C7",
+                                          color: "#92400E",
+                                        }}
+                                      >
+                                        WO
+                                      </span>
+                                    ) : null}
+                                  </td>
+                                  <td style={{ ...compactTdStyle, textAlign: "center", fontWeight: 700 }}>
+                                    {c.effective_grade || "—"}
+                                  </td>
+                                  <td style={compactTdStyle}>
+                                    <span
+                                      style={{
+                                        display: "inline-block",
+                                        padding: "2px 6px",
+                                        borderRadius: 4,
+                                        fontSize: 11,
+                                        fontWeight: 700,
+                                        backgroundColor: badgeBg,
+                                        color: badgeFg,
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      {statusTxt}
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : null}
+
+                    <View style={styles.actionRow}>
+                      {!pv.existing_plate_slug ||
+                      pv.existing_plate_matches_count === 0 ? (
+                        <Button
+                          label={`Generate Plate Draw (${includedCount})`}
+                          size="sm"
+                          disabled={includedCount < 2}
+                          loading={generatePlateMutation.isPending}
+                          onPress={() => generatePlateMutation.mutate(false)}
+                        />
+                      ) : !pv.existing_plate_has_played_matches ? (
+                        <Button
+                          label={`Regenerate Unplayed Plate (${includedCount})`}
+                          size="sm"
+                          variant="outline"
+                          disabled={includedCount < 2}
+                          loading={generatePlateMutation.isPending}
+                          onPress={() => generatePlateMutation.mutate(true)}
+                        />
+                      ) : (
+                        <Badge
+                          label="Plate has played results — bracket locked"
+                          variant="amber"
+                        />
+                      )}
+
+                      {pv.existing_plate_slug ? (
+                        <Button
+                          label={`Open ${pv.existing_plate_name || "Plate Draw"} →`}
+                          size="sm"
+                          variant="secondary"
+                          onPress={() =>
+                            setSelectedDrawSlug(pv.existing_plate_slug!)
+                          }
+                        />
+                      ) : null}
+                    </View>
+                  </>
+                );
+              })() : null}
+            </Card>
+          ) : null}
+
+          {/* Plate Entrants & Feeder Status Table (when viewing a Plate draw) */}
+          {drawMeta.is_plate && nonByeEntrants.length > 0 && Platform.OS === "web" ? (
+            <Card style={styles.panelCard}>
+              <Text style={styles.panelTitle}>
+                Plate Entrants &amp; Feeders ({nonByeEntrants.length})
+              </Text>
+              <div style={compactTableBoxStyle}>
+                <table style={compactTableStyle}>
+                  <thead>
+                    <tr style={compactTheadRowStyle}>
+                      <th style={compactThStyle}>Plate Slot / Entrant</th>
+                      <th style={{ ...compactThStyle, width: 64, textAlign: "center" }}>
+                        Grade
+                      </th>
+                      <th style={{ ...compactThStyle, width: 120 }}>Feeder</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {nonByeEntrants.map((ent, idx) => (
+                      <tr
+                        key={ent.id}
+                        style={{
+                          backgroundColor: idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF",
+                          borderBottom: "1px solid #E2E8F0",
+                        }}
+                      >
+                        <td style={{ ...compactTdStyle, fontWeight: 700, color: "#0F172A" }}>
+                          {ent.display_label}
+                        </td>
+                        <td style={{ ...compactTdStyle, textAlign: "center", fontWeight: 700 }}>
+                          {ent.effective_grade || "—"}
+                        </td>
+                        <td style={compactTdStyle}>
+                          <span
+                            style={{
+                              display: "inline-block",
+                              padding: "2px 6px",
+                              borderRadius: 4,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              backgroundColor: ent.is_pending_feeder
+                                ? "#FEF3C7"
+                                : "#DCFCE7",
+                              color: ent.is_pending_feeder
+                                ? "#92400E"
+                                : "#166534",
+                            }}
+                          >
+                            {ent.is_pending_feeder ? "Pending Main" : "Confirmed"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ) : null}
         </>
       )}
     </View>
@@ -991,4 +1556,103 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.text,
   },
+  parentNavRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  backToMainBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+  backToMainText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.navy,
+  },
+  scheduleHeaderRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  windowHint: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textMuted,
+  },
+  nativeDateInput: {
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    fontSize: 12,
+    minWidth: 112,
+    backgroundColor: colors.surface,
+    color: colors.text,
+  },
 });
+
+const compactTableBoxStyle: React.CSSProperties = {
+  overflowX: "auto",
+  width: "100%",
+  border: "1px solid #E2E8F0",
+  borderRadius: 6,
+};
+
+const compactTableStyle: React.CSSProperties = {
+  width: "100%",
+  borderCollapse: "collapse",
+  fontSize: 12,
+  fontFamily: "system-ui, -apple-system, sans-serif",
+};
+
+const compactTheadRowStyle: React.CSSProperties = {
+  backgroundColor: "#F1F5F9",
+  borderBottom: "2px solid #CBD5E1",
+};
+
+const compactThStyle: React.CSSProperties = {
+  textAlign: "left",
+  padding: "6px 8px",
+  fontSize: 11,
+  fontWeight: 800,
+  color: "#475569",
+  textTransform: "uppercase",
+  whiteSpace: "nowrap",
+};
+
+const compactTdStyle: React.CSSProperties = {
+  padding: "4px 8px",
+  verticalAlign: "middle",
+};
+
+const scheduleDateInputStyle: React.CSSProperties = {
+  boxSizing: "border-box",
+  width: "100%",
+  fontSize: 12,
+  fontWeight: 600,
+  padding: "3px 6px",
+  borderRadius: 4,
+  border: "1px solid #CBD5E1",
+  backgroundColor: "#FFFFFF",
+  color: "#0F172A",
+  fontFamily: "system-ui, -apple-system, sans-serif",
+};
+
+const miniTableBtnStyle: React.CSSProperties = {
+  fontSize: 11,
+  fontWeight: 700,
+  padding: "3px 8px",
+  borderRadius: 4,
+  border: "1px solid #CBD5E1",
+  backgroundColor: "#FFFFFF",
+  color: "#1E293B",
+  whiteSpace: "nowrap",
+};

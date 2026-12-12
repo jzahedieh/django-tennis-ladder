@@ -292,9 +292,11 @@ export function MatchesSheetPanel({
                 const draft = getDraft(m);
                 const isBye = m.outcome_type === "bye";
                 const canPickWinner =
-                  !isBye && Boolean(m.entrant_a_id || m.entrant_b_id);
+                  !isBye &&
+                  !m.awaiting_feeder &&
+                  Boolean(m.entrant_a_id && m.entrant_b_id);
                 const isEven = idx % 2 === 1;
-                const needsWin = !isBye && draft.winnerId === null;
+                const needsWin = !isBye && !m.awaiting_feeder && draft.winnerId === null;
 
                 return (
                   <tr
@@ -307,8 +309,20 @@ export function MatchesSheetPanel({
                     <td style={{ ...tdStyle, fontWeight: 700, color: "#0F172A", whiteSpace: "nowrap" }}>
                       {m.draw_name}
                     </td>
-                    <td style={{ ...tdStyle, color: "#475569", whiteSpace: "nowrap" }}>
-                      {m.round_name}
+                    <td
+                      style={{ ...tdStyle, color: "#475569", whiteSpace: "nowrap" }}
+                      title={
+                        m.round_deadline_date
+                          ? `Play by ${m.round_deadline_date}`
+                          : undefined
+                      }
+                    >
+                      <div>{m.round_name}</div>
+                      {m.round_deadline_date ? (
+                        <div style={{ fontSize: 10, color: "#64748B", fontWeight: 600 }}>
+                          by {m.round_deadline_date}
+                        </div>
+                      ) : null}
                     </td>
                     <td
                       style={{
@@ -372,7 +386,11 @@ export function MatchesSheetPanel({
                           }}
                         >
                           <option value="">
-                            {canPickWinner ? "— Pick winner —" : "TBD"}
+                            {m.awaiting_feeder
+                              ? "— Awaiting feeder —"
+                              : canPickWinner
+                              ? "— Pick winner —"
+                              : "TBD"}
                           </option>
                           {m.entrant_a_id ? (
                             <option value={String(m.entrant_a_id)}>

@@ -746,6 +746,10 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
         .prefetch_related(
             "rounds",
             "entrants__members__competitor__ladder_player",
+            "entrants__feeder_match__round",
+            "entrants__feeder_match__entrant_a__members__competitor",
+            "entrants__feeder_match__entrant_b__members__competitor",
+            "entrants__feeder_eligible_entrant__members__competitor",
             "matches__round",
         ),
         key=draw_sort_key,
@@ -1067,6 +1071,9 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
                 "gender_category": draw.gender_category,
                 "is_doubles": bool(draw.is_doubles),
                 "is_plate": bool(draw.is_plate),
+                "parent_draw_slug": (
+                    draw.parent_draw.slug if draw.parent_draw_id else None
+                ),
                 "draw_format": draw.draw_format,
                 "draw_size": draw.draw_size,
                 "entrants_count": sum(1 for e in draw_entrants if not e.is_bye),
@@ -1078,6 +1085,8 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
             if ent.is_bye:
                 continue
             members = sorted(ent.members.all(), key=lambda m: (m.slot, m.id or 0))
+            if ent.feeder_match_id is not None and not members:
+                continue
             eff_norm = normalize_historical_grade(ent.effective_grade)
             issues: list[str] = []
 
@@ -1207,7 +1216,24 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
             if not missing_winner and not missing_score:
                 continue
 
-            awaiting_feeder = bool(m.entrant_a_id is None or m.entrant_b_id is None)
+            a_pending = bool(
+                ent_a
+                and ent_a.feeder_match_id is not None
+                and not ent_a.is_bye
+                and not list(ent_a.members.all())
+            )
+            b_pending = bool(
+                ent_b
+                and ent_b.feeder_match_id is not None
+                and not ent_b.is_bye
+                and not list(ent_b.members.all())
+            )
+            awaiting_feeder = bool(
+                m.entrant_a_id is None
+                or m.entrant_b_id is None
+                or a_pending
+                or b_pending
+            )
             matches_queue.append(
                 {
                     "match_id": m.id,
@@ -1216,6 +1242,7 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
                     "draw_name": draw.name,
                     "round_number": m.round.round_number,
                     "round_name": m.round.name,
+                    "round_deadline_date": m.round.deadline_date,
                     "position_in_round": m.position_in_round,
                     "source_key": m.source_key,
                     "entrant_a_id": m.entrant_a_id,

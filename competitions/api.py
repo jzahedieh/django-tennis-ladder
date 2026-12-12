@@ -461,14 +461,22 @@ def draw_graph(request, slug: str, year: int, draw_slug: str):
             "rounds",
             Prefetch(
                 "entrants",
-                queryset=DrawEntrant.objects.prefetch_related(
+                queryset=DrawEntrant.objects.select_related(
+                    "feeder_match__round",
+                    "feeder_eligible_entrant",
+                )
+                .prefetch_related(
                     Prefetch(
                         "members",
                         queryset=DrawEntrantMember.objects.select_related(
                             "competitor__ladder_player"
                         ),
-                    )
-                ).order_by("seed", "id"),
+                    ),
+                    "feeder_match__entrant_a__members__competitor",
+                    "feeder_match__entrant_b__members__competitor",
+                    "feeder_eligible_entrant__members__competitor",
+                )
+                .order_by("seed", "id"),
             ),
             Prefetch(
                 "matches",

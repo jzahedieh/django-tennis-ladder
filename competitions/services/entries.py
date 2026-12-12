@@ -1030,6 +1030,9 @@ def sync_draw_entrant_grades_for_edition(
 
     updated = 0
     for ent in entrants_qs:
+        members_list = list(ent.members.all())
+        if ent.feeder_match_id is not None and not members_list:
+            continue
         draw = ent.draw
         if draw.gender_category not in {
             Draw.GenderCategory.MEN,
@@ -1039,7 +1042,7 @@ def sync_draw_entrant_grades_for_edition(
             continue
         cids = [
             m.competitor_id
-            for m in sorted(ent.members.all(), key=lambda x: x.slot)
+            for m in sorted(members_list, key=lambda x: x.slot)
             if m.competitor_id is not None
         ]
         if competitor_ids is not None or mixed_pair is not None:
@@ -1451,22 +1454,56 @@ def search_organiser_people(query: str, limit: int = 15) -> list[dict]:
 
 def propagate_match_winner(match_obj: TournamentMatch) -> list[int]:
     """
-    Propagate match_obj.winner into downstream source_match_a / source_match_b slots
-    and update Final champion_entrant / runner_up_entrant when applicable.
-    Returns list of updated downstream match IDs.
+    Propagate match_obj.winner into downstream source_match_a / source_match_b slots,
+    update Final champion_entrant / runner_up_entrant when applicable, and resolve
+    any linked Plate feeder slots for Main Draw matches.
+    Returns list of updated downstream / plate match IDs.
     """
     updated_match_ids: list[int] = []
     if match_obj.winner_id is not None:
-        for next_m in TournamentMatch.objects.filter(source_match_a=match_obj):
+        winner_ent = DrawEntrant.objects.filter(pk=match_obj.winner_id).first()
+        for next_m in TournamentMatch.objects.filter(source_match_a=match_obj).select_related(
+            "entrant_b", "round", "draw"
+        ):
             if next_m.entrant_a_id != match_obj.winner_id:
                 next_m.entrant_a_id = match_obj.winner_id
-                next_m.save(update_fields=["entrant_a"])
+                update_cols = ["entrant_a"]
+                if (
+                    winner_ent is not None
+                    and not winner_ent.is_bye
+                    and next_m.entrant_b is not None
+                    and next_m.entrant_b.is_bye
+                    and next_m.winner_id is None
+                    and next_m.outcome_type == TournamentMatch.OutcomeType.UNPLAYED
+                ):
+                    next_m.outcome_type = TournamentMatch.OutcomeType.BYE
+                    next_m.winner_id = match_obj.winner_id
+                    update_cols.extend(["outcome_type", "winner"])
+                next_m.save(update_fields=update_cols)
                 updated_match_ids.append(next_m.id)
-        for next_m in TournamentMatch.objects.filter(source_match_b=match_obj):
+                if next_m.winner_id == match_obj.winner_id and next_m.outcome_type == TournamentMatch.OutcomeType.BYE:
+                    updated_match_ids.extend(propagate_match_winner(next_m))
+        for next_m in TournamentMatch.objects.filter(source_match_b=match_obj).select_related(
+            "entrant_a", "round", "draw"
+        ):
             if next_m.entrant_b_id != match_obj.winner_id:
                 next_m.entrant_b_id = match_obj.winner_id
-                next_m.save(update_fields=["entrant_b"])
+                update_cols = ["entrant_b"]
+                if (
+                    winner_ent is not None
+                    and not winner_ent.is_bye
+                    and next_m.entrant_a is not None
+                    and next_m.entrant_a.is_bye
+                    and next_m.winner_id is None
+                    and next_m.outcome_type == TournamentMatch.OutcomeType.UNPLAYED
+                ):
+                    next_m.outcome_type = TournamentMatch.OutcomeType.BYE
+                    next_m.winner_id = match_obj.winner_id
+                    update_cols.extend(["outcome_type", "winner"])
+                next_m.save(update_fields=update_cols)
                 updated_match_ids.append(next_m.id)
+                if next_m.winner_id == match_obj.winner_id and next_m.outcome_type == TournamentMatch.OutcomeType.BYE:
+                    updated_match_ids.extend(propagate_match_winner(next_m))
 
     draw = match_obj.draw
     max_rn = (
@@ -1495,6 +1532,11 @@ def propagate_match_winner(match_obj: TournamentMatch) -> list[int]:
                 draw_updates.append("runner_up_entrant")
             if draw_updates:
                 draw.save(update_fields=draw_updates)
+
+    if not draw.is_plate:
+        from competitions.services.plate_builder import resolve_plate_feeders_for_match
+
+        updated_match_ids.extend(resolve_plate_feeders_for_match(match_obj))
 
     return updated_match_ids
 

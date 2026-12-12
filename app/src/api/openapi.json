@@ -2654,6 +2654,187 @@
         ]
       }
     },
+    "/v1/competitions/organiser/rounds/{round_id}/": {
+      "patch": {
+        "operationId": "competitions_organiser_api_update_organiser_round",
+        "summary": "Update Organiser Round",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "schema": {
+              "title": "Round Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserRoundUpdateOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserRoundUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/plate-preview/": {
+      "get": {
+        "operationId": "competitions_organiser_api_plate_preview_endpoint",
+        "summary": "Plate Preview Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserPlatePreviewOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/generate-plate/": {
+      "post": {
+        "operationId": "competitions_organiser_api_generate_plate_endpoint",
+        "summary": "Generate Plate Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserGeneratePlateOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserGeneratePlateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
     "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/pair-random/": {
       "post": {
         "operationId": "competitions_organiser_api_pair_draw_randomly_endpoint",
@@ -10106,6 +10287,17 @@
             "title": "Is Plate",
             "type": "boolean"
           },
+          "parent_draw_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Draw Slug"
+          },
           "draw_format": {
             "title": "Draw Format",
             "type": "string"
@@ -10303,6 +10495,18 @@
           "round_name": {
             "title": "Round Name",
             "type": "string"
+          },
+          "round_deadline_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Deadline Date"
           },
           "position_in_round": {
             "title": "Position In Round",
@@ -12157,6 +12361,22 @@
             "title": "Is Bye",
             "type": "boolean"
           },
+          "is_pending_feeder": {
+            "default": false,
+            "title": "Is Pending Feeder",
+            "type": "boolean"
+          },
+          "feeder_match_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feeder Match Id"
+          },
           "members": {
             "items": {
               "$ref": "#/components/schemas/OrganiserEntrantMemberOut"
@@ -12179,6 +12399,14 @@
           "draw": {
             "$ref": "#/components/schemas/OrganiserDrawMetaOut"
           },
+          "rounds": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OrganiserRoundOut"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
           "entrants": {
             "items": {
               "$ref": "#/components/schemas/OrganiserDrawEntrantOptionOut"
@@ -12200,6 +12428,366 @@
           "matches"
         ],
         "title": "OrganiserDrawMatchesOut",
+        "type": "object"
+      },
+      "OrganiserRoundOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "round_number": {
+            "title": "Round Number",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "deadline_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline Date"
+          },
+          "matches_count": {
+            "default": 0,
+            "title": "Matches Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "round_number",
+          "name"
+        ],
+        "title": "OrganiserRoundOut",
+        "type": "object"
+      },
+      "OrganiserRoundUpdateOut": {
+        "properties": {
+          "round": {
+            "$ref": "#/components/schemas/OrganiserRoundOut"
+          },
+          "updated_round_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Updated Round Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "round",
+          "updated_round_ids"
+        ],
+        "title": "OrganiserRoundUpdateOut",
+        "type": "object"
+      },
+      "OrganiserRoundUpdateIn": {
+        "properties": {
+          "deadline_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline Date"
+          },
+          "clear_deadline_date": {
+            "default": false,
+            "title": "Clear Deadline Date",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "apply_to_same_round_name": {
+            "default": false,
+            "title": "Apply To Same Round Name",
+            "type": "boolean"
+          }
+        },
+        "title": "OrganiserRoundUpdateIn",
+        "type": "object"
+      },
+      "OrganiserPlateCandidateOut": {
+        "properties": {
+          "slot_key": {
+            "title": "Slot Key",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "source_round_number": {
+            "title": "Source Round Number",
+            "type": "integer"
+          },
+          "source_round_name": {
+            "title": "Source Round Name",
+            "type": "string"
+          },
+          "main_match_id": {
+            "title": "Main Match Id",
+            "type": "integer"
+          },
+          "main_entrant_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Main Entrant Id"
+          },
+          "eligible_entrant_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eligible Entrant Id"
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "effective_grade": {
+            "default": "",
+            "title": "Effective Grade",
+            "type": "string"
+          },
+          "main_outcome_type": {
+            "default": "",
+            "title": "Main Outcome Type",
+            "type": "string"
+          },
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "default_included": {
+            "default": true,
+            "title": "Default Included",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "slot_key",
+          "kind",
+          "source_round_number",
+          "source_round_name",
+          "main_match_id",
+          "display_label"
+        ],
+        "title": "OrganiserPlateCandidateOut",
+        "type": "object"
+      },
+      "OrganiserPlatePreviewOut": {
+        "properties": {
+          "main_draw_slug": {
+            "title": "Main Draw Slug",
+            "type": "string"
+          },
+          "main_draw_name": {
+            "title": "Main Draw Name",
+            "type": "string"
+          },
+          "existing_plate_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Plate Slug"
+          },
+          "existing_plate_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Plate Name"
+          },
+          "existing_plate_matches_count": {
+            "default": 0,
+            "title": "Existing Plate Matches Count",
+            "type": "integer"
+          },
+          "existing_plate_has_played_matches": {
+            "default": false,
+            "title": "Existing Plate Has Played Matches",
+            "type": "boolean"
+          },
+          "confirmed_count": {
+            "title": "Confirmed Count",
+            "type": "integer"
+          },
+          "conditional_either_count": {
+            "title": "Conditional Either Count",
+            "type": "integer"
+          },
+          "conditional_single_count": {
+            "title": "Conditional Single Count",
+            "type": "integer"
+          },
+          "projected_draw_size": {
+            "title": "Projected Draw Size",
+            "type": "integer"
+          },
+          "projected_byes_count": {
+            "title": "Projected Byes Count",
+            "type": "integer"
+          },
+          "active_r1_slots": {
+            "title": "Active R1 Slots",
+            "type": "integer"
+          },
+          "conditional_exceeds_r1_slots": {
+            "title": "Conditional Exceeds R1 Slots",
+            "type": "boolean"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserPlateCandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "main_draw_slug",
+          "main_draw_name",
+          "confirmed_count",
+          "conditional_either_count",
+          "conditional_single_count",
+          "projected_draw_size",
+          "projected_byes_count",
+          "active_r1_slots",
+          "conditional_exceeds_r1_slots",
+          "candidates"
+        ],
+        "title": "OrganiserPlatePreviewOut",
+        "type": "object"
+      },
+      "OrganiserGeneratePlateOut": {
+        "properties": {
+          "plate_draw_slug": {
+            "title": "Plate Draw Slug",
+            "type": "string"
+          },
+          "plate_draw_name": {
+            "title": "Plate Draw Name",
+            "type": "string"
+          },
+          "draw_size": {
+            "title": "Draw Size",
+            "type": "integer"
+          },
+          "entrants_placed": {
+            "title": "Entrants Placed",
+            "type": "integer"
+          },
+          "confirmed_count": {
+            "title": "Confirmed Count",
+            "type": "integer"
+          },
+          "conditional_count": {
+            "title": "Conditional Count",
+            "type": "integer"
+          },
+          "conditional_in_r1_count": {
+            "title": "Conditional In R1 Count",
+            "type": "integer"
+          },
+          "byes_count": {
+            "title": "Byes Count",
+            "type": "integer"
+          },
+          "rounds_created": {
+            "title": "Rounds Created",
+            "type": "integer"
+          },
+          "matches_created": {
+            "title": "Matches Created",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plate_draw_slug",
+          "plate_draw_name",
+          "draw_size",
+          "entrants_placed",
+          "confirmed_count",
+          "conditional_count",
+          "conditional_in_r1_count",
+          "byes_count",
+          "rounds_created",
+          "matches_created"
+        ],
+        "title": "OrganiserGeneratePlateOut",
+        "type": "object"
+      },
+      "OrganiserGeneratePlateIn": {
+        "properties": {
+          "excluded_slot_keys": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluded Slot Keys",
+            "type": "array"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "force_reset": {
+            "default": false,
+            "title": "Force Reset",
+            "type": "boolean"
+          }
+        },
+        "title": "OrganiserGeneratePlateIn",
         "type": "object"
       },
       "OrganiserPairDrawOut": {

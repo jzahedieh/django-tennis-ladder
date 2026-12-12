@@ -105,10 +105,31 @@ def format_member_name(member: DrawEntrantMember, authenticated: bool) -> str:
     return format_unlinked_name(member.raw_name, authenticated=authenticated)
 
 
+def short_round_tag(round_obj) -> str:
+    """Compact round label for pending plate feeder slots (e.g. R1, R2, QF, SF, Final)."""
+    if round_obj is None:
+        return "R2"
+    name = (getattr(round_obj, "name", "") or "").strip()
+    lower = name.lower()
+    if lower == "final":
+        return "Final"
+    if "semi" in lower:
+        return "SF"
+    if "quarter" in lower:
+        return "QF"
+    if lower.startswith("round "):
+        tail = lower.replace("round ", "").strip()
+        if tail.isdigit():
+            return f"R{tail}"
+    rn = getattr(round_obj, "round_number", None)
+    return f"R{rn}" if rn else (name or "R2")
+
+
 def format_entrant_label(entrant: DrawEntrant | None, authenticated: bool) -> str:
     """
     Never expose DrawEntrant.raw_label verbatim to unauthenticated requests or
-    when any linked member is anonymized. Always compose from formatted members.
+    when any linked member is anonymized. Always compose from formatted members
+    or privacy-filtered pending feeder references.
     """
     if entrant is None:
         return ""
@@ -124,6 +145,30 @@ def format_entrant_label(entrant: DrawEntrant | None, authenticated: bool) -> st
         formatted = [name for name in formatted if name]
         if formatted:
             return " & ".join(formatted)
+
+    # Pending Plate feeder slot populated once a Main draw match finishes
+    if getattr(entrant, "feeder_match_id", None) is not None:
+        fm = getattr(entrant, "feeder_match", None)
+        elig = (
+            getattr(entrant, "feeder_eligible_entrant", None)
+            if getattr(entrant, "feeder_eligible_entrant_id", None) is not None
+            else None
+        )
+        if elig is not None:
+            eligible_lbl = format_entrant_label(elig, authenticated=authenticated) or "TBD"
+            tag = short_round_tag(getattr(fm, "round", None) if fm is not None else None)
+            return f"{eligible_lbl} (if loses {tag})"
+        a_lbl = (
+            format_entrant_label(fm.entrant_a, authenticated=authenticated)
+            if fm is not None and fm.entrant_a_id
+            else "TBD"
+        )
+        b_lbl = (
+            format_entrant_label(fm.entrant_b, authenticated=authenticated)
+            if fm is not None and fm.entrant_b_id
+            else "TBD"
+        )
+        return f"{a_lbl} or {b_lbl}"
 
     # Fallback if an entrant was manually created with only raw_label
     parts = split_doubles_label(entrant.raw_label)

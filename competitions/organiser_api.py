@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router
@@ -16,6 +16,7 @@ from competitions.models import (
     DrawEntrantMember,
     EditionRating,
     HandicapRuleSet,
+    Round,
     TournamentMatch,
 )
 from competitions.normalization import clean_display_name, normalize_name
@@ -44,6 +45,8 @@ from competitions.schemas import (
     OrganiserEntrantUpdateIn,
     OrganiserGenerateBracketIn,
     OrganiserGenerateBracketOut,
+    OrganiserGeneratePlateIn,
+    OrganiserGeneratePlateOut,
     OrganiserManualEntryIn,
     OrganiserManualEntryOut,
     OrganiserManualPairIn,
@@ -51,9 +54,12 @@ from competitions.schemas import (
     OrganiserMatchUpdateOut,
     OrganiserPairDrawOut,
     OrganiserPeopleSearchOut,
+    OrganiserPlatePreviewOut,
     OrganiserRandomPairIn,
     OrganiserRatingUpsertIn,
     OrganiserRatingUpsertOut,
+    OrganiserRoundUpdateIn,
+    OrganiserRoundUpdateOut,
     OrganiserUnpairOut,
     OrganiserWorkspaceOut,
 )
@@ -90,6 +96,11 @@ from competitions.services.handicap_engine import (
     build_edition_organiser_workspace,
     is_tbc_competitor,
     normalize_historical_grade,
+)
+from competitions.services.plate_builder import (
+    compute_match_handicap_snapshot,
+    generate_plate_draw,
+    preview_plate_candidates,
 )
 
 organiser_router = Router(auth=JWTAuth())
@@ -177,7 +188,24 @@ def _serialize_match_queue_item(m: TournamentMatch) -> dict:
     ent_a = m.entrant_a
     ent_b = m.entrant_b
     missing_winner = m.winner_id is None
-    awaiting_feeder = bool(m.entrant_a_id is None or m.entrant_b_id is None)
+    a_pending = bool(
+        ent_a
+        and ent_a.feeder_match_id is not None
+        and not ent_a.is_bye
+        and not list(ent_a.members.all())
+    )
+    b_pending = bool(
+        ent_b
+        and ent_b.feeder_match_id is not None
+        and not ent_b.is_bye
+        and not list(ent_b.members.all())
+    )
+    awaiting_feeder = bool(
+        m.entrant_a_id is None
+        or m.entrant_b_id is None
+        or a_pending
+        or b_pending
+    )
     return {
         "match_id": m.id,
         "draw_id": m.draw_id,
@@ -185,6 +213,7 @@ def _serialize_match_queue_item(m: TournamentMatch) -> dict:
         "draw_name": m.draw.name,
         "round_number": m.round.round_number,
         "round_name": m.round.name,
+        "round_deadline_date": m.round.deadline_date,
         "position_in_round": m.position_in_round,
         "source_key": m.source_key,
         "entrant_a_id": m.entrant_a_id,
@@ -245,6 +274,7 @@ def list_organiser_editions(request, competition_slug: str | None = None):
     if edition_ids:
         for ed_id, cnt in (
             DrawEntrant.objects.filter(draw__edition_id__in=edition_ids, is_bye=False)
+            .exclude(feeder_match__isnull=False, members__isnull=True)
             .filter(
                 Q(effective_grade="")
                 | Q(effective_grade="TBC")
@@ -339,6 +369,8 @@ def create_organiser_edition(request, body: OrganiserEditionCreateIn):
         )
     if CompetitionEdition.objects.filter(competition=comp, year=body.year).exists():
         raise HttpError(409, f"{comp.name} {body.year} already exists.")
+    if body.start_date and body.end_date and body.end_date < body.start_date:
+        raise HttpError(400, "End date cannot be before start date.")
 
     ruleset = None
     if body.handicap_ruleset_id is not None:
@@ -411,6 +443,9 @@ def update_organiser_edition(
     if "notes" in fields and body.notes is not None:
         edition.notes = body.notes
         updated_fields.append("notes")
+
+    if edition.start_date and edition.end_date and edition.end_date < edition.start_date:
+        raise HttpError(400, "End date cannot be before start date.")
 
     if updated_fields:
         edition.save(update_fields=[*updated_fields, "updated_at"])
@@ -1175,20 +1210,56 @@ def list_draw_matches_for_organiser(
     require_brookside_organiser(request)
     edition = _get_handicap_edition(year, competition_slug=competition_slug)
     draw = get_object_or_404(
-        Draw.objects.prefetch_related(
-            "entrants__members__competitor",
-            "matches__round",
-            "matches__entrant_a__members__competitor",
-            "matches__entrant_b__members__competitor",
+        Draw.objects.select_related("parent_draw").prefetch_related(
+            "rounds",
+            Prefetch(
+                "entrants",
+                queryset=DrawEntrant.objects.select_related(
+                    "feeder_match__round",
+                    "feeder_eligible_entrant",
+                ).prefetch_related(
+                    "members__competitor",
+                    "feeder_match__entrant_a__members__competitor",
+                    "feeder_match__entrant_b__members__competitor",
+                    "feeder_eligible_entrant__members__competitor",
+                ),
+            ),
+            Prefetch(
+                "matches",
+                queryset=TournamentMatch.objects.select_related(
+                    "draw",
+                    "round",
+                    "entrant_a__feeder_match__round",
+                    "entrant_a__feeder_eligible_entrant",
+                    "entrant_b__feeder_match__round",
+                    "entrant_b__feeder_eligible_entrant",
+                ).prefetch_related(
+                    "entrant_a__members__competitor",
+                    "entrant_a__feeder_match__entrant_a__members__competitor",
+                    "entrant_a__feeder_match__entrant_b__members__competitor",
+                    "entrant_a__feeder_eligible_entrant__members__competitor",
+                    "entrant_b__members__competitor",
+                    "entrant_b__feeder_match__entrant_a__members__competitor",
+                    "entrant_b__feeder_match__entrant_b__members__competitor",
+                    "entrant_b__feeder_eligible_entrant__members__competitor",
+                ),
+            ),
         ),
         edition=edition,
         slug=draw_slug,
     )
-    entrants = list(draw.entrants.order_by("seed", "id"))
+    entrants = sorted(
+        draw.entrants.all(),
+        key=lambda e: (e.seed if e.seed is not None else 10**9, e.id or 0),
+    )
     matches = sorted(
         draw.matches.all(),
         key=lambda m: (m.round.round_number, m.position_in_round),
     )
+    matches_per_round: dict[int, int] = {}
+    for m in matches:
+        matches_per_round[m.round_id] = matches_per_round.get(m.round_id, 0) + 1
+    rounds = sorted(draw.rounds.all(), key=lambda r: r.round_number)
     genders, single_grades = _load_draw_competitor_context(draw)
 
     return {
@@ -1199,11 +1270,24 @@ def list_draw_matches_for_organiser(
             "gender_category": draw.gender_category,
             "is_doubles": bool(draw.is_doubles),
             "is_plate": bool(draw.is_plate),
+            "parent_draw_slug": (
+                draw.parent_draw.slug if draw.parent_draw_id else None
+            ),
             "draw_format": draw.draw_format,
             "draw_size": draw.draw_size,
             "entrants_count": sum(1 for e in entrants if not e.is_bye),
             "matches_count": len(matches),
         },
+        "rounds": [
+            {
+                "id": r.id,
+                "round_number": r.round_number,
+                "name": r.name,
+                "deadline_date": r.deadline_date,
+                "matches_count": matches_per_round.get(r.id, 0),
+            }
+            for r in rounds
+        ],
         "entrants": [
             serialize_draw_entrant(
                 ent, genders=genders, single_grades=single_grades
@@ -1212,6 +1296,109 @@ def list_draw_matches_for_organiser(
         ],
         "matches": [_serialize_match_queue_item(m) for m in matches],
     }
+
+
+@organiser_router.patch("/rounds/{round_id}/", response=OrganiserRoundUpdateOut)
+def update_organiser_round(
+    request, round_id: int, body: OrganiserRoundUpdateIn
+):
+    actor = require_brookside_organiser(request)
+    rnd = get_object_or_404(
+        Round.objects.select_related("draw__edition__competition"),
+        pk=round_id,
+    )
+    _require_handicap_or_staff(actor, rnd.draw.edition.competition)
+    fields = body.model_fields_set
+    updated_fields: list[str] = []
+
+    if body.clear_deadline_date:
+        rnd.deadline_date = None
+        updated_fields.append("deadline_date")
+    elif "deadline_date" in fields:
+        rnd.deadline_date = body.deadline_date
+        updated_fields.append("deadline_date")
+
+    if "name" in fields and body.name is not None:
+        cleaned_name = body.name.strip()
+        if not cleaned_name:
+            raise HttpError(400, "Round name cannot be empty.")
+        rnd.name = cleaned_name[:80]
+        updated_fields.append("name")
+
+    updated_round_ids = [rnd.id]
+    with transaction.atomic():
+        if updated_fields:
+            rnd.save(update_fields=updated_fields)
+
+        if body.apply_to_same_round_name and (
+            body.clear_deadline_date or "deadline_date" in fields
+        ):
+            sibling_rounds = list(
+                Round.objects.filter(
+                    draw__edition=rnd.draw.edition,
+                    draw__is_plate=rnd.draw.is_plate,
+                    name__iexact=rnd.name,
+                ).exclude(pk=rnd.id)
+            )
+            for sib in sibling_rounds:
+                sib.deadline_date = rnd.deadline_date
+                sib.save(update_fields=["deadline_date"])
+                updated_round_ids.append(sib.id)
+
+    return {
+        "round": {
+            "id": rnd.id,
+            "round_number": rnd.round_number,
+            "name": rnd.name,
+            "deadline_date": rnd.deadline_date,
+            "matches_count": rnd.matches.count(),
+        },
+        "updated_round_ids": updated_round_ids,
+    }
+
+
+@organiser_router.get(
+    "/brookside/{year}/draws/{draw_slug}/plate-preview/",
+    response=OrganiserPlatePreviewOut,
+)
+def plate_preview_endpoint(
+    request,
+    year: int,
+    draw_slug: str,
+    competition_slug: str | None = None,
+):
+    require_brookside_organiser(request)
+    edition = _get_handicap_edition(year, competition_slug=competition_slug)
+    draw = get_object_or_404(Draw, edition=edition, slug=draw_slug)
+    try:
+        return preview_plate_candidates(draw)
+    except ValueError as exc:
+        raise HttpError(400, str(exc)) from exc
+
+
+@organiser_router.post(
+    "/brookside/{year}/draws/{draw_slug}/generate-plate/",
+    response=OrganiserGeneratePlateOut,
+)
+def generate_plate_endpoint(
+    request,
+    year: int,
+    draw_slug: str,
+    body: OrganiserGeneratePlateIn,
+    competition_slug: str | None = None,
+):
+    require_brookside_organiser(request)
+    edition = _get_handicap_edition(year, competition_slug=competition_slug)
+    draw = get_object_or_404(Draw, edition=edition, slug=draw_slug)
+    try:
+        return generate_plate_draw(
+            draw,
+            excluded_slot_keys=body.excluded_slot_keys,
+            seed=body.seed,
+            force_reset=body.force_reset,
+        )
+    except ValueError as exc:
+        raise HttpError(400, str(exc)) from exc
 
 
 @organiser_router.post(
@@ -1315,11 +1502,19 @@ def update_organiser_match(request, match_id: int, body: OrganiserMatchUpdateIn)
             "draw__edition__competition",
             "draw__edition__handicap_ruleset",
             "round",
-            "entrant_a",
-            "entrant_b",
+            "entrant_a__feeder_match__round",
+            "entrant_a__feeder_eligible_entrant",
+            "entrant_b__feeder_match__round",
+            "entrant_b__feeder_eligible_entrant",
         ).prefetch_related(
             "entrant_a__members__competitor",
+            "entrant_a__feeder_match__entrant_a__members__competitor",
+            "entrant_a__feeder_match__entrant_b__members__competitor",
+            "entrant_a__feeder_eligible_entrant__members__competitor",
             "entrant_b__members__competitor",
+            "entrant_b__feeder_match__entrant_a__members__competitor",
+            "entrant_b__feeder_match__entrant_b__members__competitor",
+            "entrant_b__feeder_eligible_entrant__members__competitor",
         ),
         pk=match_id,
     )
@@ -1337,6 +1532,21 @@ def update_organiser_match(request, match_id: int, body: OrganiserMatchUpdateIn)
                 "winner_id must match entrant_a_id or entrant_b_id on this match.",
             )
         else:
+            picked = (
+                match_obj.entrant_a
+                if body.winner_id == match_obj.entrant_a_id
+                else match_obj.entrant_b
+            )
+            if (
+                picked is not None
+                and picked.feeder_match_id is not None
+                and not picked.is_bye
+                and not list(picked.members.all())
+            ):
+                raise HttpError(
+                    400,
+                    "Cannot select an unresolved feeder slot as match winner.",
+                )
             match_obj.winner_id = body.winner_id
 
     explicit_outcome = None
@@ -1380,48 +1590,9 @@ def update_organiser_match(request, match_id: int, body: OrganiserMatchUpdateIn)
     match_obj.sets_json = parsed.sets
 
     # Refresh handicap snapshot if applicable
-    edition = match_obj.draw.edition
-    draw = match_obj.draw
-    if (
-        edition.handicap_ruleset is not None
-        and match_obj.entrant_a is not None
-        and match_obj.entrant_b is not None
-        and not is_bye_match
-        and draw.gender_category in {"men", "women", "mixed"}
-    ):
-        try:
-            comp_ids_a = [
-                m.competitor_id
-                for m in match_obj.entrant_a.members.order_by("slot")
-                if m.competitor_id is not None
-            ]
-            comp_ids_b = [
-                m.competitor_id
-                for m in match_obj.entrant_b.members.order_by("slot")
-                if m.competitor_id is not None
-            ]
-            expected = 2 if (draw.is_doubles or draw.gender_category == "mixed") else 1
-            if len(comp_ids_a) == expected and len(comp_ids_b) == expected:
-                hc = calculate_handicap_for_competitors(
-                    edition=edition,
-                    category=draw.gender_category,
-                    is_doubles=bool(draw.is_doubles),
-                    side_a_competitor_ids=comp_ids_a,
-                    side_b_competitor_ids=comp_ids_b,
-                )
-            else:
-                eff_a = normalize_historical_grade(match_obj.entrant_a.effective_grade)
-                eff_b = normalize_historical_grade(match_obj.entrant_b.effective_grade)
-                hc = calculate_handicap(
-                    ruleset=edition.handicap_ruleset,
-                    category=draw.gender_category,
-                    is_doubles=bool(draw.is_doubles),
-                    side_a_grades=[eff_a],
-                    side_b_grades=[eff_b],
-                )
-            match_obj.handicap_snapshot_json = hc.to_dict()
-        except HandicapCalculationError:
-            pass
+    snap = compute_match_handicap_snapshot(match_obj)
+    if snap is not None:
+        match_obj.handicap_snapshot_json = snap
 
     with transaction.atomic():
         match_obj.save()
@@ -1434,12 +1605,20 @@ def update_organiser_match(request, match_id: int, body: OrganiserMatchUpdateIn)
             "draw__edition__competition",
             "draw__edition__handicap_ruleset",
             "round",
-            "entrant_a",
-            "entrant_b",
+            "entrant_a__feeder_match__round",
+            "entrant_a__feeder_eligible_entrant",
+            "entrant_b__feeder_match__round",
+            "entrant_b__feeder_eligible_entrant",
         )
         .prefetch_related(
             "entrant_a__members__competitor",
+            "entrant_a__feeder_match__entrant_a__members__competitor",
+            "entrant_a__feeder_match__entrant_b__members__competitor",
+            "entrant_a__feeder_eligible_entrant__members__competitor",
             "entrant_b__members__competitor",
+            "entrant_b__feeder_match__entrant_a__members__competitor",
+            "entrant_b__feeder_match__entrant_b__members__competitor",
+            "entrant_b__feeder_eligible_entrant__members__competitor",
         )
         .get(pk=match_obj.pk)
     )

@@ -611,6 +611,22 @@ class DrawEntrant(models.Model):
     is_bye = models.BooleanField(default=False, db_index=True)
     raw_label = models.CharField(max_length=255, blank=True, default="")
     pair_key = models.CharField(max_length=100, blank=True, default="", db_index=True)
+    feeder_match = models.ForeignKey(
+        "TournamentMatch",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="fed_plate_entrants",
+        help_text="Main-draw match whose loser populates this Plate entrant slot once decided.",
+    )
+    feeder_eligible_entrant = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="conditional_plate_slots",
+        help_text="If set, only this Main-draw entrant enters the Plate if they lose feeder_match; if they win, this slot resolves to a BYE.",
+    )
 
     class Meta:
         ordering = ["draw_id", "seed", "id"]
@@ -620,6 +636,14 @@ class DrawEntrant(models.Model):
                 name="uniq_draw_entrant_source_key",
             ),
         ]
+
+    @property
+    def is_pending_feeder(self) -> bool:
+        return bool(
+            self.feeder_match_id is not None
+            and not self.is_bye
+            and not self.members.exists()
+        )
 
     def save(self, *args, **kwargs):
         if self.source_key == "":
