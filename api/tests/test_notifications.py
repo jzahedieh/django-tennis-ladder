@@ -2,6 +2,7 @@ import datetime
 import gzip
 import io
 import json
+import threading
 import urllib.error
 from unittest.mock import patch
 
@@ -235,6 +236,26 @@ class ExpoDeliveryClientTests(TestCase):
         self.assertEqual(res["sent"], 0)
         self.assertEqual(res["failed"], 1)
         self.assertEqual(len(res["errors"]), 1)
+
+    def test_async_send_uses_bounded_executor(self):
+        tok = _register_token(self.user, "async_exec")
+        done = threading.Event()
+        seen_threads: list[str] = []
+
+        def fake_post(chunk):
+            seen_threads.append(threading.current_thread().name)
+            done.set()
+            return {"data": [{"status": "ok"} for _ in chunk]}
+
+        with patch("api.notifications._post_expo_chunk", side_effect=fake_post):
+            res = send_push_messages(
+                [build_expo_message(tok.expo_push_token, title="Async", body="Hi")],
+                async_send=True,
+            )
+            self.assertEqual(res, {"queued": 1})
+            self.assertTrue(done.wait(timeout=5))
+
+        self.assertTrue(seen_threads[0].startswith("expo-push"))
 
     def test_test_push_endpoint_flows(self):
         headers = _auth_header(self.user)
@@ -515,6 +536,137 @@ class LadderPushNotificationTests(TestCase):
             )
         )
         self.assertEqual(old_msgs, [])
+
+    def test_publish_draft_season_notifies_subscribed_users_once(self):
+        today = datetime.date.today()
+        draft_season = Season.objects.create(
+            name="2026 Round 5",
+            start_date=today,
+            end_date=today + datetime.timedelta(days=40),
+            season_round=5,
+            is_draft=True,
+        )
+        div1 = Ladder.objects.create(
+            season=draft_season, division=1, ladder_type="First to 9"
+        )
+        div2 = Ladder.objects.create(
+            season=draft_season, division=2, ladder_type="First to 9"
+        )
+        # Alice & Dave (inactive token) in Div 1; Bob in Div 2
+        League.objects.create(ladder=div1, player=self.p_alice)
+        League.objects.create(ladder=div1, player=self.p_dave)
+        League.objects.create(ladder=div2, player=self.p_bob)
+        # Carol manually subscribed to both Div 1 & Div 2
+        LadderSubscription.objects.create(
+            ladder=div1, user=self.u_carol, subscribed_at=today
+        )
+        LadderSubscription.objects.create(
+            ladder=div2, user=self.u_carol, subscribed_at=today
+        )
+        # Eve (u_unsub) not subscribed
+
+        def _publish():
+            draft_season.is_draft = False
+            draft_season.save()
+
+        msgs = self._run_and_capture(_publish)
+        by_tok = {m["to"]: m for m in msgs}
+        self.assertEqual(
+            set(by_tok.keys()),
+            {
+                "ExponentPushToken[l_alice_1]",
+                "ExponentPushToken[l_bob_1]",
+                "ExponentPushToken[l_carol_1]",
+            },
+        )
+
+        expected_title = f"{draft_season} Ladder Live"
+        alice_msg = by_tok["ExponentPushToken[l_alice_1]"]
+        self.assertEqual(alice_msg["title"], expected_title)
+        self.assertEqual(
+            alice_msg["body"],
+            "Division 1 is now live — tap to view your opponents.",
+        )
+        self.assertEqual(
+            alice_msg["data"]["href"],
+            f"/{draft_season.start_date.year}/round/5/division/1",
+        )
+        self.assertEqual(alice_msg["data"]["type"], "ladder_season_published")
+
+        bob_msg = by_tok["ExponentPushToken[l_bob_1]"]
+        self.assertEqual(
+            bob_msg["data"]["href"],
+            f"/{draft_season.start_date.year}/round/5/division/2",
+        )
+
+        # Carol subscribed to 2 divisions -> 1 grouped notification to season overview
+        carol_msg = by_tok["ExponentPushToken[l_carol_1]"]
+        self.assertEqual(carol_msg["title"], expected_title)
+        self.assertEqual(
+            carol_msg["body"],
+            "The new ladder round is live (Divisions 1 & 2) — tap to view.",
+        )
+        self.assertEqual(
+            carol_msg["data"]["href"],
+            f"/{draft_season.start_date.year}/round/5",
+        )
+
+        draft_season.refresh_from_db()
+        self.assertIsNotNone(draft_season.published_notified_at)
+
+        # Updating already-live season's name -> no notification
+        def _rename_live():
+            draft_season.name = "2026 Round 5 Edited"
+            draft_season.save()
+
+        self.assertEqual(self._run_and_capture(_rename_live), [])
+
+        # Toggling Live -> Draft -> Live -> no duplicate notification
+        def _republish():
+            draft_season.is_draft = True
+            draft_season.save()
+            draft_season.is_draft = False
+            draft_season.save()
+
+        self.assertEqual(self._run_and_capture(_republish), [])
+
+    def test_publish_expired_or_empty_draft_season_skips_notifications(self):
+        today = datetime.date.today()
+        expired_draft = Season.objects.create(
+            name="Expired Draft",
+            start_date=today - datetime.timedelta(days=40),
+            end_date=today - datetime.timedelta(days=5),
+            season_round=2,
+            is_draft=True,
+        )
+        exp_div = Ladder.objects.create(
+            season=expired_draft, division=1, ladder_type="First to 9"
+        )
+        League.objects.create(ladder=exp_div, player=self.p_alice)
+
+        def _publish_expired():
+            expired_draft.is_draft = False
+            expired_draft.save()
+
+        self.assertEqual(self._run_and_capture(_publish_expired), [])
+        expired_draft.refresh_from_db()
+        self.assertIsNone(expired_draft.published_notified_at)
+
+        empty_draft = Season.objects.create(
+            name="Empty Draft",
+            start_date=today,
+            end_date=today + datetime.timedelta(days=30),
+            season_round=8,
+            is_draft=True,
+        )
+
+        def _publish_empty():
+            empty_draft.is_draft = False
+            empty_draft.save()
+
+        self.assertEqual(self._run_and_capture(_publish_empty), [])
+        empty_draft.refresh_from_db()
+        self.assertIsNone(empty_draft.published_notified_at)
 
 
 @override_settings(

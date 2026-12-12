@@ -154,7 +154,15 @@ class SeasonAdmin(DraftHelpers, admin.ModelAdmin):
     list_display = ("name", "start_date", "end_date", "season_round", "is_draft")
     list_filter = ("is_draft", "season_round")
     date_hierarchy = "start_date"
-    fields = ("name", "start_date", "end_date", "season_round", "is_draft")
+    readonly_fields = ("published_notified_at",)
+    fields = (
+        "name",
+        "start_date",
+        "end_date",
+        "season_round",
+        "is_draft",
+        "published_notified_at",
+    )
     change_form_template = "admin/ladder/season/change_form_with_workspace_link.html"
 
     # --- urls ---
