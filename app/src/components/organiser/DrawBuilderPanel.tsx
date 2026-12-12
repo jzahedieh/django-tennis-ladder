@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { apiClient, extractApiError } from "../../api/client";
 import type {
@@ -585,58 +585,103 @@ export function DrawBuilderPanel({
                 </View>
               ) : null}
 
-              {/* Paired Teams List */}
+              {/* Paired Teams Table / List */}
               {pairedEntrants.length > 0 ? (
                 <View style={styles.sectionBlock}>
                   <Text style={styles.sectionHeading}>
                     Paired Teams ({pairedEntrants.length})
                   </Text>
-                  <View style={styles.list}>
-                    {pairedEntrants.map((ent) => (
-                      <View key={ent.id} style={styles.pairedRow}>
-                        <View style={{ flex: 1, gap: 4 }}>
-                          <View style={styles.badgeLine}>
-                            <Badge
-                              label={
-                                ent.effective_grade &&
-                                ent.effective_grade !== "TBC"
-                                  ? `Grade ${ent.effective_grade}`
-                                  : "Grade TBC"
-                              }
-                              variant={
-                                ent.effective_grade &&
-                                ent.effective_grade !== "TBC"
-                                  ? "green"
-                                  : "amber"
-                              }
-                            />
-                            <Text style={styles.pairedTitle}>
-                              {ent.display_label}
-                            </Text>
-                          </View>
-                          <Text style={styles.pairedSub}>
-                            {ent.members
-                              .map(
-                                (m) =>
-                                  `${m.display_name} (${
-                                    m.individual_grade || "TBC"
-                                  })`
-                              )
-                              .join("  +  ")}
+                  {Platform.OS === "web" ? (
+                    <div style={{ overflowX: "auto", width: "100%", border: "1px solid #E2E8F0", borderRadius: 6 }}>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, fontFamily: "system-ui, -apple-system, sans-serif" }}>
+                        <thead>
+                          <tr style={{ backgroundColor: "#F1F5F9", borderBottom: "2px solid #CBD5E1" }}>
+                            <th style={{ textAlign: "left", padding: "6px 8px", fontSize: 11, fontWeight: 800, color: "#475569", textTransform: "uppercase" }}>Pair</th>
+                            <th style={{ textAlign: "left", padding: "6px 8px", fontSize: 11, fontWeight: 800, color: "#475569", textTransform: "uppercase" }}>Players (Indiv. Grades)</th>
+                            <th style={{ textAlign: "center", padding: "6px 8px", fontSize: 11, fontWeight: 800, color: "#475569", textTransform: "uppercase", width: 84 }}>Team Grade</th>
+                            {!hasMatches ? <th style={{ width: 68 }} /> : null}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pairedEntrants.map((ent, idx) => (
+                            <tr
+                              key={ent.id}
+                              style={{
+                                backgroundColor: idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF",
+                                borderBottom: "1px solid #E2E8F0",
+                              }}
+                            >
+                              <td style={{ padding: "5px 8px", fontWeight: 700, color: "#0F172A" }}>
+                                {ent.display_label}
+                              </td>
+                              <td style={{ padding: "5px 8px", color: "#475569" }}>
+                                {ent.members
+                                  .map(
+                                    (m) =>
+                                      `${m.display_name} (${
+                                        m.individual_grade || "TBC"
+                                      })`
+                                  )
+                                  .join(" + ")}
+                              </td>
+                              <td style={{ padding: "5px 8px", textAlign: "center" }}>
+                                <span
+                                  style={{
+                                    display: "inline-block",
+                                    padding: "2px 8px",
+                                    borderRadius: 4,
+                                    fontWeight: 800,
+                                    fontSize: 12,
+                                    backgroundColor:
+                                      ent.effective_grade && ent.effective_grade !== "TBC"
+                                        ? "#DCFCE7"
+                                        : "#FEF3C7",
+                                    color:
+                                      ent.effective_grade && ent.effective_grade !== "TBC"
+                                        ? "#166534"
+                                        : "#92400E",
+                                  }}
+                                >
+                                  {ent.effective_grade || "TBC"}
+                                </span>
+                              </td>
+                              {!hasMatches ? (
+                                <td style={{ padding: "5px 8px", textAlign: "right" }}>
+                                  <button
+                                    type="button"
+                                    disabled={unpairMutation.isPending}
+                                    onClick={() => unpairMutation.mutate(ent.id)}
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: 700,
+                                      padding: "2px 7px",
+                                      borderRadius: 4,
+                                      border: "1px solid #CBD5E1",
+                                      backgroundColor: "#FFFFFF",
+                                      color: "#334155",
+                                      cursor: "pointer",
+                                    }}
+                                  >
+                                    Unpair
+                                  </button>
+                                </td>
+                              ) : null}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <View style={styles.list}>
+                      {pairedEntrants.map((ent) => (
+                        <View key={ent.id} style={styles.pairedRow}>
+                          <Text style={styles.pairedTitle}>
+                            {ent.display_label} ({ent.effective_grade || "TBC"})
                           </Text>
                         </View>
-                        {!hasMatches ? (
-                          <Button
-                            label="Unpair"
-                            size="sm"
-                            variant="outline"
-                            loading={unpairMutation.isPending}
-                            onPress={() => unpairMutation.mutate(ent.id)}
-                          />
-                        ) : null}
-                      </View>
-                    ))}
-                  </View>
+                      ))}
+                    </View>
+                  )}
                 </View>
               ) : null}
             </Card>
@@ -783,15 +828,16 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   panelCard: {
-    gap: spacing.md,
+    gap: spacing.sm,
+    padding: spacing.md,
   },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   panelTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "800",
     color: colors.text,
   },

@@ -980,255 +980,325 @@ export function EntriesImportPanel({
                 </View>
               ) : null}
 
-              {personGroups.map((grp) => {
-                const allSkipped = grp.rows.every((r) => Boolean(skippedRows[r.row_index]));
-                const curGender = personGenders[grp.groupKey] ?? grp.inferredGender ?? "";
-                const needsGenderWarning =
-                  !grp.isPairRow &&
-                  !curGender &&
-                  grp.rows.some((r) => r.event_key === "mixed_doubles" && !skippedRows[r.row_index]);
-
-                return (
-                  <View
-                    key={grp.groupKey}
-                    style={[
-                      styles.previewRow,
-                      allSkipped && styles.previewRowSkipped,
-                      needsGenderWarning && styles.previewRowWarnGender,
-                    ]}
-                  >
-                    <View style={styles.previewRowTop}>
-                      <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
-                        <Text style={styles.previewRowTitle}>
-                          {grp.rawDisplay}
-                        </Text>
-                        {grp.email ? (
-                          <Text style={styles.previewMemberRaw}>
-                            {grp.email}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <View style={styles.badgeLine}>
-                        {grp.autoGradeSource ? (
-                          <Badge
-                            label={grp.autoGradeSource}
-                            variant={
-                              grp.autoGrade && grp.autoGrade !== "TBC"
-                                ? "green"
-                                : "amber"
-                            }
-                          />
-                        ) : null}
-                        {grp.parsedTeam !== null ? (
-                          <Badge
-                            label={
-                              grp.parsedTeam === 0
-                                ? "Social"
-                                : `Team ${grp.parsedTeam}`
-                            }
-                            variant="blue"
-                          />
-                        ) : null}
-                        {!grp.isPairRow ? (
-                          <View style={styles.genderPillGroup}>
-                            {(["men", "women"] as const).map((gOpt) => {
-                              const activeG = curGender === gOpt;
-                              return (
-                                <Pressable
-                                  key={gOpt}
-                                  onPress={() =>
-                                    setPersonGenders((prev) => ({
-                                      ...prev,
-                                      [grp.groupKey]: gOpt,
-                                    }))
-                                  }
-                                  style={[
-                                    styles.miniPill,
-                                    activeG && styles.miniPillActive,
-                                  ]}
-                                >
-                                  <Text
-                                    style={[
-                                      styles.miniPillText,
-                                      activeG && styles.miniPillTextActive,
-                                    ]}
-                                  >
-                                    {gOpt === "men" ? "Men" : "Women"}
-                                  </Text>
-                                </Pressable>
-                              );
-                            })}
-                          </View>
-                        ) : null}
-                        <Pressable
-                          onPress={() =>
-                            setSkippedRows((prev) => {
-                              const next = { ...prev };
-                              const nextVal = !allSkipped;
-                              for (const r of grp.rows) {
-                                next[r.row_index] = nextVal;
-                              }
-                              return next;
-                            })
-                          }
-                          style={styles.miniPill}
-                        >
-                          <Text style={styles.miniPillText}>
-                            {allSkipped ? "Include" : "Skip"}
-                          </Text>
-                        </Pressable>
-                      </View>
-                    </View>
-
-                    {/* Entered events for this person (click pill to toggle individual event skip) */}
-                    <View style={styles.badgeLine}>
-                      {grp.rows.map((r) => {
-                        const rowSkipped = Boolean(skippedRows[r.row_index]);
-                        return (
-                          <Pressable
-                            key={r.row_index}
-                            onPress={() =>
-                              setSkippedRows((prev) => ({
-                                ...prev,
-                                [r.row_index]: !prev[r.row_index],
-                              }))
-                            }
-                            style={[
-                              styles.eventToggleChip,
-                              rowSkipped && styles.eventToggleChipSkipped,
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.eventToggleChipText,
-                                rowSkipped && styles.eventToggleChipTextSkipped,
-                              ]}
-                            >
-                              {r.event_label || "Unmapped"}
-                              {r.awaiting_partner ? " (Solo)" : ""}
-                              {r.already_in_draw ? " · In Draw" : ""}
-                              {r.parsed_grade ? ` · ${r.parsed_grade}` : ""}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-
-                    {needsGenderWarning ? (
-                      <Text style={styles.needsReviewText}>
-                        ⚠ Pick Men or Women above so Mixed partner pairing can match opposite genders.
-                      </Text>
-                    ) : null}
-
-                    {grp.rows.some((r) => r.warnings && r.warnings.length > 0) ? (
-                      <View style={styles.warnBox}>
-                        {grp.rows.flatMap((r) =>
-                          (r.warnings || []).map((w, wi) => (
-                            <Text key={`${r.row_index}-${wi}`} style={styles.needsReviewText}>
-                              ⚠ {w}
-                            </Text>
-                          ))
-                        )}
-                      </View>
-                    ) : null}
-
-                    {!allSkipped ? (
-                      <View style={styles.previewMembersWrap}>
-                        {(grp.isPairRow
+              {Platform.OS === "web" ? (
+                <div style={{ overflowX: "auto", width: "100%", border: "1px solid #E2E8F0", borderRadius: 8 }}>
+                  <table style={importTableStyle}>
+                    <thead>
+                      <tr style={{ backgroundColor: "#F1F5F9", borderBottom: "2px solid #CBD5E1" }}>
+                        <th style={importThStyle}>Player</th>
+                        <th style={importThStyle}>Events (click to skip)</th>
+                        <th style={{ ...importThStyle, width: 58, textAlign: "center" }}>M/W</th>
+                        <th style={{ ...importThStyle, width: 64, textAlign: "center" }}>Auto</th>
+                        <th style={importThStyle}>Match</th>
+                        <th style={{ ...importThStyle, width: 46, textAlign: "center" }}>Skip</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {personGroups.map((grp, grpIdx) => {
+                        const allSkipped = grp.rows.every((r) => Boolean(skippedRows[r.row_index]));
+                        const curGender = personGenders[grp.groupKey] ?? grp.inferredGender ?? "";
+                        const needsGenderWarning =
+                          !grp.isPairRow &&
+                          !curGender &&
+                          grp.rows.some(
+                            (r) => r.event_key === "mixed_doubles" && !skippedRows[r.row_index]
+                          );
+                        const memberEntries = grp.isPairRow
                           ? grp.rows[0].members.map((m, mIdx) => ({
                               selKey: `${grp.rows[0].row_index}:${mIdx}`,
                               m,
                             }))
                           : grp.primaryMember
                           ? [{ selKey: grp.groupKey, m: grp.primaryMember }]
-                          : []
-                        ).map(({ selKey, m }) => {
-                          const chosen = rowSelections[selKey];
-                          return (
-                            <View key={selKey} style={styles.previewMemberLine}>
-                              <View style={{ flex: 1, gap: 4 }}>
-                                {chosen ? (
-                                  <Text style={styles.matchedText}>
-                                    ✓ Assigned: {chosen.label}
-                                    {m.match_method ? ` [${m.match_method}]` : ""}
-                                  </Text>
-                                ) : (
-                                  <View style={styles.candsRow}>
-                                    <Text style={styles.needsReviewText}>
-                                      Needs match:
-                                    </Text>
-                                    {m.candidates.map((cand, ci) => (
-                                      <Pressable
-                                        key={ci}
-                                        onPress={() =>
-                                          setRowSelections((prev) => ({
-                                            ...prev,
-                                            [selKey]: {
-                                              competitor_id:
-                                                cand.competitor_id ?? null,
-                                              ladder_player_id:
-                                                cand.ladder_player_id ?? null,
-                                              raw_name: m.raw_name,
-                                              label: cand.display_name,
-                                            },
-                                          }))
-                                        }
-                                        style={styles.candChip}
-                                      >
-                                        <Text style={styles.candChipText}>
-                                          {cand.display_name} (
-                                          {Math.round(cand.score * 100)}%)
-                                        </Text>
-                                      </Pressable>
-                                    ))}
-                                    <Pressable
-                                      onPress={() =>
-                                        setRowSelections((prev) => ({
+                          : [];
+
+                        return (
+                          <tr
+                            key={grp.groupKey}
+                            style={{
+                              backgroundColor: grpIdx % 2 === 1 ? "#F8FAFC" : "#FFFFFF",
+                              borderBottom: "1px solid #E2E8F0",
+                              opacity: allSkipped ? 0.5 : 1,
+                            }}
+                          >
+                            <td style={importTdStyle} title={grp.email || undefined}>
+                              <div style={{ fontWeight: 700, color: "#0F172A" }}>
+                                {grp.rawDisplay}
+                              </div>
+                              {grp.email ? (
+                                <div style={{ fontSize: 11, color: "#64748B" }}>
+                                  {grp.email}
+                                </div>
+                              ) : null}
+                            </td>
+
+                            <td style={importTdStyle}>
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                                {grp.rows.map((r) => {
+                                  const rowSkipped = Boolean(skippedRows[r.row_index]);
+                                  return (
+                                    <button
+                                      key={r.row_index}
+                                      type="button"
+                                      onClick={() =>
+                                        setSkippedRows((prev) => ({
                                           ...prev,
-                                          [selKey]: {
-                                            competitor_id: null,
-                                            ladder_player_id: null,
-                                            raw_name: m.raw_name,
-                                            label: `${m.raw_name} (Create New)`,
-                                            create_new: true,
-                                          },
+                                          [r.row_index]: !prev[r.row_index],
                                         }))
                                       }
-                                      style={styles.createNewChip}
+                                      title={
+                                        r.warnings?.length
+                                          ? r.warnings.join(" ")
+                                          : "Click to toggle skip for this event"
+                                      }
+                                      style={{
+                                        fontSize: 11,
+                                        fontWeight: 700,
+                                        padding: "2px 7px",
+                                        borderRadius: 4,
+                                        cursor: "pointer",
+                                        border: rowSkipped
+                                          ? "1px solid #E2E8F0"
+                                          : r.already_in_draw
+                                          ? "1px solid #CBD5E1"
+                                          : "1px solid #BFDBFE",
+                                        backgroundColor: rowSkipped
+                                          ? "#F1F5F9"
+                                          : r.already_in_draw
+                                          ? "#F8FAFC"
+                                          : "#EFF6FF",
+                                        color: rowSkipped ? "#94A3B8" : "#1E3A8A",
+                                        textDecoration: rowSkipped ? "line-through" : "none",
+                                      }}
                                     >
-                                      <Text style={styles.createNewChipText}>
-                                        + Create New &quot;{m.raw_name}&quot;
-                                      </Text>
-                                    </Pressable>
-                                  </View>
-                                )}
-                              </View>
-                              <Button
-                                label={chosen ? "Change" : "Search"}
-                                size="sm"
-                                variant="outline"
-                                onPress={() => {
-                                  setSearchQuery(m.raw_name);
-                                  setNewFirst(m.raw_name.split(" ")[0] || "");
-                                  setNewLast(
-                                    m.raw_name.split(" ").slice(1).join(" ")
+                                      {r.event_label || "Unmapped"}
+                                      {r.already_in_draw ? " · In" : ""}
+                                    </button>
                                   );
-                                  setNewGender(curGender);
-                                  setPickerTarget({
-                                    selKey,
-                                    groupKey: grp.groupKey,
-                                    rawName: m.raw_name,
-                                  });
-                                }}
+                                })}
+                              </div>
+                            </td>
+
+                            <td style={{ ...importTdStyle, textAlign: "center" }}>
+                              {!grp.isPairRow ? (
+                                <select
+                                  value={curGender}
+                                  onChange={(e) =>
+                                    setPersonGenders((prev) => ({
+                                      ...prev,
+                                      [grp.groupKey]: e.target.value,
+                                    }))
+                                  }
+                                  title={
+                                    needsGenderWarning
+                                      ? "Pick M or W so Mixed draw can pair opposite genders"
+                                      : "Men / Women"
+                                  }
+                                  style={{
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    padding: "3px 4px",
+                                    borderRadius: 4,
+                                    border: needsGenderWarning
+                                      ? "1px solid #F59E0B"
+                                      : "1px solid #CBD5E1",
+                                    backgroundColor: needsGenderWarning
+                                      ? "#FEF3C7"
+                                      : "#FFFFFF",
+                                    color: "#0F172A",
+                                  }}
+                                >
+                                  <option value="">?</option>
+                                  <option value="men">M</option>
+                                  <option value="women">W</option>
+                                </select>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+
+                            <td
+                              style={{ ...importTdStyle, textAlign: "center" }}
+                              title={grp.autoGradeSource || "No auto rating"}
+                            >
+                              {grp.autoGrade ? (
+                                <span
+                                  style={{
+                                    display: "inline-block",
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    padding: "2px 7px",
+                                    borderRadius: 4,
+                                    backgroundColor:
+                                      grp.autoGrade !== "TBC" ? "#DCFCE7" : "#FEF3C7",
+                                    color:
+                                      grp.autoGrade !== "TBC" ? "#166534" : "#92400E",
+                                  }}
+                                >
+                                  {grp.autoGrade}
+                                </span>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+
+                            <td style={importTdStyle}>
+                              {allSkipped ? (
+                                <span style={{ fontSize: 12, color: "#94A3B8" }}>
+                                  Skipped
+                                </span>
+                              ) : (
+                                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                                  {memberEntries.map(({ selKey, m }) => {
+                                    const chosen = rowSelections[selKey];
+                                    return (
+                                      <div
+                                        key={selKey}
+                                        style={{
+                                          display: "flex",
+                                          flexWrap: "wrap",
+                                          alignItems: "center",
+                                          gap: 5,
+                                        }}
+                                      >
+                                        {chosen ? (
+                                          <>
+                                            <span
+                                              style={{
+                                                fontSize: 12,
+                                                fontWeight: 700,
+                                                color: "#15803D",
+                                              }}
+                                              title={m.match_method ? `Match: ${m.match_method}` : ""}
+                                            >
+                                              ✓ {chosen.label}
+                                            </span>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setSearchQuery(m.raw_name);
+                                                setNewFirst(m.raw_name.split(" ")[0] || "");
+                                                setNewLast(
+                                                  m.raw_name.split(" ").slice(1).join(" ")
+                                                );
+                                                setNewGender(curGender);
+                                                setPickerTarget({
+                                                  selKey,
+                                                  groupKey: grp.groupKey,
+                                                  rawName: m.raw_name,
+                                                });
+                                              }}
+                                              style={tinyLinkBtnStyle}
+                                            >
+                                              Edit
+                                            </button>
+                                          </>
+                                        ) : (
+                                          <>
+                                            {m.candidates.slice(0, 2).map((cand, ci) => (
+                                              <button
+                                                key={ci}
+                                                type="button"
+                                                onClick={() =>
+                                                  setRowSelections((prev) => ({
+                                                    ...prev,
+                                                    [selKey]: {
+                                                      competitor_id:
+                                                        cand.competitor_id ?? null,
+                                                      ladder_player_id:
+                                                        cand.ladder_player_id ?? null,
+                                                      raw_name: m.raw_name,
+                                                      label: cand.display_name,
+                                                    },
+                                                  }))
+                                                }
+                                                style={candBtnStyle}
+                                              >
+                                                {cand.display_name} (
+                                                {Math.round(cand.score * 100)}%)
+                                              </button>
+                                            ))}
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setRowSelections((prev) => ({
+                                                  ...prev,
+                                                  [selKey]: {
+                                                    competitor_id: null,
+                                                    ladder_player_id: null,
+                                                    raw_name: m.raw_name,
+                                                    label: `${m.raw_name} (New)`,
+                                                    create_new: true,
+                                                  },
+                                                }))
+                                              }
+                                              style={createNewBtnStyle}
+                                            >
+                                              + New
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setSearchQuery(m.raw_name);
+                                                setNewFirst(m.raw_name.split(" ")[0] || "");
+                                                setNewLast(
+                                                  m.raw_name.split(" ").slice(1).join(" ")
+                                                );
+                                                setNewGender(curGender);
+                                                setPickerTarget({
+                                                  selKey,
+                                                  groupKey: grp.groupKey,
+                                                  rawName: m.raw_name,
+                                                });
+                                              }}
+                                              style={tinyLinkBtnStyle}
+                                            >
+                                              Search
+                                            </button>
+                                          </>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </td>
+
+                            <td style={{ ...importTdStyle, textAlign: "center" }}>
+                              <input
+                                type="checkbox"
+                                checked={allSkipped}
+                                onChange={() =>
+                                  setSkippedRows((prev) => {
+                                    const next = { ...prev };
+                                    const nextVal = !allSkipped;
+                                    for (const r of grp.rows) {
+                                      next[r.row_index] = nextVal;
+                                    }
+                                    return next;
+                                  })
+                                }
                               />
-                            </View>
-                          );
-                        })}
-                      </View>
-                    ) : null}
-                  </View>
-                );
-              })}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                personGroups.map((grp) => {
+                  const allSkipped = grp.rows.every((r) => Boolean(skippedRows[r.row_index]));
+                  return (
+                    <View
+                      key={grp.groupKey}
+                      style={[styles.previewRow, allSkipped && styles.previewRowSkipped]}
+                    >
+                      <Text style={styles.previewRowTitle}>{grp.rawDisplay}</Text>
+                    </View>
+                  );
+                })
+              )}
 
               <View style={styles.commitBar}>
                 <View style={{ flex: 1, gap: 6 }}>
@@ -2089,3 +2159,59 @@ const styles = StyleSheet.create({
     textDecorationLine: "line-through",
   },
 });
+
+const importTableStyle: React.CSSProperties = {
+  width: "100%",
+  borderCollapse: "collapse",
+  fontSize: 12,
+  fontFamily: "system-ui, -apple-system, sans-serif",
+};
+
+const importThStyle: React.CSSProperties = {
+  textAlign: "left",
+  padding: "6px 8px",
+  fontSize: 11,
+  fontWeight: 800,
+  textTransform: "uppercase",
+  letterSpacing: 0.3,
+  color: "#475569",
+  whiteSpace: "nowrap",
+};
+
+const importTdStyle: React.CSSProperties = {
+  padding: "5px 8px",
+  verticalAlign: "middle",
+};
+
+const tinyLinkBtnStyle: React.CSSProperties = {
+  fontSize: 11,
+  fontWeight: 700,
+  padding: "2px 6px",
+  borderRadius: 4,
+  border: "1px solid #CBD5E1",
+  backgroundColor: "#FFFFFF",
+  color: "#334155",
+  cursor: "pointer",
+};
+
+const candBtnStyle: React.CSSProperties = {
+  fontSize: 11,
+  fontWeight: 700,
+  padding: "2px 6px",
+  borderRadius: 4,
+  border: "1px solid #93C5FD",
+  backgroundColor: "#EFF6FF",
+  color: "#1E3A8A",
+  cursor: "pointer",
+};
+
+const createNewBtnStyle: React.CSSProperties = {
+  fontSize: 11,
+  fontWeight: 700,
+  padding: "2px 6px",
+  borderRadius: 4,
+  border: "1px solid #FCD34D",
+  backgroundColor: "#FEF3C7",
+  color: "#92400E",
+  cursor: "pointer",
+};

@@ -18,11 +18,8 @@ import { useAuth } from "../../../src/auth/AuthContext";
 import { canAccessBrooksideOrganiser } from "../../../src/auth/roles";
 import { DrawBuilderPanel } from "../../../src/components/organiser/DrawBuilderPanel";
 import { EntriesImportPanel } from "../../../src/components/organiser/EntriesImportPanel";
-import {
-  FillInBlanksQueue,
-  type QueueSubTab,
-} from "../../../src/components/organiser/FillInBlanksQueue";
 import { HandicapPreviewPanel } from "../../../src/components/organiser/HandicapPreviewPanel";
+import { MatchesSheetPanel } from "../../../src/components/organiser/MatchesSheetPanel";
 import { RatingsReviewTable } from "../../../src/components/organiser/RatingsReviewTable";
 import {
   Badge,
@@ -36,9 +33,22 @@ import {
 import { BROOKSIDE_THEME } from "../../../src/theme/competitionThemes";
 import { colors, radii, spacing } from "../../../src/theme/tokens";
 
-type WorkspaceTab = "ratings" | "queue" | "entries" | "draws" | "preview";
+type WorkspaceTab = "ratings" | "entries" | "draws" | "matches" | "preview";
 
 const STATUS_OPTIONS = ["upcoming", "active", "completed", "archived"] as const;
+
+function resolveInitialTab(paramTab?: string | null): WorkspaceTab {
+  if (paramTab === "queue" || paramTab === "matches") return "matches";
+  if (
+    paramTab === "ratings" ||
+    paramTab === "entries" ||
+    paramTab === "draws" ||
+    paramTab === "preview"
+  ) {
+    return paramTab;
+  }
+  return "ratings";
+}
 
 function paramStr(v: string | string[] | undefined): string | null {
   const s = Array.isArray(v) ? v[0] : v;
@@ -56,21 +66,17 @@ export default function BrooksideOrganiserScreen() {
   const paramYear = paramYearStr && /^\d{4}$/.test(paramYearStr)
     ? Number(paramYearStr)
     : null;
-  const paramTab = paramStr(params.tab) as WorkspaceTab | null;
+  const paramTab = paramStr(params.tab);
 
   const [selectedYear, setSelectedYear] = useState<number | null>(paramYear);
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>(
-    paramTab &&
-      ["ratings", "queue", "entries", "draws", "preview"].includes(paramTab)
-      ? paramTab
-      : "ratings"
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(() =>
+    resolveInitialTab(paramTab)
   );
-  const [queueSubTab, setQueueSubTab] = useState<QueueSubTab>("tbc");
   const [ratingsFocusCat, setRatingsFocusCat] = useState<
-    "all" | "men" | "women" | "mixed" | undefined
+    "men" | "women" | "mixed" | undefined
   >(undefined);
-  const [compareRow, setCompareRow] = useState<OrganiserRatingRowOut | null>(null);
   const [yearModalOpen, setYearModalOpen] = useState(false);
+  const [editionModalOpen, setEditionModalOpen] = useState(false);
   const [newEditionOpen, setNewEditionOpen] = useState(false);
   const [newYearText, setNewYearText] = useState(
     String(new Date().getFullYear() + 1)
@@ -243,6 +249,16 @@ export default function BrooksideOrganiserScreen() {
     [editions, selectedYear]
   );
 
+  const matchesGapCount = useMemo(
+    () =>
+      workspace
+        ? workspace.matches_queue.filter(
+            (m) => !m.winner_id || !(m.raw_score ?? "").trim()
+          ).length
+        : 0,
+    [workspace]
+  );
+
   if (isHydrating) {
     return (
       <PageScroll>
@@ -285,76 +301,29 @@ export default function BrooksideOrganiserScreen() {
 
   return (
     <PageScroll>
-      {/* Top Organiser Banner */}
+      {/* Compact Single-Row Top Toolbar */}
       <Card
         style={[
-          styles.headerCard,
-          { borderTopWidth: 4, borderTopColor: BROOKSIDE_THEME.accent },
+          styles.toolbarCard,
+          { borderTopWidth: 3, borderTopColor: BROOKSIDE_THEME.accent },
         ]}
       >
-        <View style={styles.headerTopRow}>
-          <View style={styles.headerTitleCol}>
-            <View style={styles.titleLine}>
-              <Badge label="ORGANISER WORKSPACE" variant="amber" />
-              {workspace?.edition ? (
-                <Badge
-                  label={workspace.edition.is_public ? "Public" : "Draft"}
-                  variant={workspace.edition.is_public ? "green" : "danger"}
-                />
-              ) : null}
-            </View>
-            <Text style={styles.pageTitle}>
-              {workspace?.edition?.name ?? "Brookside Organiser"}
-            </Text>
-            <Text style={styles.pageSub}>
-              Handicap rating suggestions, ClubSolution CSV import, and
-              fill-in-the-blanks triage
-            </Text>
-          </View>
+        <View style={styles.toolbarRow}>
+          <View style={styles.toolbarLeft}>
+            <Pressable
+              onPress={() => setYearModalOpen(true)}
+              style={[
+                styles.yearPill,
+                { backgroundColor: BROOKSIDE_THEME.primary },
+              ]}
+            >
+              <Text style={styles.yearPillText}>
+                Brookside {selectedYear ?? "—"}
+              </Text>
+              <Ionicons name="chevron-down" size={14} color={colors.white} />
+            </Pressable>
 
-          <View style={styles.headerControls}>
-            {selectedYear ? (
-              <Pressable
-                onPress={() => setYearModalOpen(true)}
-                style={[
-                  styles.yearPill,
-                  { backgroundColor: BROOKSIDE_THEME.primary },
-                ]}
-              >
-                <Text style={styles.yearPillText}>
-                  Brookside {selectedYear}
-                </Text>
-                <Ionicons name="chevron-down" size={15} color={colors.white} />
-              </Pressable>
-            ) : null}
-            <Button
-              label="+ New Edition"
-              size="sm"
-              variant="outline"
-              onPress={() => setNewEditionOpen(true)}
-            />
             {workspace?.edition ? (
-              <Button
-                label="View Public Page →"
-                size="sm"
-                variant="secondary"
-                onPress={() =>
-                  router.push(
-                    `/competitions/${encodeURIComponent(
-                      workspace.edition.competition_slug
-                    )}/${workspace.edition.year}` as never
-                  )
-                }
-              />
-            ) : null}
-          </View>
-        </View>
-
-        {/* Quick Edition Metadata Controls */}
-        {workspace?.edition ? (
-          <View style={styles.editionSettingsBar}>
-            <View style={styles.settingGroup}>
-              <Text style={styles.settingLabel}>Visibility:</Text>
               <Pressable
                 onPress={() =>
                   updateEditionMutation.mutate({
@@ -362,68 +331,114 @@ export default function BrooksideOrganiserScreen() {
                   })
                 }
                 style={[
-                  styles.togglePill,
+                  styles.visPill,
                   workspace.edition.is_public
                     ? styles.togglePublic
                     : styles.toggleDraft,
                 ]}
               >
-                <Text style={styles.togglePillText}>
-                  {workspace.edition.is_public
-                    ? "Public (click to make Draft)"
-                    : "Draft only (click to Publish)"}
+                <Text style={styles.visPillText}>
+                  {workspace.edition.is_public ? "Public" : "Draft"}
                 </Text>
               </Pressable>
-            </View>
+            ) : null}
 
-            <View style={styles.settingGroup}>
-              <Text style={styles.settingLabel}>Status:</Text>
-              {STATUS_OPTIONS.map((st) => {
-                const active = workspace.edition.status === st;
+            <View style={styles.tabStrip}>
+              {(
+                [
+                  { id: "ratings", label: "Ratings" },
+                  { id: "entries", label: "Import" },
+                  { id: "draws", label: "Draw" },
+                  {
+                    id: "matches",
+                    label: "Matches",
+                    badgeCount: matchesGapCount,
+                  },
+                  { id: "preview", label: "Calc" },
+                ] as Array<{
+                  id: WorkspaceTab;
+                  label: string;
+                  badgeCount?: number;
+                }>
+              ).map((t) => {
+                const active = activeTab === t.id;
                 return (
                   <Pressable
-                    key={st}
-                    onPress={() =>
-                      updateEditionMutation.mutate({ status: st })
-                    }
+                    key={t.id}
+                    onPress={() => {
+                      if (t.id !== "ratings") {
+                        setRatingsFocusCat(undefined);
+                      }
+                      setActiveTab(t.id);
+                    }}
                     style={[
-                      styles.statusChip,
-                      active && styles.statusChipActive,
+                      styles.tabPill,
+                      active && {
+                        backgroundColor: BROOKSIDE_THEME.accent,
+                        borderColor: BROOKSIDE_THEME.accent,
+                      },
                     ]}
                   >
                     <Text
                       style={[
-                        styles.statusChipText,
-                        active && styles.statusChipTextActive,
+                        styles.tabPillText,
+                        active && styles.tabPillTextActive,
                       ]}
                     >
-                      {st}
+                      {t.label}
                     </Text>
+                    {t.badgeCount && t.badgeCount > 0 ? (
+                      <View
+                        style={[
+                          styles.tabBadge,
+                          active && { backgroundColor: "rgba(255,255,255,0.22)" },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.tabBadgeText,
+                            active && { color: colors.white },
+                          ]}
+                        >
+                          {t.badgeCount}
+                        </Text>
+                      </View>
+                    ) : null}
                   </Pressable>
                 );
               })}
             </View>
-
-            <View style={styles.notesRow}>
-              <TextInput
-                value={editionNotesDraft}
-                onChangeText={setEditionNotesDraft}
-                placeholder="Edition notes (shown on overview banner)..."
-                placeholderTextColor={colors.textMuted}
-                style={styles.notesInput}
-              />
-              <Button
-                label="Save Notes"
-                size="sm"
-                variant="outline"
-                loading={updateEditionMutation.isPending}
-                onPress={() =>
-                  updateEditionMutation.mutate({ notes: editionNotesDraft })
-                }
-              />
-            </View>
           </View>
-        ) : null}
+
+          <View style={styles.toolbarRight}>
+            <Pressable
+              onPress={() => setEditionModalOpen(true)}
+              style={styles.iconActionBtn}
+            >
+              <Ionicons
+                name="settings-outline"
+                size={14}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.iconActionText}>Edition</Text>
+            </Pressable>
+
+            {workspace?.edition ? (
+              <Pressable
+                onPress={() =>
+                  router.push(
+                    `/competitions/${encodeURIComponent(
+                      workspace.edition.competition_slug
+                    )}/${workspace.edition.year}` as never
+                  )
+                }
+                style={styles.iconActionBtn}
+              >
+                <Text style={styles.iconActionText}>Live →</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
       </Card>
 
       {notice ? (
@@ -467,158 +482,17 @@ export default function BrooksideOrganiserScreen() {
         />
       ) : (
         <>
-          {/* Clickable Health KPI Strip */}
-          <View style={styles.kpiGrid}>
-            <Pressable
-              onPress={() => setActiveTab("ratings")}
-              style={styles.kpiCard}
-            >
-              <Text style={styles.kpiValue}>
-                {workspace.counts.rated_count} /{" "}
-                {workspace.counts.total_ratings_rows}
-              </Text>
-              <Text style={styles.kpiLabel}>
-                Rated ({workspace.counts.overridden_count} overridden)
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                setQueueSubTab("tbc");
-                setActiveTab("queue");
-              }}
-              style={[
-                styles.kpiCard,
-                workspace.counts.tbc_or_unrated_entrants > 0 &&
-                  styles.kpiCardWarn,
-              ]}
-            >
-              <Text style={styles.kpiValue}>
-                {workspace.counts.tbc_or_unrated_entrants}
-              </Text>
-              <Text style={styles.kpiLabel}>TBC / Unrated Entrants</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                setQueueSubTab("low_new");
-                setActiveTab("queue");
-              }}
-              style={[
-                styles.kpiCard,
-                workspace.counts.low_or_new_players > 0 && styles.kpiCardWarn,
-              ]}
-            >
-              <Text style={styles.kpiValue}>
-                {workspace.counts.low_or_new_players}
-              </Text>
-              <Text style={styles.kpiLabel}>Low / New Players</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                setQueueSubTab("matches");
-                setActiveTab("queue");
-              }}
-              style={[
-                styles.kpiCard,
-                workspace.counts.unrecorded_matches +
-                  workspace.counts.missing_score_matches >
-                  0 && styles.kpiCardWarn,
-              ]}
-            >
-              <Text style={styles.kpiValue}>
-                {workspace.counts.unrecorded_matches} /{" "}
-                {workspace.counts.missing_score_matches}
-              </Text>
-              <Text style={styles.kpiLabel}>
-                Unplayed / Missing Scores
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                setQueueSubTab("team");
-                setActiveTab("queue");
-              }}
-              style={[
-                styles.kpiCard,
-                workspace.counts.missing_club_team > 0 && styles.kpiCardWarn,
-              ]}
-            >
-              <Text style={styles.kpiValue}>
-                {workspace.counts.missing_club_team}
-              </Text>
-              <Text style={styles.kpiLabel}>Team &amp; Gender Gaps</Text>
-            </Pressable>
-          </View>
-
-          {/* Main Workspace Tabs */}
-          <View style={styles.mainTabBar}>
-            {(
-              [
-                { id: "ratings", label: "Ratings Review" },
-                { id: "queue", label: "Fill-in-the-Blanks" },
-                { id: "entries", label: "Entries & CSV" },
-                { id: "draws", label: "Draw & Pairs" },
-                { id: "preview", label: "Point Calc Preview" },
-              ] as const
-            ).map((t) => {
-              const active = activeTab === t.id;
-              return (
-                <Pressable
-                  key={t.id}
-                  onPress={() => {
-                    if (t.id !== "ratings") {
-                      setRatingsFocusCat(undefined);
-                    }
-                    setActiveTab(t.id);
-                  }}
-                  style={[
-                    styles.mainTabBtn,
-                    active && {
-                      backgroundColor: BROOKSIDE_THEME.accent,
-                      borderColor: BROOKSIDE_THEME.accent,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.mainTabText,
-                      active && styles.mainTabTextActive,
-                    ]}
-                  >
-                    {t.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
           {activeTab === "ratings" ? (
             <RatingsReviewTable
               year={workspace.edition.year}
               rows={workspace.ratings_review}
+              missingTeamCompetitors={workspace.missing_team_competitors}
+              tbcEntrants={workspace.tbc_entrants}
               gradeScale={workspace.handicap_ruleset?.grade_scale}
               initialCategory={ratingsFocusCat}
               onWorkspaceChanged={refreshWorkspace}
-              onJumpToCompare={(row) => {
-                setCompareRow(row);
-                setActiveTab("preview");
-              }}
-              onOpenAddEntry={() => setActiveTab("entries")}
-            />
-          ) : activeTab === "queue" ? (
-            <FillInBlanksQueue
-              year={workspace.edition.year}
-              initialSubTab={queueSubTab}
-              ratingsReview={workspace.ratings_review}
-              tbcEntrants={workspace.tbc_entrants}
-              matchesQueue={workspace.matches_queue}
-              missingTeamCompetitors={workspace.missing_team_competitors}
-              draws={workspace.draws}
-              gradeScale={workspace.handicap_ruleset?.grade_scale}
-              onWorkspaceChanged={refreshWorkspace}
+              onOpenImport={() => setActiveTab("entries")}
+              onOpenDraw={() => setActiveTab("draws")}
             />
           ) : activeTab === "entries" ? (
             <EntriesImportPanel
@@ -637,11 +511,17 @@ export default function BrooksideOrganiserScreen() {
                 setActiveTab("ratings");
               }}
             />
+          ) : activeTab === "matches" ? (
+            <MatchesSheetPanel
+              year={workspace.edition.year}
+              matchesQueue={workspace.matches_queue}
+              draws={workspace.draws}
+              onWorkspaceChanged={refreshWorkspace}
+            />
           ) : (
             <HandicapPreviewPanel
               ruleset={workspace.handicap_ruleset}
               ratingsReview={workspace.ratings_review}
-              initialCompareRow={compareRow}
             />
           )}
         </>
@@ -715,6 +595,113 @@ export default function BrooksideOrganiserScreen() {
                 );
               })}
             </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Edition Settings Modal */}
+      <Modal
+        visible={editionModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditionModalOpen(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setEditionModalOpen(false)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {workspace?.edition?.name ?? "Edition Settings"}
+              </Text>
+              <Pressable onPress={() => setEditionModalOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+
+            {workspace?.edition ? (
+              <View style={styles.modalForm}>
+                <View style={styles.settingGroup}>
+                  <Text style={styles.settingLabel}>Visibility:</Text>
+                  <Pressable
+                    onPress={() =>
+                      updateEditionMutation.mutate({
+                        is_public: !workspace.edition.is_public,
+                      })
+                    }
+                    style={[
+                      styles.togglePill,
+                      workspace.edition.is_public
+                        ? styles.togglePublic
+                        : styles.toggleDraft,
+                    ]}
+                  >
+                    <Text style={styles.togglePillText}>
+                      {workspace.edition.is_public
+                        ? "Public (click to make Draft)"
+                        : "Draft only (click to Publish)"}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <Text style={styles.settingLabel}>Status</Text>
+                <View style={styles.settingGroup}>
+                  {STATUS_OPTIONS.map((st) => {
+                    const active = workspace.edition.status === st;
+                    return (
+                      <Pressable
+                        key={st}
+                        onPress={() =>
+                          updateEditionMutation.mutate({ status: st })
+                        }
+                        style={[
+                          styles.statusChip,
+                          active && styles.statusChipActive,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statusChipText,
+                            active && styles.statusChipTextActive,
+                          ]}
+                        >
+                          {st}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <Text style={styles.settingLabel}>Edition Notes</Text>
+                <TextInput
+                  value={editionNotesDraft}
+                  onChangeText={setEditionNotesDraft}
+                  placeholder="Shown on overview banner..."
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.notesInput}
+                />
+                <Button
+                  label="Save Notes"
+                  size="sm"
+                  variant="outline"
+                  loading={updateEditionMutation.isPending}
+                  onPress={() =>
+                    updateEditionMutation.mutate({ notes: editionNotesDraft })
+                  }
+                />
+              </View>
+            ) : null}
+
+            <View style={styles.modalDivider}>
+              <Button
+                label="+ Create New Draft Edition"
+                onPress={() => {
+                  setEditionModalOpen(false);
+                  setNewEditionOpen(true);
+                }}
+              />
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -800,60 +787,108 @@ export default function BrooksideOrganiserScreen() {
 }
 
 const styles = StyleSheet.create({
-  headerCard: {
-    gap: spacing.md,
+  toolbarCard: {
+    paddingVertical: spacing.xs + 2,
+    paddingHorizontal: spacing.sm + 2,
   },
-  headerTopRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: spacing.md,
-  },
-  headerTitleCol: {
-    flex: 1,
-    minWidth: 240,
-    gap: 4,
-  },
-  titleLine: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-  },
-  pageTitle: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  pageSub: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: colors.textMuted,
-  },
-  headerControls: {
+  toolbarRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: spacing.sm,
+    justifyContent: "space-between",
+    gap: spacing.xs,
+  },
+  toolbarLeft: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing.xs,
+    flex: 1,
+  },
+  toolbarRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   yearPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: radii.pill,
   },
   yearPillText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "800",
     color: colors.white,
   },
-  editionSettingsBar: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing.md,
-    gap: spacing.sm,
+  visPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+  },
+  visPillText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  tabStrip: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 5,
+  },
+  tabPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceMuted,
+  },
+  tabPillText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.textSecondary,
+  },
+  tabPillTextActive: {
+    color: colors.white,
+    fontWeight: "800",
+  },
+  tabBadge: {
+    minWidth: 18,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: radii.pill,
+    backgroundColor: "#FEF3C7",
+    alignItems: "center",
+  },
+  tabBadgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: "#92400E",
+    fontVariant: ["tabular-nums"],
+  },
+  iconActionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+  iconActionText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.textSecondary,
   },
   settingGroup: {
     flexDirection: "row",
@@ -907,15 +942,7 @@ const styles = StyleSheet.create({
   statusChipTextActive: {
     color: colors.white,
   },
-  notesRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
   notesInput: {
-    flex: 1,
-    minWidth: 220,
     borderWidth: 1,
     borderColor: colors.borderStrong,
     borderRadius: radii.md,
@@ -930,7 +957,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.sm,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs + 2,
   },
   noticeOk: {
     backgroundColor: colors.winBg,
@@ -944,61 +971,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     fontWeight: "700",
-  },
-  kpiGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  kpiCard: {
-    flex: 1,
-    minWidth: 150,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: 2,
-  },
-  kpiCardWarn: {
-    borderColor: "#FCD34D",
-    backgroundColor: "#FFFBEB",
-  },
-  kpiValue: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.text,
-    fontVariant: ["tabular-nums"],
-  },
-  kpiLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.textMuted,
-  },
-  mainTabBar: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.xs,
-  },
-  mainTabBtn: {
-    flex: 1,
-    minWidth: 135,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-  },
-  mainTabText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.textSecondary,
-  },
-  mainTabTextActive: {
-    color: colors.white,
-    fontWeight: "800",
   },
   modalBackdrop: {
     flex: 1,
@@ -1027,6 +999,11 @@ const styles = StyleSheet.create({
   },
   modalForm: {
     gap: spacing.sm,
+  },
+  modalDivider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.sm,
   },
   editionOption: {
     padding: spacing.md,
