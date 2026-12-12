@@ -1,16 +1,13 @@
 import json
 from pathlib import Path
-from typing import Any
 
-from competitions.importers.providers.base import BaseDrawProvider, register_provider
 from competitions.importers.schemas import (
     CanonicalDrawImport,
     CanonicalEditionImport,
 )
 
 
-@register_provider
-class CanonicalJSONProvider(BaseDrawProvider):
+class CanonicalJSONProvider:
     """
     Loads canonical JSON matching either CanonicalEditionImport (multi-draw)
     or CanonicalDrawImport (single-draw, ideal for LLM-extracted screenshots/PDFs).
@@ -20,8 +17,7 @@ class CanonicalJSONProvider(BaseDrawProvider):
 
     def load(
         self,
-        source: str | Path | dict | list[list[Any]],
-        **kwargs,
+        source: str | Path | dict,
     ) -> CanonicalEditionImport:
         if isinstance(source, dict):
             raw = source
