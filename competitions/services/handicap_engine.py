@@ -414,20 +414,13 @@ def _best_finish_pick(existing: dict | None, candidate: dict) -> dict:
     return candidate if cand_rank > ex_rank else existing
 
 
-def _fetch_ladder_signals_map(
+def _fetch_ladder_signals_by_lp_ids(
     edition: CompetitionEdition,
-    competitors_by_id: dict[int, Competitor],
+    lp_ids: list[int],
 ) -> dict[int, dict]:
-    """Batch-fetch point-in-time Singles Ladder division, recent match count, win rate, and YoY delta."""
-    lp_to_comp_ids: dict[int, list[int]] = defaultdict(list)
-    for cid, comp in competitors_by_id.items():
-        if comp.ladder_player_id and not comp.is_anonymized:
-            lp_to_comp_ids[comp.ladder_player_id].append(cid)
-
-    if not lp_to_comp_ids:
+    """Batch-fetch point-in-time Singles Ladder signals keyed by ladder.Player.id."""
+    if not lp_ids:
         return {}
-
-    lp_ids = list(lp_to_comp_ids.keys())
 
     seasons_qs = Season.objects.filter(is_draft=False)
     if edition.start_date is not None:
@@ -469,8 +462,8 @@ def _fetch_ladder_signals_map(
         if res_val == 9 and inc_reason != Result.IncompleteReason.TIME:
             wins_by_lp[pid] += 1
 
-    out: dict[int, dict] = {}
-    for lp_id, comp_ids in lp_to_comp_ids.items():
+    by_lp: dict[int, dict] = {}
+    for lp_id in lp_ids:
         divs = sorted(player_divisions.get(lp_id, []), key=lambda item: item[0])
         latest_div = None
         latest_season_name = None
@@ -497,15 +490,37 @@ def _fetch_ladder_signals_map(
         win_cnt = wins_by_lp.get(lp_id, 0)
         win_rate = round((win_cnt / matches_cnt) * 100.0, 1) if matches_cnt > 0 else None
 
-        signal = {
+        by_lp[lp_id] = {
             "ladder_division": latest_div,
             "ladder_season_name": latest_season_name,
             "ladder_matches_recent": matches_cnt,
             "ladder_win_rate": win_rate,
             "ladder_div_delta": div_delta,
         }
-        for cid in comp_ids:
-            out[cid] = signal
+
+    return by_lp
+
+
+def _fetch_ladder_signals_map(
+    edition: CompetitionEdition,
+    competitors_by_id: dict[int, Competitor],
+) -> dict[int, dict]:
+    """Batch-fetch point-in-time Singles Ladder division, recent match count, win rate, and YoY delta."""
+    lp_to_comp_ids: dict[int, list[int]] = defaultdict(list)
+    for cid, comp in competitors_by_id.items():
+        if comp.ladder_player_id and not comp.is_anonymized:
+            lp_to_comp_ids[comp.ladder_player_id].append(cid)
+
+    if not lp_to_comp_ids:
+        return {}
+
+    by_lp = _fetch_ladder_signals_by_lp_ids(edition, list(lp_to_comp_ids.keys()))
+    out: dict[int, dict] = {}
+    for lp_id, comp_ids in lp_to_comp_ids.items():
+        signal = by_lp.get(lp_id)
+        if signal is not None:
+            for cid in comp_ids:
+                out[cid] = signal
 
     return out
 
@@ -820,10 +835,15 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
                 for cid in cids:
                     if (draw.gender_category, cid) not in rating_by_single:
                         extra_single_keys.add((draw.gender_category, cid))
-            elif draw.gender_category == "mixed" and len(cids) == 2:
-                pair = (min(cids[0], cids[1]), max(cids[0], cids[1]))
-                if pair not in rating_by_mixed:
-                    extra_mixed_keys.add(pair)
+            elif draw.gender_category == "mixed":
+                for cid in cids:
+                    inferred_g = genders.get(cid, "")
+                    if inferred_g in {"men", "women"} and (inferred_g, cid) not in rating_by_single:
+                        extra_single_keys.add((inferred_g, cid))
+                if len(cids) == 2:
+                    pair = (min(cids[0], cids[1]), max(cids[0], cids[1]))
+                    if pair not in rating_by_mixed:
+                        extra_mixed_keys.add(pair)
 
     ratings_review: list[dict] = []
 
@@ -1063,6 +1083,8 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
 
             if not ent.effective_grade or eff_norm == TBC_GRADE:
                 issues.append("tbc_grade")
+            if draw.is_doubles and len(members) == 1:
+                issues.append("awaiting_partner")
             if not members:
                 issues.append("no_members")
             for mem in members:

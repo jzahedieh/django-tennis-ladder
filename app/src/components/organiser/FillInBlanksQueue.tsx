@@ -69,6 +69,8 @@ function formatIssueReason(reason: string): {
       return { label: "TBC Player", variant: "danger" };
     case "unlinked_member":
       return { label: "Unlinked Name", variant: "amber" };
+    case "awaiting_partner":
+      return { label: "Awaiting Partner", variant: "blue" };
     case "missing_mixed_rating":
       return { label: "Missing Mixed Rating", variant: "amber" };
     case "no_members":
@@ -633,6 +635,23 @@ export function FillInBlanksQueue({
                         />
                       </View>
                     ))}
+                    {ent.is_doubles && !ent.members.some((m) => m.slot === 2) ? (
+                      <View style={styles.memberRow}>
+                        <Text style={styles.memberSlot}>Slot 2:</Text>
+                        <Text style={[styles.memberName, styles.memberNameWarn]}>
+                          Awaiting random partner draw
+                        </Text>
+                        <Button
+                          label="+ Assign Partner"
+                          size="sm"
+                          variant="secondary"
+                          onPress={() => {
+                            setPersonQuery("");
+                            setReplaceTarget({ entrant: ent, slot: 2 });
+                          }}
+                        />
+                      </View>
+                    ) : null}
                   </View>
                 </Card>
               );

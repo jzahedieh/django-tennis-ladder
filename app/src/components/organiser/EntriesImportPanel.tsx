@@ -98,8 +98,10 @@ export function EntriesImportPanel({
   } | null>(null);
 
   // CSV Import state
-  const [csvEventKey, setCsvEventKey] = useState<string>("mens_singles");
+  const [csvEventKey, setCsvEventKey] = useState<string>("auto");
   const [csvText, setCsvText] = useState("");
+  const [loadedFiles, setLoadedFiles] = useState<string[]>([]);
+  const [autoAssignRatings, setAutoAssignRatings] = useState<boolean>(true);
   const [mapping, setMapping] = useState<OrganiserCsvMappingIn | null>(null);
   const [preview, setPreview] = useState<OrganiserCsvPreviewOut | null>(null);
   const [rowSelections, setRowSelections] = useState<
@@ -261,6 +263,7 @@ export function EntriesImportPanel({
           };
         });
         return {
+          event_key: row.event_key || preview.event_key,
           members,
           parsed_team: row.parsed_team ?? null,
           grade: row.parsed_grade || "",
@@ -277,6 +280,7 @@ export function EntriesImportPanel({
             event_key: preview.event_key,
             rows: commitRows,
             create_draw_if_missing: true,
+            auto_assign_ratings: autoAssignRatings,
           },
         }
       );
@@ -287,9 +291,13 @@ export function EntriesImportPanel({
     },
     onSuccess: (res) => {
       setPreview(null);
+      const drawsLbl =
+        res.draws_touched && res.draws_touched.length > 0
+          ? res.draws_touched.join(", ")
+          : res.draw_slug;
       setNotice({
         type: "ok",
-        text: `Imported ${res.entrants_created} entrant(s) into ${res.draw_slug} (${res.competitors_created} new player(s), ${res.ratings_created} rating(s), ${res.entrants_skipped_duplicate} duplicate(s) skipped).`,
+        text: `Imported ${res.entrants_created} entrant(s) into ${drawsLbl} (${res.competitors_created} new player(s), ${res.ratings_created} rating(s) created, ${res.ratings_auto_assigned ?? 0} auto-rated from prior/engine, ${res.entrants_skipped_duplicate} duplicate(s) skipped).`,
       });
       onWorkspaceChanged();
     },
@@ -305,8 +313,9 @@ export function EntriesImportPanel({
       const lpIds: number[] = [];
       const newPlayers: { first_name: string; last_name: string; gender: string }[] = [];
 
-      for (const slot of ev.isDoubles ? [lateSlot1, lateSlot2] : [lateSlot1]) {
-        if (!slot) throw new Error("Select all required players first.");
+      const slotsToSend = ev.isDoubles && lateSlot2 ? [lateSlot1, lateSlot2] : [lateSlot1];
+      for (const slot of slotsToSend) {
+        if (!slot) throw new Error("Select at least Player 1 first.");
         if (slot.competitor_id) compIds.push(slot.competitor_id);
         else if (slot.ladder_player_id) lpIds.push(slot.ladder_player_id);
         else if (slot.newFirst) {
@@ -463,17 +472,48 @@ export function EntriesImportPanel({
     },
   });
 
-  const handleWebFileSelected = (ev: React.ChangeEvent<HTMLInputElement>) => {
-    const file = ev.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setCsvText(reader.result);
-        setPreview(null);
+  const handleWebFileSelected = async (
+    ev: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const fileList = ev.target.files;
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    try {
+      const texts = await Promise.all(
+        files.map(async (f) => ({
+          name: f.name,
+          text: (await f.text()).replace(/^\uFEFF/, ""),
+        }))
+      );
+      const firstText = texts[0]?.text ?? "";
+      const firstNl = firstText.indexOf("\n");
+      const firstHeader = (firstNl >= 0 ? firstText.slice(0, firstNl) : firstText)
+        .replace(/\r$/, "")
+        .trim();
+
+      const chunks: string[] = [firstText.trimEnd()];
+      for (const item of texts.slice(1)) {
+        const nl = item.text.indexOf("\n");
+        const hdr = (nl >= 0 ? item.text.slice(0, nl) : item.text)
+          .replace(/\r$/, "")
+          .trim();
+        const body =
+          hdr && firstHeader && hdr === firstHeader && nl >= 0
+            ? item.text.slice(nl + 1)
+            : item.text;
+        if (body.trim()) {
+          chunks.push(body.trimEnd());
+        }
       }
-    };
-    reader.readAsText(file);
+      setCsvText(chunks.join("\n"));
+      setLoadedFiles(files.map((f) => f.name));
+      setPreview(null);
+      setNotice(null);
+    } catch {
+      setNotice({ type: "err", text: "Could not read selected CSV file(s)." });
+    } finally {
+      ev.target.value = "";
+    }
   };
 
   const lateEvDef = EVENTS.find((e) => e.key === lateEventKey) ?? EVENTS[0];
@@ -631,13 +671,19 @@ export function EntriesImportPanel({
             Import ClubSolution Signups (Brookside {year})
           </Text>
           <Text style={styles.panelSub}>
-            Upload or paste the CSV export for an event. Columns are auto-detected
-            (handles First/Last, &quot;Last, First&quot;, Partner, Email, Team, Grade)
-            and dry-run matched before anything is saved.
+            Upload 1 combined CSV or select multiple per-event ClubSolution exports.
+            Columns (&quot;Titel&quot;, &quot;Name&quot;, &quot;Email&quot;, &quot;Comment&quot;) are auto-detected,
+            Doubles/Mixed entries import as individuals awaiting partner draw, and
+            prior Brookside / Ladder ratings can be auto-assigned on import.
           </Text>
 
           <View style={styles.pillRow}>
-            {EVENTS.map((ev) => {
+            {(
+              [
+                { key: "auto", label: "Auto-detect (Titel)" },
+                ...EVENTS,
+              ] as const
+            ).map((ev) => {
               const active = csvEventKey === ev.key;
               return (
                 <Pressable
@@ -670,12 +716,18 @@ export function EntriesImportPanel({
 
           {Platform.OS === "web" ? (
             <View style={styles.filePickerWrap}>
-              <Text style={styles.fieldLabel}>Upload CSV file:</Text>
+              <Text style={styles.fieldLabel}>Upload CSV file(s):</Text>
               <input
                 type="file"
                 accept=".csv,text/csv"
+                multiple
                 onChange={handleWebFileSelected}
               />
+              {loadedFiles.length > 0 ? (
+                <Text style={styles.loadedFilesText}>
+                  Loaded {loadedFiles.length} file(s): {loadedFiles.join(", ")}
+                </Text>
+              ) : null}
             </View>
           ) : null}
 
@@ -683,12 +735,13 @@ export function EntriesImportPanel({
             value={csvText}
             onChangeText={(txt) => {
               setCsvText(txt);
+              setLoadedFiles([]);
               setPreview(null);
             }}
             multiline
             numberOfLines={6}
             placeholder={
-              "First Name,Last Name,Email,Team\nJonathan,Zahedieh,jon@example.com,Team 2\n..."
+              '"Titel","Member ID","Name","Email","Mobile","Comment","Outstanding",\n"Brookside: Men\'s Doubles","1094","Antonio Agresta","antonio@example.com","07700 900101","","0.00",\n...'
             }
             placeholderTextColor={colors.textMuted}
             style={styles.csvTextArea}
@@ -710,6 +763,7 @@ export function EntriesImportPanel({
                 size="sm"
                 onPress={() => {
                   setCsvText("");
+                  setLoadedFiles([]);
                   setPreview(null);
                   setMapping(null);
                 }}
@@ -727,6 +781,7 @@ export function EntriesImportPanel({
                 <View style={styles.mapperGrid}>
                   {(
                     [
+                      ["event_col", "Event / Titel"],
                       ["name_col", "Name"],
                       ["first_name_col", "First Name"],
                       ["last_name_col", "Last Name"],
@@ -781,7 +836,30 @@ export function EntriesImportPanel({
                   label={`${preview.duplicates} Already in Draw`}
                   variant="neutral"
                 />
+                {preview.filtered_out_rows ? (
+                  <Badge
+                    label={`${preview.filtered_out_rows} Other Event(s) Filtered`}
+                    variant="neutral"
+                  />
+                ) : null}
               </View>
+
+              {preview.events_detected &&
+              Object.keys(preview.events_detected).length > 0 ? (
+                <View style={styles.kpiRow}>
+                  {Object.entries(preview.events_detected).map(([evKey, cnt]) => {
+                    const evLbl =
+                      EVENTS.find((e) => e.key === evKey)?.label ?? evKey;
+                    return (
+                      <Badge
+                        key={evKey}
+                        label={`${evLbl}: ${cnt}`}
+                        variant="blue"
+                      />
+                    );
+                  })}
+                </View>
+              ) : null}
 
               {preview.rows.map((row) => {
                 const isSkipped = Boolean(skippedRows[row.row_index]);
@@ -798,6 +876,22 @@ export function EntriesImportPanel({
                         #{row.row_index} · {row.raw_display}
                       </Text>
                       <View style={styles.badgeLine}>
+                        {row.event_label ? (
+                          <Badge label={row.event_label} variant="navy" />
+                        ) : null}
+                        {row.awaiting_partner ? (
+                          <Badge label="Awaiting Partner" variant="blue" />
+                        ) : null}
+                        {row.auto_grade_source ? (
+                          <Badge
+                            label={row.auto_grade_source}
+                            variant={
+                              row.auto_grade && row.auto_grade !== "TBC"
+                                ? "green"
+                                : "amber"
+                            }
+                          />
+                        ) : null}
                         {row.already_in_draw ? (
                           <Badge label="Already in Draw" variant="neutral" />
                         ) : null}
@@ -814,7 +908,7 @@ export function EntriesImportPanel({
                         ) : null}
                         {row.parsed_grade ? (
                           <Badge
-                            label={`Grade ${row.parsed_grade}`}
+                            label={`CSV Grade ${row.parsed_grade}`}
                             variant="green"
                           />
                         ) : null}
@@ -833,6 +927,16 @@ export function EntriesImportPanel({
                         </Pressable>
                       </View>
                     </View>
+
+                    {row.warnings && row.warnings.length > 0 ? (
+                      <View style={styles.warnBox}>
+                        {row.warnings.map((w, wi) => (
+                          <Text key={wi} style={styles.needsReviewText}>
+                            ⚠ {w}
+                          </Text>
+                        ))}
+                      </View>
+                    ) : null}
 
                     {!isSkipped ? (
                       <View style={styles.previewMembersWrap}>
@@ -929,11 +1033,33 @@ export function EntriesImportPanel({
               })}
 
               <View style={styles.commitBar}>
-                <Text style={styles.commitHint}>
-                  {unresolvedCommitCount > 0
-                    ? `${unresolvedCommitCount} included row(s) still need identity resolution.`
-                    : "All included rows are resolved and ready to commit."}
-                </Text>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Pressable
+                    onPress={() => setAutoAssignRatings((prev) => !prev)}
+                    style={styles.toggleRow}
+                  >
+                    <Ionicons
+                      name={
+                        autoAssignRatings ? "checkbox" : "square-outline"
+                      }
+                      size={18}
+                      color={
+                        autoAssignRatings
+                          ? BROOKSIDE_THEME.primary
+                          : colors.textMuted
+                      }
+                    />
+                    <Text style={styles.toggleText}>
+                      Auto-assign ratings from prior Brookside &amp; Ladder/Team
+                      (leave newcomers as TBC)
+                    </Text>
+                  </Pressable>
+                  <Text style={styles.commitHint}>
+                    {unresolvedCommitCount > 0
+                      ? `${unresolvedCommitCount} included row(s) still need identity resolution.`
+                      : "All included rows are resolved and ready to commit."}
+                  </Text>
+                </View>
                 <Button
                   label="Commit Entries to Draw & Ratings"
                   variant="primary"
@@ -1013,9 +1139,13 @@ export function EntriesImportPanel({
                 }}
                 style={styles.playerPickBtn}
               >
-                <Text style={styles.fieldLabel}>Player 2 (Partner)</Text>
+                <Text style={styles.fieldLabel}>
+                  Player 2 (Optional — leave blank if awaiting partner draw)
+                </Text>
                 <Text style={styles.playerPickVal}>
-                  {lateSlot2 ? lateSlot2.label : "Select or create partner..."}
+                  {lateSlot2
+                    ? lateSlot2.label
+                    : "Leave blank or select partner..."}
                 </Text>
               </Pressable>
             ) : null}
@@ -1057,7 +1187,7 @@ export function EntriesImportPanel({
 
           <Button
             label={`Add to ${lateEvDef.label}`}
-            disabled={!lateSlot1 || (lateEvDef.isDoubles && !lateSlot2)}
+            disabled={!lateSlot1}
             loading={lateEntryMutation.isPending}
             onPress={() => lateEntryMutation.mutate()}
           />
@@ -1139,6 +1269,20 @@ export function EntriesImportPanel({
                                 </Text>
                               </Pressable>
                             ))}
+                            {drawEntrantsQuery.data?.draw.is_doubles &&
+                            !ent.members.some((m) => m.slot === 2) ? (
+                              <Pressable
+                                onPress={() => {
+                                  setSearchQuery("");
+                                  setSwapTarget({ entrant: ent, slot: 2 });
+                                }}
+                                style={[styles.miniPill, styles.assignPartnerPill]}
+                              >
+                                <Text style={styles.assignPartnerPillText}>
+                                  + Assign Partner (Slot 2)
+                                </Text>
+                              </Pressable>
+                            ) : null}
                           </View>
                         </View>
 
@@ -1664,5 +1808,36 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
+  },
+  loadedFilesText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textSecondary,
+  },
+  warnBox: {
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: radii.sm,
+    backgroundColor: colors.incompleteBg,
+  },
+  toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  toggleText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  assignPartnerPill: {
+    backgroundColor: colors.clubBlueSoft,
+    borderColor: colors.clubBlue,
+  },
+  assignPartnerPillText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.navy,
   },
 });

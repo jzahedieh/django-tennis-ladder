@@ -904,3 +904,174 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
         self.ms_sf1.refresh_from_db()
         self.assertEqual(self.ms_sf1.winner_id, self.ent_ms_alex.id)
         self.assertEqual(self.ms_sf1.outcome_type, TournamentMatch.OutcomeType.WALKOVER)
+
+    def test_raw_clubsolution_auto_event_individual_doubles_and_auto_rating(self):
+        org_headers = self._auth_header(self.organiser_user)
+
+        raw_csv = (
+            '"Titel","Member ID","Name","Email","Mobile","Comment","Outstanding",\r\n'
+            '"Brookside Tournament: Men\'s Singles","101","Tom Smith","tom@example.com","07700 900001","","0.00",\r\n'
+            '"Brookside Tournament: Men\'s Singles","199","Brand Newcomer","newcomer@example.com","07700 900099","New club member","0.00",\r\n'
+            '"Brookside Tournament: Women\'s Singles","102","Claire White","claire@example.com","07700 900002","","0.00",\r\n'
+            '"Brookside Tournament: Women\'s Singles","103","Sarah Jones","sarah@example.com","07700 900003","","0.00",\r\n'
+            '"Brookside Tournament: Men\'s Doubles","104","Alex Mercer","alex@example.com","07700 900004","","0.00",\r\n'
+            '"Brookside Tournament: Women\'s Doubles","102","Claire White","claire@example.com","07700 900002","","0.00",\r\n'
+            '"Brookside Tournament: Mixed Doubles","104","Alex Mercer","alex@example.com","07700 900004","","0.00",\r\n'
+            '"Brookside Tournament: Mixed Doubles","103","Sarah Jones","sarah@example.com","07700 900003","","0.00",\r\n'
+            '"","","","","","","0.00**",\r\n'
+        )
+
+        prev_res = self.client.post(
+            "/v1/competitions/organiser/brookside/2027/entries/csv-preview/",
+            data=json.dumps({"event_key": "auto", "csv_text": raw_csv}),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(prev_res.status_code, 200)
+        prev = prev_res.json()
+        self.assertEqual(prev["detected_mapping"]["event_col"], "Titel")
+        self.assertEqual(prev["detected_mapping"]["name_col"], "Name")
+        self.assertEqual(prev["total_rows"], 8)
+        self.assertEqual(prev["matched_ready"], 7)
+        self.assertEqual(prev["needs_review"], 1)
+        self.assertEqual(
+            prev["events_detected"],
+            {
+                "mens_singles": 2,
+                "womens_singles": 2,
+                "mens_doubles": 1,
+                "womens_doubles": 1,
+                "mixed_doubles": 2,
+            },
+        )
+
+        by_idx = {r["row_index"]: r for r in prev["rows"]}
+        self.assertEqual(by_idx[1]["auto_grade"], "D")  # Tom: prior E + ladder delta
+        self.assertEqual(by_idx[2]["auto_grade"], "TBC")  # Brand Newcomer gap
+        self.assertEqual(by_idx[3]["auto_grade"], "A")  # Claire: prior A
+        self.assertEqual(by_idx[4]["auto_grade"], "TBC")  # Sarah: 0 ladder matches -> gap
+        self.assertTrue(by_idx[5]["awaiting_partner"])
+        self.assertEqual(by_idx[5]["warnings"], [])
+        self.assertEqual(by_idx[5]["auto_grade"], "D")  # Alex: 2026 Grade D
+        self.assertTrue(by_idx[7]["awaiting_partner"])
+        self.assertEqual(by_idx[7]["auto_grade"], "D")  # Alex Mixed solo infers men's D
+
+        commit_payload = {
+            "event_key": "auto",
+            "auto_assign_ratings": True,
+            "create_draw_if_missing": True,
+            "rows": [
+                {
+                    "event_key": r["event_key"],
+                    "members": [
+                        {
+                            "competitor_id": m["competitor_id"],
+                            "ladder_player_id": m["ladder_player_id"],
+                            "raw_name": m["raw_name"],
+                        }
+                        for m in r["members"]
+                    ],
+                    "parsed_team": r["parsed_team"],
+                    "grade": r["parsed_grade"],
+                    "notes": r["notes"],
+                    "skip": False,
+                }
+                for r in prev["rows"]
+            ],
+        }
+        comm_res = self.client.post(
+            "/v1/competitions/organiser/brookside/2027/entries/csv-commit/",
+            data=json.dumps(commit_payload),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(comm_res.status_code, 200)
+        comm = comm_res.json()
+        self.assertEqual(comm["entrants_created"], 8)
+        self.assertEqual(
+            set(comm["draws_touched"]),
+            {
+                "mens-singles",
+                "womens-singles",
+                "mens-doubles",
+                "womens-doubles",
+                "mixed-doubles",
+            },
+        )
+        self.assertGreaterEqual(comm["ratings_auto_assigned"], 3)
+
+        # Auto-assigned ratings are saved (unoverridden) and synced to singles entrants
+        r_tom_27 = EditionRating.objects.get(
+            edition=self.ed_2027_draft, category="men", competitor=self.tom
+        )
+        self.assertEqual(r_tom_27.grade, "D")
+        self.assertIsNone(r_tom_27.overridden_by)
+
+        r_alex_27 = EditionRating.objects.get(
+            edition=self.ed_2027_draft, category="men", competitor=self.alex
+        )
+        self.assertEqual(r_alex_27.grade, "D")
+
+        newcomer = Competitor.objects.get(first_name="Brand", last_name="Newcomer")
+        r_new_27 = EditionRating.objects.get(
+            edition=self.ed_2027_draft, category="men", competitor=newcomer
+        )
+        self.assertEqual(r_new_27.grade, "TBC")
+
+        ent_tom_27 = DrawEntrant.objects.get(
+            draw__edition=self.ed_2027_draft,
+            draw__slug="mens-singles",
+            members__competitor=self.tom,
+        )
+        self.assertEqual(ent_tom_27.effective_grade, "D")
+
+        # Workspace surfaces awaiting_partner doubles rows in TBC queue
+        ws_res = self.client.get("/v1/competitions/organiser/brookside/2027/workspace/", **org_headers)
+        self.assertEqual(ws_res.status_code, 200)
+        awaiting_items = [
+            e
+            for e in ws_res.json()["tbc_entrants"]
+            if "awaiting_partner" in e["issue_reasons"]
+        ]
+        self.assertEqual(len(awaiting_items), 4)
+
+        # Re-preview flags all 8 rows as already in draws (including solo doubles)
+        reprev = self.client.post(
+            "/v1/competitions/organiser/brookside/2027/entries/csv-preview/",
+            data=json.dumps({"event_key": "auto", "csv_text": raw_csv}),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(reprev.status_code, 200)
+        self.assertEqual(reprev.json()["duplicates"], 8)
+
+        # Selecting an explicit event filters out the other 4 events cleanly
+        ms_prev = self.client.post(
+            "/v1/competitions/organiser/brookside/2027/entries/csv-preview/",
+            data=json.dumps({"event_key": "mens_singles", "csv_text": raw_csv}),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(ms_prev.status_code, 200)
+        self.assertEqual(ms_prev.json()["total_rows"], 2)
+        self.assertEqual(ms_prev.json()["filtered_out_rows"], 6)
+
+        # Manual 1-player individual late entry for Doubles
+        late_md = self.client.post(
+            "/v1/competitions/organiser/brookside/2027/entries/",
+            data=json.dumps(
+                {
+                    "category": "men",
+                    "is_doubles": True,
+                    "add_to_draw": True,
+                    "competitor_ids": [self.tom.id],
+                    "grade": "D",
+                    "override_reason": "Late individual doubles signup",
+                }
+            ),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(late_md.status_code, 201)
+        self.assertEqual(late_md.json()["display_label"], "Tom Smith")
+        self.assertEqual(late_md.json()["grade"], "TBC")

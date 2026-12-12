@@ -10883,6 +10883,19 @@
           "duplicates": {
             "title": "Duplicates",
             "type": "integer"
+          },
+          "filtered_out_rows": {
+            "default": 0,
+            "title": "Filtered Out Rows",
+            "type": "integer"
+          },
+          "events_detected": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Events Detected",
+            "type": "object"
           }
         },
         "required": [
@@ -10904,6 +10917,16 @@
             "title": "Row Index",
             "type": "integer"
           },
+          "event_key": {
+            "default": "",
+            "title": "Event Key",
+            "type": "string"
+          },
+          "event_label": {
+            "default": "",
+            "title": "Event Label",
+            "type": "string"
+          },
           "raw_display": {
             "title": "Raw Display",
             "type": "string"
@@ -10919,9 +10942,40 @@
             "title": "Already In Draw",
             "type": "boolean"
           },
+          "awaiting_partner": {
+            "default": false,
+            "title": "Awaiting Partner",
+            "type": "boolean"
+          },
           "existing_grade": {
             "default": "",
             "title": "Existing Grade",
+            "type": "string"
+          },
+          "prior_grade": {
+            "default": "",
+            "title": "Prior Grade",
+            "type": "string"
+          },
+          "prior_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Year"
+          },
+          "auto_grade": {
+            "default": "",
+            "title": "Auto Grade",
+            "type": "string"
+          },
+          "auto_grade_source": {
+            "default": "",
+            "title": "Auto Grade Source",
             "type": "string"
           },
           "parsed_team": {
@@ -10965,6 +11019,17 @@
       },
       "OrganiserCsvMappingIn": {
         "properties": {
+          "event_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Col"
+          },
           "name_col": {
             "anyOf": [
               {
@@ -11093,6 +11158,7 @@
       "OrganiserCsvPreviewIn": {
         "properties": {
           "event_key": {
+            "default": "auto",
             "title": "Event Key",
             "type": "string"
           },
@@ -11112,7 +11178,6 @@
           }
         },
         "required": [
-          "event_key",
           "csv_text"
         ],
         "title": "OrganiserCsvPreviewIn",
@@ -11123,6 +11188,14 @@
           "draw_slug": {
             "title": "Draw Slug",
             "type": "string"
+          },
+          "draws_touched": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Draws Touched",
+            "type": "array"
           },
           "entrants_created": {
             "title": "Entrants Created",
@@ -11139,6 +11212,11 @@
           "ratings_created": {
             "title": "Ratings Created",
             "type": "integer"
+          },
+          "ratings_auto_assigned": {
+            "default": 0,
+            "title": "Ratings Auto Assigned",
+            "type": "integer"
           }
         },
         "required": [
@@ -11154,6 +11232,7 @@
       "OrganiserCsvCommitIn": {
         "properties": {
           "event_key": {
+            "default": "auto",
             "title": "Event Key",
             "type": "string"
           },
@@ -11168,10 +11247,14 @@
             "default": true,
             "title": "Create Draw If Missing",
             "type": "boolean"
+          },
+          "auto_assign_ratings": {
+            "default": true,
+            "title": "Auto Assign Ratings",
+            "type": "boolean"
           }
         },
         "required": [
-          "event_key",
           "rows"
         ],
         "title": "OrganiserCsvCommitIn",
@@ -11212,6 +11295,11 @@
       },
       "OrganiserCsvRowCommitIn": {
         "properties": {
+          "event_key": {
+            "default": "",
+            "title": "Event Key",
+            "type": "string"
+          },
           "members": {
             "items": {
               "$ref": "#/components/schemas/OrganiserCsvMemberCommitIn"

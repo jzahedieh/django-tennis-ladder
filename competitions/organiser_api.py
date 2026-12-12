@@ -71,6 +71,7 @@ from competitions.services.handicap import (
     calculate_handicap_for_competitors,
 )
 from competitions.services.handicap_engine import (
+    _resolve_genders_for_competitors,
     build_edition_organiser_workspace,
     is_tbc_competitor,
     normalize_historical_grade,
@@ -681,6 +682,7 @@ def csv_commit_endpoint(
             event_key=body.event_key,
             rows=[r.model_dump() for r in body.rows],
             create_draw_if_missing=body.create_draw_if_missing,
+            auto_assign_ratings=body.auto_assign_ratings,
         )
     except (ValueError, Competitor.DoesNotExist) as exc:
         raise HttpError(400, str(exc)) from exc
@@ -699,7 +701,7 @@ def add_manual_entry_endpoint(
     if cat not in EditionRating.Category.values:
         raise HttpError(400, f"Invalid category {body.category!r}.")
     is_doubles = True if cat == "mixed" else bool(body.is_doubles)
-    expected = 2 if is_doubles else 1
+    allowed_counts = {1, 2} if is_doubles else {1}
 
     grade = _validate_grade_input(body.grade)
     member_gender = cat if cat in {"men", "women"} else ""
@@ -725,35 +727,70 @@ def add_manual_entry_endpoint(
             )
             resolved_comps.append(comp)
 
-        if len(resolved_comps) != expected:
+        if len(resolved_comps) not in allowed_counts:
+            expect_lbl = "1 or 2 competitors" if is_doubles else "1 competitor"
             raise HttpError(
                 400,
-                f"Expected {expected} competitor(s) for {cat} {'doubles' if is_doubles else 'singles'}, got {len(resolved_comps)}.",
+                f"Expected {expect_lbl} for {cat} {'doubles' if is_doubles else 'singles'}, got {len(resolved_comps)}.",
             )
-        if is_doubles and resolved_comps[0].id == resolved_comps[1].id:
+        if len(resolved_comps) == 2 and resolved_comps[0].id == resolved_comps[1].id:
             raise HttpError(400, "Doubles pair cannot reference the same competitor twice.")
 
         rating_obj = None
         if cat == EditionRating.Category.MIXED:
-            low_c, high_c = (
-                (resolved_comps[0], resolved_comps[1])
-                if resolved_comps[0].id < resolved_comps[1].id
-                else (resolved_comps[1], resolved_comps[0])
-            )
-            rating_obj, _ = EditionRating.objects.update_or_create(
-                edition=edition,
-                category=EditionRating.Category.MIXED,
-                competitor_a=low_c,
-                competitor_b=high_c,
-                defaults={
-                    "grade": grade,
-                    "override_reason": body.override_reason or "",
-                    "notes": body.notes or "",
-                    "overridden_by": actor,
-                    "overridden_at": timezone.now(),
-                },
-            )
-        elif not is_doubles:
+            if len(resolved_comps) == 2:
+                low_c, high_c = (
+                    (resolved_comps[0], resolved_comps[1])
+                    if resolved_comps[0].id < resolved_comps[1].id
+                    else (resolved_comps[1], resolved_comps[0])
+                )
+                rating_obj, _ = EditionRating.objects.update_or_create(
+                    edition=edition,
+                    category=EditionRating.Category.MIXED,
+                    competitor_a=low_c,
+                    competitor_b=high_c,
+                    defaults={
+                        "grade": grade,
+                        "override_reason": body.override_reason or "",
+                        "notes": body.notes or "",
+                        "overridden_by": actor,
+                        "overridden_at": timezone.now(),
+                    },
+                )
+            else:
+                comp = resolved_comps[0]
+                g = comp.gender
+                if g not in {"men", "women"}:
+                    g = _resolve_genders_for_competitors(
+                        {comp.id: comp},
+                        list(edition.ratings.all()),
+                        list(edition.draws.prefetch_related("entrants__members")),
+                    ).get(comp.id, "")
+                if g in {"men", "women"}:
+                    if not comp.gender:
+                        comp.gender = g
+                        comp.save(update_fields=["gender", "updated_at"])
+                    if grade != TBC_GRADE or body.override_reason or body.notes:
+                        rating_obj, _ = EditionRating.objects.update_or_create(
+                            edition=edition,
+                            category=g,
+                            competitor=comp,
+                            defaults={
+                                "grade": grade,
+                                "override_reason": body.override_reason or "",
+                                "notes": body.notes or "",
+                                "overridden_by": actor,
+                                "overridden_at": timezone.now(),
+                            },
+                        )
+                    else:
+                        rating_obj, _ = EditionRating.objects.get_or_create(
+                            edition=edition,
+                            category=g,
+                            competitor=comp,
+                            defaults={"grade": TBC_GRADE},
+                        )
+        elif len(resolved_comps) == 1:
             rating_obj, _ = EditionRating.objects.update_or_create(
                 edition=edition,
                 category=cat,
@@ -806,10 +843,15 @@ def add_manual_entry_endpoint(
                     break
             if entrant is None:
                 raw_label = " & ".join(c.full_display_name for c in resolved_comps)
+                init_grade = (
+                    grade
+                    if (not is_doubles or (cat == "mixed" and len(resolved_comps) == 2))
+                    else TBC_GRADE
+                )
                 entrant = DrawEntrant.objects.create(
                     draw=draw,
                     raw_label=raw_label[:255],
-                    effective_grade=grade if (not is_doubles or cat == "mixed") else TBC_GRADE,
+                    effective_grade=init_grade,
                 )
                 for slot_idx, comp in enumerate(resolved_comps, start=1):
                     DrawEntrantMember.objects.create(

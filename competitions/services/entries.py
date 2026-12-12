@@ -25,9 +25,13 @@ from competitions.normalization import (
 )
 from competitions.services.brookside_2026_tables import TBC_GRADE
 from competitions.services.handicap_engine import (
+    _fetch_ladder_signals_by_lp_ids,
+    _fetch_prior_brookside_and_finishes,
+    _resolve_genders_for_competitors,
     is_tbc_competitor,
     normalize_historical_grade,
     suggest_doubles_grade,
+    suggest_individual_rating,
 )
 from ladder.models import League, Player as LadderPlayer, Season
 
@@ -72,6 +76,39 @@ CANONICAL_EVENTS: dict[str, dict] = {
 _TEAM_DIGIT_RE = re.compile(r"\b([1-6])(?:st|nd|rd|th)?\b", re.IGNORECASE)
 
 
+def infer_event_key_from_title(raw_title: str | None) -> str | None:
+    """Resolve a ClubSolution 'Titel' / event cell to one of CANONICAL_EVENTS."""
+    if not raw_title:
+        return None
+    norm = (
+        clean_display_name(raw_title)
+        .lower()
+        .replace("\u2019", "'")
+        .replace("\u2018", "'")
+    )
+    if not norm:
+        return None
+    if "mixed" in norm:
+        return "mixed_doubles"
+
+    is_women = any(tok in norm for tok in ("women", "woman", "ladies", "lady", "female"))
+    is_men = (not is_women) and any(
+        re.search(rf"\b{tok}\b", norm) for tok in ("men", "mens", "men's", "man", "male")
+    )
+    is_doubles = "double" in norm
+    is_singles = "single" in norm
+
+    if is_women and is_doubles:
+        return "womens_doubles"
+    if is_women and is_singles:
+        return "womens_singles"
+    if is_men and is_doubles:
+        return "mens_doubles"
+    if is_men and is_singles:
+        return "mens_singles"
+    return None
+
+
 def normalize_csv_person_name(raw: str | None) -> str:
     """Handle 'Last, First' as well as standard 'First Last' formatting."""
     cleaned = clean_display_name(raw)
@@ -104,33 +141,59 @@ def detect_csv_columns(headers: list[str], is_doubles: bool) -> dict[str, str | 
 
     def find_col(patterns: list[str], exclude: list[str] | None = None) -> str | None:
         excl = exclude or []
-        for orig, low in norm_headers:
-            if any(ex in low for ex in excl):
-                continue
-            for pat in patterns:
+        for pat in patterns:
+            for orig, low in norm_headers:
+                if any(ex in low for ex in excl):
+                    continue
                 if pat in low:
                     return orig
         return None
 
+    event_col = find_col(
+        ["titel", "title", "event", "competition", "category", "draw"],
+        exclude=["id", "email", "mobile", "phone", "comment", "note", "grade", "team"],
+    )
     first_col = find_col(
         ["first name", "firstname", "forename", "given name", "player 1 first"],
-        exclude=["partner", "player 2", "p2"],
+        exclude=["partner", "player 2", "p2", "id"],
     )
     last_col = find_col(
         ["last name", "lastname", "surname", "family name", "player 1 last"],
-        exclude=["partner", "player 2", "p2"],
+        exclude=["partner", "player 2", "p2", "id"],
     )
     name_col = None
     if not (first_col and last_col):
         name_col = find_col(
-            ["player 1", "entrant", "member", "competitor", "full name", "player name", "name"],
-            exclude=["partner", "player 2", "p2", "event", "competition", "team", "club", "first", "last"],
+            [
+                "full name",
+                "player name",
+                "name",
+                "player 1",
+                "entrant",
+                "competitor",
+                "member",
+                "player",
+            ],
+            exclude=[
+                "partner",
+                "player 2",
+                "p2",
+                "event",
+                "competition",
+                "team",
+                "club",
+                "first",
+                "last",
+                "id",
+                "code",
+                "number",
+                "mobile",
+                "phone",
+                "outstanding",
+                "titel",
+                "title",
+            ],
         )
-        if name_col is None:
-            name_col = find_col(
-                ["player", "name"],
-                exclude=["partner", "player 2", "p2", "event", "competition", "team", "club"],
-            )
 
     partner_first_col = None
     partner_last_col = None
@@ -162,6 +225,7 @@ def detect_csv_columns(headers: list[str], is_doubles: bool) -> dict[str, str | 
     notes_col = find_col(["note", "comment", "remarks"])
 
     return {
+        "event_col": event_col,
         "name_col": name_col,
         "first_name_col": first_col,
         "last_name_col": last_col,
@@ -458,7 +522,7 @@ def _extract_row_names(row: dict[str, str], mapping: dict[str, str | None], is_d
 def _existing_draw_member_sets(
     edition: CompetitionEdition,
     event_meta: dict,
-) -> tuple[set[tuple[int, ...]], dict[tuple[int, ...], str]]:
+) -> tuple[set[tuple[int, ...]], set[int], dict[tuple[int, ...], str]]:
     draw = (
         Draw.objects.filter(
             edition=edition,
@@ -468,86 +532,166 @@ def _existing_draw_member_sets(
         .first()
     )
     if draw is None:
-        return set(), {}
+        return set(), set(), {}
 
-    existing_sets: set[tuple[int, ...]] = set()
+    existing_pair_sets: set[tuple[int, ...]] = set()
+    existing_single_ids: set[int] = set()
     existing_grades: dict[tuple[int, ...], str] = {}
     for ent in draw.entrants.all():
         if ent.is_bye:
             continue
         cids = tuple(sorted(m.competitor_id for m in ent.members.all() if m.competitor_id))
         if cids:
-            existing_sets.add(cids)
+            existing_pair_sets.add(cids)
             existing_grades[cids] = ent.effective_grade or ""
-    return existing_sets, existing_grades
+            for cid in cids:
+                existing_single_ids.add(cid)
+    return existing_pair_sets, existing_single_ids, existing_grades
+
+
+def _is_footer_or_repeated_header_row(
+    row: dict[str, str],
+    mapping: dict[str, str | None],
+    members_raw: list[tuple[str, str]],
+) -> bool:
+    if not members_raw:
+        return True
+    if len(members_raw) == 1:
+        name_low = clean_display_name(members_raw[0][0]).lower()
+        email_low = (members_raw[0][1] or "").strip().lower()
+        ev_raw = (
+            clean_display_name(row.get(mapping.get("event_col") or "", "")).lower()
+            if mapping.get("event_col")
+            else ""
+        )
+        if name_low in {"name", "full name", "player", "player 1"} and (
+            ev_raw in {"titel", "title", "event", "competition"} or email_low in {"email", "e-mail", ""}
+        ):
+            return True
+        if "**" in name_low or name_low in {"total", "totals", "summary"}:
+            return True
+    return False
 
 
 def preview_csv_entries(
     *,
     edition: CompetitionEdition,
-    event_key: str,
+    event_key: str = "auto",
     csv_text: str,
     mapping: dict[str, str | None] | None = None,
 ) -> dict:
-    event_meta = CANONICAL_EVENTS.get(event_key)
-    if event_meta is None:
+    is_auto = event_key == "auto"
+    if not is_auto and event_key not in CANONICAL_EVENTS:
         raise ValueError(f"Unsupported event_key {event_key!r}.")
 
-    is_doubles = bool(event_meta["is_doubles"])
+    detect_is_doubles = True if is_auto else bool(CANONICAL_EVENTS[event_key]["is_doubles"])
     cleaned_csv = (csv_text or "").lstrip("\ufeff")
     reader = csv.DictReader(io.StringIO(cleaned_csv))
-    headers = [h for h in (reader.fieldnames or []) if h is not None]
+    headers = [h for h in (reader.fieldnames or []) if h and h.strip()]
     if not headers:
         raise ValueError("CSV must contain a header row.")
 
-    detected = detect_csv_columns(headers, is_doubles=is_doubles)
+    detected = detect_csv_columns(headers, is_doubles=detect_is_doubles)
     effective_mapping = dict(detected)
     if mapping:
         for k, v in mapping.items():
             if k in effective_mapping:
                 effective_mapping[k] = v or None
 
+    if is_auto and not effective_mapping.get("event_col"):
+        raise ValueError(
+            "Could not detect an Event / Titel column for Auto-detect. "
+            "Pick a specific event above or map the Event / Titel column."
+        )
+
     snapshot = _PeopleSnapshot()
-    existing_sets, _ = _existing_draw_member_sets(edition, event_meta)
+    draw_sets_cache: dict[str, tuple[set[tuple[int, ...]], set[int]]] = {}
+
+    def _get_draw_sets(ev_k: str) -> tuple[set[tuple[int, ...]], set[int]]:
+        if ev_k not in draw_sets_cache:
+            pairs, singles, _ = _existing_draw_member_sets(edition, CANONICAL_EVENTS[ev_k])
+            draw_sets_cache[ev_k] = (pairs, singles)
+        return draw_sets_cache[ev_k]
 
     existing_ratings_single = {
-        (r.category, r.competitor_id): r.grade
+        (r.category, r.competitor_id): normalize_historical_grade(r.grade)
         for r in edition.ratings.filter(category__in=["men", "women"])
         if r.competitor_id
     }
     existing_ratings_mixed = {
-        tuple(sorted((r.competitor_a_id, r.competitor_b_id))): r.grade
+        tuple(sorted((r.competitor_a_id, r.competitor_b_id))): normalize_historical_grade(r.grade)
         for r in edition.ratings.filter(category="mixed")
         if r.competitor_a_id and r.competitor_b_id
     }
 
-    rows_out: list[dict] = []
-    matched_ready = 0
-    needs_review = 0
-    duplicates = 0
+    staged_rows: list[dict] = []
+    filtered_out_rows = 0
+    events_detected: dict[str, int] = {}
+    collected_comp_ids: set[int] = set()
+    collected_lp_ids: set[int] = set()
+    in_csv_gender_by_comp: dict[int, str] = {}
+    in_csv_gender_by_lp: dict[int, str] = {}
 
     for idx, row in enumerate(reader, start=1):
-        members_raw = _extract_row_names(row, effective_mapping, is_doubles=is_doubles)
-        if not members_raw:
+        event_col_name = effective_mapping.get("event_col")
+        raw_event_title = (
+            clean_display_name(row.get(event_col_name, "")) if event_col_name else ""
+        )
+        inferred_ev = infer_event_key_from_title(raw_event_title) if event_col_name else None
+
+        if is_auto:
+            row_event_key = inferred_ev or ""
+        else:
+            if event_col_name and inferred_ev is not None and inferred_ev != event_key:
+                # Quick check that row isn't blank/footer before counting filtered
+                row_meta_tmp = CANONICAL_EVENTS[inferred_ev]
+                members_tmp = _extract_row_names(
+                    row, effective_mapping, is_doubles=bool(row_meta_tmp["is_doubles"])
+                )
+                if not _is_footer_or_repeated_header_row(row, effective_mapping, members_tmp):
+                    filtered_out_rows += 1
+                continue
+            row_event_key = event_key
+
+        row_meta = CANONICAL_EVENTS.get(row_event_key)
+        row_is_doubles = bool(row_meta["is_doubles"]) if row_meta else True
+        members_raw = _extract_row_names(row, effective_mapping, is_doubles=row_is_doubles)
+        if _is_footer_or_repeated_header_row(row, effective_mapping, members_raw):
             continue
 
         matched_members = [
             snapshot.match_person(name, email=em) for name, em in members_raw
         ]
         warnings: list[str] = []
-        if is_doubles and len(matched_members) < 2:
-            warnings.append("Doubles event expects 2 players; partner missing.")
+        if not row_meta:
+            warnings.append(
+                f"Unrecognized event '{raw_event_title or 'blank'}' — choose an explicit event or verify Titel."
+            )
+
+        awaiting_partner = bool(row_meta and row_is_doubles and len(matched_members) == 1)
 
         comp_ids = [m["competitor_id"] for m in matched_members if m["competitor_id"]]
         already_in_draw = False
-        if len(comp_ids) == len(matched_members) and (
-            (not is_doubles and len(comp_ids) == 1)
-            or (is_doubles and len(comp_ids) == 2)
-        ):
-            key = tuple(sorted(comp_ids))
-            if key in existing_sets:
-                already_in_draw = True
-                duplicates += 1
+        if row_meta and len(comp_ids) == len(matched_members):
+            pair_sets, single_ids = _get_draw_sets(row_event_key)
+            if len(comp_ids) == 1:
+                already_in_draw = comp_ids[0] in single_ids
+            elif len(comp_ids) == 2:
+                already_in_draw = tuple(sorted(comp_ids)) in pair_sets
+
+        for m in matched_members:
+            if m["competitor_id"]:
+                collected_comp_ids.add(m["competitor_id"])
+            if m["ladder_player_id"]:
+                collected_lp_ids.add(m["ladder_player_id"])
+
+        if row_meta and row_meta["gender_category"] in {"men", "women"}:
+            g = row_meta["gender_category"]
+            for m in matched_members:
+                if m["competitor_id"]:
+                    in_csv_gender_by_comp.setdefault(m["competitor_id"], g)
+                if m["ladder_player_id"]:
+                    in_csv_gender_by_lp.setdefault(m["ladder_player_id"], g)
 
         parsed_team = (
             parse_team_tier(row.get(effective_mapping["team_col"] or "", ""))
@@ -570,36 +714,181 @@ def preview_csv_entries(
             else ""
         )
 
-        existing_grade = ""
-        if event_meta["rating_category"] == "mixed" and len(comp_ids) == 2:
-            existing_grade = existing_ratings_mixed.get(tuple(sorted(comp_ids)), "")
-        elif not is_doubles and len(comp_ids) == 1:
-            existing_grade = existing_ratings_single.get(
-                (event_meta["rating_category"], comp_ids[0]), ""
-            )
+        if row_event_key:
+            events_detected[row_event_key] = events_detected.get(row_event_key, 0) + 1
 
-        all_matched = all(m["status"] == "matched" for m in matched_members) and (
-            not is_doubles or len(matched_members) == 2
-        )
-        if not already_in_draw:
-            if all_matched:
-                matched_ready += 1
-            else:
-                needs_review += 1
-
-        rows_out.append(
+        staged_rows.append(
             {
                 "row_index": idx,
+                "event_key": row_event_key,
+                "event_label": row_meta["name"] if row_meta else (raw_event_title or "Unmapped"),
                 "raw_display": " & ".join(m["raw_name"] for m in matched_members),
                 "members": matched_members,
                 "already_in_draw": already_in_draw,
-                "existing_grade": existing_grade,
+                "awaiting_partner": awaiting_partner,
                 "parsed_team": parsed_team,
                 "parsed_grade": parsed_grade,
                 "notes": notes,
                 "warnings": warnings,
+                "_row_meta": row_meta,
+                "_comp_ids": comp_ids,
             }
         )
+
+    # Pass 2: batch-fetch prior Brookside ratings, finishes, genders & Ladder signals
+    comps_by_id = {
+        cid: snapshot.comp_by_id[cid]
+        for cid in collected_comp_ids
+        if cid in snapshot.comp_by_id
+    }
+    for comp in comps_by_id.values():
+        if comp.ladder_player_id and not comp.is_anonymized:
+            collected_lp_ids.add(comp.ladder_player_id)
+
+    edition_ratings_list = list(edition.ratings.all())
+    edition_draws_list = list(edition.draws.prefetch_related("entrants__members"))
+    genders = _resolve_genders_for_competitors(
+        comps_by_id, edition_ratings_list, edition_draws_list
+    )
+    for cid, g in in_csv_gender_by_comp.items():
+        genders.setdefault(cid, g)
+
+    ladder_by_lp = _fetch_ladder_signals_by_lp_ids(edition, list(collected_lp_ids))
+    prior_single, prior_mixed, brookside_finishes, champs_finishes = (
+        _fetch_prior_brookside_and_finishes(edition, set(comps_by_id.keys()))
+    )
+
+    rows_out: list[dict] = []
+    matched_ready = 0
+    needs_review = 0
+    duplicates = 0
+
+    for item in staged_rows:
+        row_meta = item.pop("_row_meta")
+        comp_ids: list[int] = item.pop("_comp_ids")
+        matched_members = item["members"]
+        already_in_draw = item["already_in_draw"]
+        parsed_grade = item["parsed_grade"]
+        parsed_team = item["parsed_team"]
+
+        existing_grade = ""
+        prior_grade = ""
+        prior_year: int | None = None
+        auto_grade = ""
+        auto_grade_source = ""
+
+        if row_meta is not None:
+            rating_cat = row_meta["rating_category"]
+            if rating_cat == "mixed" and len(comp_ids) == 2:
+                pair = tuple(sorted((comp_ids[0], comp_ids[1])))
+                ex_m = existing_ratings_mixed.get(pair, "")
+                if ex_m and ex_m != TBC_GRADE:
+                    existing_grade = ex_m
+                p_pair = prior_mixed.get(pair)
+                if p_pair:
+                    prior_year, prior_grade = p_pair
+                if parsed_grade:
+                    auto_grade = parsed_grade
+                    auto_grade_source = f"CSV Grade: {parsed_grade}"
+                elif existing_grade:
+                    auto_grade = existing_grade
+                    auto_grade_source = f"Already set: {existing_grade}"
+                elif prior_grade:
+                    auto_grade = prior_grade
+                    auto_grade_source = f"Prior {prior_year}: {prior_grade}"
+                else:
+                    auto_grade = TBC_GRADE
+                    auto_grade_source = "Pair rating: TBC"
+            elif len(matched_members) == 1:
+                m0 = matched_members[0]
+                cid = m0.get("competitor_id")
+                lp_id = m0.get("ladder_player_id")
+                comp = comps_by_id.get(cid) if cid else None
+                if comp and comp.ladder_player_id and not comp.is_anonymized:
+                    lp_id = comp.ladder_player_id
+
+                indiv_cat = ""
+                if row_meta["gender_category"] in {"men", "women"}:
+                    indiv_cat = row_meta["gender_category"]
+                elif cid:
+                    indiv_cat = genders.get(cid, "")
+                elif lp_id:
+                    indiv_cat = in_csv_gender_by_lp.get(lp_id, "")
+
+                if indiv_cat in {"men", "women"}:
+                    if cid:
+                        ex_s = existing_ratings_single.get((indiv_cat, cid), "")
+                        if ex_s and ex_s != TBC_GRADE:
+                            existing_grade = ex_s
+                        p_info = prior_single.get((cid, indiv_cat))
+                        if p_info:
+                            prior_year, prior_grade = p_info
+
+                    eff_team = (
+                        parsed_team
+                        if parsed_team is not None
+                        else (comp.club_team_tier if comp else None)
+                    )
+                    lsig = ladder_by_lp.get(lp_id, {}) if lp_id else {}
+                    sugg = suggest_individual_rating(
+                        category=indiv_cat,
+                        team_tier=eff_team,
+                        ladder_div=lsig.get("ladder_division"),
+                        ladder_matches_recent=lsig.get("ladder_matches_recent", 0),
+                        ladder_win_rate=lsig.get("ladder_win_rate"),
+                        ladder_div_delta=lsig.get("ladder_div_delta"),
+                        prior_brookside_grade=prior_grade or None,
+                        prior_brookside_year=prior_year,
+                        target_year=edition.year,
+                        prior_brookside_finish=brookside_finishes.get(cid) if cid else None,
+                        prior_champs_finish=champs_finishes.get(cid) if cid else None,
+                    )
+
+                    if parsed_grade and parsed_grade != TBC_GRADE:
+                        auto_grade = parsed_grade
+                        auto_grade_source = f"CSV Grade: {parsed_grade}"
+                    elif existing_grade:
+                        auto_grade = existing_grade
+                        auto_grade_source = f"Already set: {existing_grade}"
+                    elif (
+                        prior_grade or sugg.confidence in {"high", "medium"}
+                    ) and sugg.suggested_grade != TBC_GRADE:
+                        auto_grade = sugg.suggested_grade
+                        if prior_grade:
+                            auto_grade_source = (
+                                f"Prior {prior_year}: {prior_grade}"
+                                if prior_grade == auto_grade
+                                else f"Prior {prior_year}: {prior_grade} → {auto_grade}"
+                            )
+                        else:
+                            auto_grade_source = (
+                                f"Engine ({sugg.confidence.title()}): {auto_grade}"
+                            )
+                    else:
+                        auto_grade = TBC_GRADE
+                        auto_grade_source = "Gap / New Player (TBC)"
+                else:
+                    auto_grade = TBC_GRADE
+                    auto_grade_source = (
+                        "Mixed gap (set gender)"
+                        if rating_cat == "mixed"
+                        else "Unresolved rating"
+                    )
+
+        item["existing_grade"] = existing_grade
+        item["prior_grade"] = prior_grade
+        item["prior_year"] = prior_year
+        item["auto_grade"] = auto_grade
+        item["auto_grade_source"] = auto_grade_source
+
+        if already_in_draw:
+            duplicates += 1
+        elif row_meta is not None and all(m["status"] == "matched" for m in matched_members):
+            matched_ready += 1
+        else:
+            needs_review += 1
+
+        rows_out.append(item)
 
     return {
         "event_key": event_key,
@@ -610,6 +899,8 @@ def preview_csv_entries(
         "matched_ready": matched_ready,
         "needs_review": needs_review,
         "duplicates": duplicates,
+        "filtered_out_rows": filtered_out_rows,
+        "events_detected": events_detected,
     }
 
 
@@ -759,54 +1050,82 @@ def sync_draw_entrant_grades_for_edition(
 def commit_csv_entries(
     *,
     edition: CompetitionEdition,
-    event_key: str,
+    event_key: str = "auto",
     rows: list[dict],
     create_draw_if_missing: bool = True,
+    auto_assign_ratings: bool = True,
 ) -> dict:
-    event_meta = CANONICAL_EVENTS.get(event_key)
-    if event_meta is None:
+    if event_key != "auto" and event_key not in CANONICAL_EVENTS:
         raise ValueError(f"Unsupported event_key {event_key!r}.")
 
-    is_doubles = bool(event_meta["is_doubles"])
-    rating_cat = event_meta["rating_category"]
-    member_gender = (
-        event_meta["gender_category"]
-        if event_meta["gender_category"] in {"men", "women"}
-        else ""
-    )
-
     with transaction.atomic():
-        draw = Draw.objects.filter(edition=edition, slug=event_meta["slug"]).first()
-        if draw is None:
-            if not create_draw_if_missing:
-                raise ValueError(
-                    f"Draw '{event_meta['slug']}' does not exist in {edition.name}."
-                )
-            draw = Draw.objects.create(
-                edition=edition,
-                name=event_meta["name"],
-                slug=event_meta["slug"],
-                gender_category=event_meta["gender_category"],
-                is_doubles=is_doubles,
-                draw_format=Draw.DrawFormat.KNOCKOUT,
-            )
+        draw_cache: dict[str, tuple[Draw, set[tuple[int, ...]], set[int]]] = {}
+        draws_touched: list[str] = []
 
-        existing_sets, _ = _existing_draw_member_sets(edition, event_meta)
+        def _get_draw_bucket(ev_k: str) -> tuple[Draw, set[tuple[int, ...]], set[int]]:
+            if ev_k in draw_cache:
+                return draw_cache[ev_k]
+            ev_meta = CANONICAL_EVENTS[ev_k]
+            draw_obj = Draw.objects.filter(edition=edition, slug=ev_meta["slug"]).first()
+            if draw_obj is None:
+                if not create_draw_if_missing:
+                    raise ValueError(
+                        f"Draw '{ev_meta['slug']}' does not exist in {edition.name}."
+                    )
+                draw_obj = Draw.objects.create(
+                    edition=edition,
+                    name=ev_meta["name"],
+                    slug=ev_meta["slug"],
+                    gender_category=ev_meta["gender_category"],
+                    is_doubles=bool(ev_meta["is_doubles"]),
+                    draw_format=Draw.DrawFormat.KNOCKOUT,
+                )
+            pair_sets, single_ids, _ = _existing_draw_member_sets(edition, ev_meta)
+            draw_cache[ev_k] = (draw_obj, pair_sets, single_ids)
+            return draw_cache[ev_k]
+
         entrants_created = 0
         entrants_skipped_duplicate = 0
         competitors_created = 0
         ratings_created = 0
-        touched_comp_ids: set[int] = set()
+        ratings_auto_assigned = 0
+        touched_comps_by_id: dict[int, Competitor] = {}
         touched_mixed_pairs: list[tuple[int, int]] = []
+        in_csv_gender: dict[int, str] = {}
+        single_rating_objs: dict[tuple[str, int], EditionRating] = {}
+        explicit_csv_single_keys: set[tuple[str, int]] = set()
+        mixed_solo_entries: list[tuple[Competitor, str]] = []
 
         for idx, row in enumerate(rows, start=1):
             if row.get("skip"):
                 continue
+
+            row_ev_key = (row.get("event_key") or "").strip() or event_key
+            row_meta = CANONICAL_EVENTS.get(row_ev_key)
+            if row_meta is None:
+                raise ValueError(
+                    f"Row {idx}: unrecognized event_key {row_ev_key!r}."
+                )
+
+            row_is_doubles = bool(row_meta["is_doubles"])
+            rating_cat = row_meta["rating_category"]
+            member_gender = (
+                row_meta["gender_category"]
+                if row_meta["gender_category"] in {"men", "women"}
+                else ""
+            )
+
             member_specs = row.get("members") or []
-            if is_doubles and len(member_specs) != 2:
-                raise ValueError(f"Row {idx}: doubles event requires 2 resolved members.")
-            if not is_doubles and len(member_specs) != 1:
+            if row_is_doubles and len(member_specs) not in {1, 2}:
+                raise ValueError(
+                    f"Row {idx}: doubles event requires 1 or 2 resolved members."
+                )
+            if not row_is_doubles and len(member_specs) != 1:
                 raise ValueError(f"Row {idx}: singles event requires 1 resolved member.")
+
+            draw, existing_pair_sets, existing_single_ids = _get_draw_bucket(row_ev_key)
+            if draw.slug not in draws_touched:
+                draws_touched.append(draw.slug)
 
             team_tier = row.get("parsed_team")
             resolved_comps: list[Competitor] = []
@@ -816,22 +1135,35 @@ def commit_csv_entries(
                     ladder_player_id=m_spec.get("ladder_player_id"),
                     raw_name=m_spec.get("raw_name", ""),
                     gender=member_gender,
-                    club_team_tier=team_tier if not is_doubles else None,
+                    club_team_tier=team_tier if len(member_specs) == 1 else None,
                 )
                 if created_new:
                     competitors_created += 1
                 resolved_comps.append(comp)
-                touched_comp_ids.add(comp.id)
+                touched_comps_by_id[comp.id] = comp
+                if member_gender in {"men", "women"}:
+                    in_csv_gender.setdefault(comp.id, member_gender)
 
-            if is_doubles and resolved_comps[0].id == resolved_comps[1].id:
-                raise ValueError(f"Row {idx}: doubles pair cannot reference the same player twice.")
+            if len(resolved_comps) == 2 and resolved_comps[0].id == resolved_comps[1].id:
+                raise ValueError(
+                    f"Row {idx}: doubles pair cannot reference the same player twice."
+                )
 
-            key = tuple(sorted(c.id for c in resolved_comps))
-            if key in existing_sets:
-                entrants_skipped_duplicate += 1
-                continue
+            if len(resolved_comps) == 1:
+                cid_only = resolved_comps[0].id
+                if cid_only in existing_single_ids:
+                    entrants_skipped_duplicate += 1
+                    continue
+                existing_single_ids.add(cid_only)
+            else:
+                pair_key = tuple(sorted(c.id for c in resolved_comps))
+                if pair_key in existing_pair_sets:
+                    entrants_skipped_duplicate += 1
+                    continue
+                existing_pair_sets.add(pair_key)
+                for c in resolved_comps:
+                    existing_single_ids.add(c.id)
 
-            existing_sets.add(key)
             raw_label = " & ".join(c.full_display_name for c in resolved_comps)
             ent = DrawEntrant.objects.create(
                 draw=draw,
@@ -848,56 +1180,145 @@ def commit_csv_entries(
             ent.recompute_pair_key(save=True)
             entrants_created += 1
 
-            parsed_grade = normalize_historical_grade(row.get("grade")) if row.get("grade") else TBC_GRADE
+            parsed_grade = (
+                normalize_historical_grade(row.get("grade")) if row.get("grade") else TBC_GRADE
+            )
             notes = clean_display_name(row.get("notes", ""))
 
             if rating_cat == EditionRating.Category.MIXED:
-                low_c, high_c = (
-                    (resolved_comps[0], resolved_comps[1])
-                    if resolved_comps[0].id < resolved_comps[1].id
-                    else (resolved_comps[1], resolved_comps[0])
-                )
-                rating_obj, r_created = EditionRating.objects.get_or_create(
-                    edition=edition,
-                    category=EditionRating.Category.MIXED,
-                    competitor_a=low_c,
-                    competitor_b=high_c,
-                    defaults={"grade": parsed_grade, "notes": notes},
-                )
-                if r_created:
-                    ratings_created += 1
-                elif parsed_grade != TBC_GRADE and rating_obj.grade == TBC_GRADE:
-                    rating_obj.grade = parsed_grade
-                    rating_obj.save(update_fields=["grade", "updated_at"])
-                touched_mixed_pairs.append((low_c.id, high_c.id))
+                if len(resolved_comps) == 2:
+                    low_c, high_c = (
+                        (resolved_comps[0], resolved_comps[1])
+                        if resolved_comps[0].id < resolved_comps[1].id
+                        else (resolved_comps[1], resolved_comps[0])
+                    )
+                    rating_obj, r_created = EditionRating.objects.get_or_create(
+                        edition=edition,
+                        category=EditionRating.Category.MIXED,
+                        competitor_a=low_c,
+                        competitor_b=high_c,
+                        defaults={"grade": parsed_grade, "notes": notes},
+                    )
+                    if r_created:
+                        ratings_created += 1
+                    elif parsed_grade != TBC_GRADE and rating_obj.grade == TBC_GRADE:
+                        rating_obj.grade = parsed_grade
+                        rating_obj.save(update_fields=["grade", "updated_at"])
+                    touched_mixed_pairs.append((low_c.id, high_c.id))
+                else:
+                    mixed_solo_entries.append((resolved_comps[0], notes))
             else:
                 for comp in resolved_comps:
                     rating_obj, r_created = EditionRating.objects.get_or_create(
                         edition=edition,
                         category=rating_cat,
                         competitor=comp,
-                        defaults={"grade": parsed_grade if not is_doubles else TBC_GRADE, "notes": notes},
+                        defaults={
+                            "grade": parsed_grade if len(resolved_comps) == 1 else TBC_GRADE,
+                            "notes": notes,
+                        },
                     )
                     if r_created:
                         ratings_created += 1
                     elif (
-                        not is_doubles
+                        len(resolved_comps) == 1
                         and parsed_grade != TBC_GRADE
                         and rating_obj.grade == TBC_GRADE
                     ):
                         rating_obj.grade = parsed_grade
                         rating_obj.save(update_fields=["grade", "updated_at"])
+                    if len(resolved_comps) == 1 and parsed_grade != TBC_GRADE:
+                        explicit_csv_single_keys.add((rating_cat, comp.id))
+                    single_rating_objs[(rating_cat, comp.id)] = rating_obj
 
+        # Ensure solo Mixed doubles entrants with resolvable gender get an individual rating row
+        if mixed_solo_entries and touched_comps_by_id:
+            resolved_genders = _resolve_genders_for_competitors(
+                touched_comps_by_id,
+                list(edition.ratings.all()),
+                list(edition.draws.prefetch_related("entrants__members")),
+            )
+            for comp, notes in mixed_solo_entries:
+                g = comp.gender or in_csv_gender.get(comp.id) or resolved_genders.get(comp.id, "")
+                if g in {"men", "women"}:
+                    if not comp.gender:
+                        comp.gender = g
+                        comp.save(update_fields=["gender", "updated_at"])
+                    if (g, comp.id) not in single_rating_objs:
+                        rating_obj, r_created = EditionRating.objects.get_or_create(
+                            edition=edition,
+                            category=g,
+                            competitor=comp,
+                            defaults={"grade": TBC_GRADE, "notes": notes},
+                        )
+                        if r_created:
+                            ratings_created += 1
+                        single_rating_objs[(g, comp.id)] = rating_obj
+
+        if auto_assign_ratings and single_rating_objs:
+            lp_ids = list(
+                {
+                    c.ladder_player_id
+                    for c in touched_comps_by_id.values()
+                    if c.ladder_player_id and not c.is_anonymized
+                }
+            )
+            ladder_by_lp = _fetch_ladder_signals_by_lp_ids(edition, lp_ids)
+            prior_single, _, brookside_finishes, champs_finishes = (
+                _fetch_prior_brookside_and_finishes(
+                    edition, set(touched_comps_by_id.keys())
+                )
+            )
+            for (cat, cid), rating_obj in single_rating_objs.items():
+                if (cat, cid) in explicit_csv_single_keys:
+                    continue
+                if normalize_historical_grade(rating_obj.grade) != TBC_GRADE:
+                    continue
+                comp = touched_comps_by_id.get(cid)
+                if comp is None:
+                    continue
+                lsig = (
+                    ladder_by_lp.get(comp.ladder_player_id, {})
+                    if comp.ladder_player_id and not comp.is_anonymized
+                    else {}
+                )
+                prior_info = prior_single.get((cid, cat))
+                sugg = suggest_individual_rating(
+                    category=cat,
+                    team_tier=comp.club_team_tier,
+                    ladder_div=lsig.get("ladder_division"),
+                    ladder_matches_recent=lsig.get("ladder_matches_recent", 0),
+                    ladder_win_rate=lsig.get("ladder_win_rate"),
+                    ladder_div_delta=lsig.get("ladder_div_delta"),
+                    prior_brookside_grade=prior_info[1] if prior_info else None,
+                    prior_brookside_year=prior_info[0] if prior_info else None,
+                    target_year=edition.year,
+                    prior_brookside_finish=brookside_finishes.get(cid),
+                    prior_champs_finish=champs_finishes.get(cid),
+                )
+                if (
+                    prior_info is not None or sugg.confidence in {"high", "medium"}
+                ) and sugg.suggested_grade != TBC_GRADE:
+                    rating_obj.grade = sugg.suggested_grade
+                    rating_obj.suggested_grade = sugg.suggested_grade
+                    rating_obj.save(
+                        update_fields=["grade", "suggested_grade", "updated_at"]
+                    )
+                    ratings_auto_assigned += 1
+
+        touched_comp_ids = set(touched_comps_by_id.keys())
         sync_draw_entrant_grades_for_edition(edition, competitor_ids=touched_comp_ids)
         for pair in touched_mixed_pairs:
             sync_draw_entrant_grades_for_edition(edition, mixed_pair=pair)
 
         return {
-            "draw_slug": draw.slug,
+            "draw_slug": draws_touched[0] if draws_touched else "",
+            "draws_touched": draws_touched,
             "entrants_created": entrants_created,
             "entrants_skipped_duplicate": entrants_skipped_duplicate,
             "competitors_created": competitors_created,
             "ratings_created": ratings_created,
+            "ratings_auto_assigned": ratings_auto_assigned,
         }
 
 

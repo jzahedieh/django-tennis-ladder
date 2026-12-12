@@ -3805,11 +3805,33 @@ export interface components {
             needs_review: number;
             /** Duplicates */
             duplicates: number;
+            /**
+             * Filtered Out Rows
+             * @default 0
+             */
+            filtered_out_rows: number;
+            /**
+             * Events Detected
+             * @default {}
+             */
+            events_detected: {
+                [key: string]: number;
+            };
         };
         /** OrganiserCsvRowPreviewOut */
         OrganiserCsvRowPreviewOut: {
             /** Row Index */
             row_index: number;
+            /**
+             * Event Key
+             * @default
+             */
+            event_key: string;
+            /**
+             * Event Label
+             * @default
+             */
+            event_label: string;
             /** Raw Display */
             raw_display: string;
             /** Members */
@@ -3817,10 +3839,32 @@ export interface components {
             /** Already In Draw */
             already_in_draw: boolean;
             /**
+             * Awaiting Partner
+             * @default false
+             */
+            awaiting_partner: boolean;
+            /**
              * Existing Grade
              * @default
              */
             existing_grade: string;
+            /**
+             * Prior Grade
+             * @default
+             */
+            prior_grade: string;
+            /** Prior Year */
+            prior_year?: number | null;
+            /**
+             * Auto Grade
+             * @default
+             */
+            auto_grade: string;
+            /**
+             * Auto Grade Source
+             * @default
+             */
+            auto_grade_source: string;
             /** Parsed Team */
             parsed_team?: number | null;
             /**
@@ -3838,6 +3882,8 @@ export interface components {
         };
         /** OrganiserCsvMappingIn */
         OrganiserCsvMappingIn: {
+            /** Event Col */
+            event_col?: string | null;
             /** Name Col */
             name_col?: string | null;
             /** First Name Col */
@@ -3863,7 +3909,10 @@ export interface components {
         };
         /** OrganiserCsvPreviewIn */
         OrganiserCsvPreviewIn: {
-            /** Event Key */
+            /**
+             * Event Key
+             * @default auto
+             */
             event_key: string;
             /** Csv Text */
             csv_text: string;
@@ -3873,6 +3922,11 @@ export interface components {
         OrganiserCsvCommitOut: {
             /** Draw Slug */
             draw_slug: string;
+            /**
+             * Draws Touched
+             * @default []
+             */
+            draws_touched: string[];
             /** Entrants Created */
             entrants_created: number;
             /** Entrants Skipped Duplicate */
@@ -3881,10 +3935,18 @@ export interface components {
             competitors_created: number;
             /** Ratings Created */
             ratings_created: number;
+            /**
+             * Ratings Auto Assigned
+             * @default 0
+             */
+            ratings_auto_assigned: number;
         };
         /** OrganiserCsvCommitIn */
         OrganiserCsvCommitIn: {
-            /** Event Key */
+            /**
+             * Event Key
+             * @default auto
+             */
             event_key: string;
             /** Rows */
             rows: components["schemas"]["OrganiserCsvRowCommitIn"][];
@@ -3893,6 +3955,11 @@ export interface components {
              * @default true
              */
             create_draw_if_missing: boolean;
+            /**
+             * Auto Assign Ratings
+             * @default true
+             */
+            auto_assign_ratings: boolean;
         };
         /** OrganiserCsvMemberCommitIn */
         OrganiserCsvMemberCommitIn: {
@@ -3908,6 +3975,11 @@ export interface components {
         };
         /** OrganiserCsvRowCommitIn */
         OrganiserCsvRowCommitIn: {
+            /**
+             * Event Key
+             * @default
+             */
+            event_key: string;
             /** Members */
             members: components["schemas"]["OrganiserCsvMemberCommitIn"][];
             /** Parsed Team */

@@ -792,6 +792,7 @@ class OrganiserBulkApplyOut(Schema):
 
 
 class OrganiserCsvMappingIn(Schema):
+    event_col: str | None = None
     name_col: str | None = None
     first_name_col: str | None = None
     last_name_col: str | None = None
@@ -806,7 +807,7 @@ class OrganiserCsvMappingIn(Schema):
 
 
 class OrganiserCsvPreviewIn(Schema):
-    event_key: str
+    event_key: str = "auto"
     csv_text: str
     mapping: OrganiserCsvMappingIn | None = None
 
@@ -833,10 +834,17 @@ class OrganiserCsvMemberPreviewOut(Schema):
 
 class OrganiserCsvRowPreviewOut(Schema):
     row_index: int
+    event_key: str = ""
+    event_label: str = ""
     raw_display: str
     members: list[OrganiserCsvMemberPreviewOut]
     already_in_draw: bool
+    awaiting_partner: bool = False
     existing_grade: str = ""
+    prior_grade: str = ""
+    prior_year: int | None = None
+    auto_grade: str = ""
+    auto_grade_source: str = ""
     parsed_team: int | None = None
     parsed_grade: str = ""
     notes: str = ""
@@ -852,6 +860,8 @@ class OrganiserCsvPreviewOut(Schema):
     matched_ready: int
     needs_review: int
     duplicates: int
+    filtered_out_rows: int = 0
+    events_detected: dict[str, int] = {}
 
 
 class OrganiserCsvMemberCommitIn(Schema):
@@ -861,6 +871,7 @@ class OrganiserCsvMemberCommitIn(Schema):
 
 
 class OrganiserCsvRowCommitIn(Schema):
+    event_key: str = ""
     members: list[OrganiserCsvMemberCommitIn]
     parsed_team: int | None = None
     grade: str = ""
@@ -869,17 +880,20 @@ class OrganiserCsvRowCommitIn(Schema):
 
 
 class OrganiserCsvCommitIn(Schema):
-    event_key: str
+    event_key: str = "auto"
     rows: list[OrganiserCsvRowCommitIn]
     create_draw_if_missing: bool = True
+    auto_assign_ratings: bool = True
 
 
 class OrganiserCsvCommitOut(Schema):
     draw_slug: str
+    draws_touched: list[str] = []
     entrants_created: int
     entrants_skipped_duplicate: int
     competitors_created: int
     ratings_created: int
+    ratings_auto_assigned: int = 0
 
 
 class OrganiserNewPersonIn(Schema):
