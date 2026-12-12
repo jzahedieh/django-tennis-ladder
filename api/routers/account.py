@@ -16,11 +16,17 @@ from api.auth import (
     revoke_all_user_tokens,
 )
 from api.models import DevicePushToken
+from api.notifications import (
+    build_expo_message,
+    is_valid_expo_push_token,
+    send_push_messages,
+)
 from api.schemas.account import (
     AccountDeletionRequestIn,
     AccountDeletionStatusOut,
     AccountOut,
     ChangePasswordIn,
+    DeviceTestPushIn,
     DeviceTokenDeleteIn,
     DeviceTokenIn,
     UpdateEmailIn,
@@ -197,6 +203,52 @@ def unregister_device(
             user=request.auth, expo_push_token=token
         ).update(is_active=False)
     return {"detail": "Device unregistered."}
+
+
+@router.post("/devices/test-push/", response=MessageOut)
+def send_test_push(request, payload: DeviceTestPushIn | None = None):
+    requested_token = (
+        (payload.expo_push_token or "").strip() if payload else ""
+    )
+    qs = DevicePushToken.objects.filter(user=request.auth, is_active=True)
+    if requested_token:
+        qs = qs.filter(expo_push_token=requested_token)
+        tokens = list(qs.values_list("expo_push_token", flat=True))
+        if not tokens:
+            raise HttpError(
+                400, "This device is not registered for push notifications."
+            )
+    else:
+        tokens = list(qs.values_list("expo_push_token", flat=True))
+        if not tokens:
+            raise HttpError(
+                400, "No active push device registered for this account."
+            )
+
+    valid_tokens = [tok.strip() for tok in tokens if is_valid_expo_push_token(tok)]
+    if not valid_tokens:
+        raise HttpError(
+            400, "No valid Expo push token registered for this device."
+        )
+
+    messages = [
+        build_expo_message(
+            tok,
+            title="Highgate Competitions",
+            body="Test notification — push alerts are working on this device.",
+            data={"href": "/account", "type": "test"},
+        )
+        for tok in valid_tokens
+    ]
+    result = send_push_messages(messages, async_send=False)
+    if result.get("sent", 0) > 0:
+        return {"detail": "Test push notification sent."}
+
+    errors = result.get("errors") or []
+    raise HttpError(
+        502,
+        errors[0] if errors else "Could not deliver test push notification.",
+    )
 
 
 _DELETION_SUBMITTED_MESSAGE = (

@@ -175,6 +175,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/account/devices/test-push/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Test Push */
+        post: operations["api_routers_account_send_test_push"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/account/deletion-request/": {
         parameters: {
             query?: never;
@@ -1164,6 +1181,11 @@ export interface components {
         DeviceTokenDeleteIn: {
             /** Expo Push Token */
             expo_push_token: string;
+        };
+        /** DeviceTestPushIn */
+        DeviceTestPushIn: {
+            /** Expo Push Token */
+            expo_push_token?: string | null;
         };
         /** AccountDeletionStatusOut */
         AccountDeletionStatusOut: {
@@ -4895,6 +4917,30 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["DeviceTokenDeleteIn"] | null;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+        };
+    };
+    api_routers_account_send_test_push: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeviceTestPushIn"] | null;
             };
         };
         responses: {

@@ -46,6 +46,10 @@ class DeviceTokenDeleteIn(Schema):
     expo_push_token: str
 
 
+class DeviceTestPushIn(Schema):
+    expo_push_token: str | None = None
+
+
 class AccountDeletionRequestIn(Schema):
     email: str = ""
     full_name: str = ""

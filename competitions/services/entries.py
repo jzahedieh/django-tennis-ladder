@@ -33,6 +33,10 @@ from competitions.services.handicap_engine import (
     suggest_doubles_grade,
     suggest_individual_rating,
 )
+from competitions.services.notifications import (
+    capture_match_notification_context,
+    notify_tournament_match_decided,
+)
 from ladder.models import League, Player as LadderPlayer, Season
 
 CANONICAL_EVENTS: dict[str, dict] = {
@@ -1600,12 +1604,20 @@ def withdraw_or_delete_entrant(entrant: DrawEntrant, *, mode: str = "delete") ->
                     else m.entrant_a_id
                 )
                 if other_id is not None:
+                    notif_ctx = capture_match_notification_context(m)
                     m.winner_id = other_id
                     m.outcome_type = TournamentMatch.OutcomeType.WALKOVER
                     m.raw_score = m.raw_score or "W/O"
                     m.save(update_fields=["winner", "outcome_type", "raw_score"])
                     walkovers += 1
                     propagated.extend(propagate_match_winner(m))
+                    notify_tournament_match_decided(
+                        m,
+                        prev_winner_id=notif_ctx["prev_winner_id"],
+                        pending_plate_entrant_ids=notif_ctx[
+                            "pending_plate_entrant_ids"
+                        ],
+                    )
         return {
             "mode": "bye_walkover",
             "walkovers_awarded": walkovers,

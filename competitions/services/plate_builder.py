@@ -22,6 +22,7 @@ from competitions.services.handicap import (
     calculate_handicap_for_competitors,
 )
 from competitions.services.handicap_engine import normalize_historical_grade
+from competitions.services.notifications import notify_draws_published
 
 DECIDED_OUTCOMES = {
     TournamentMatch.OutcomeType.COMPLETED,
@@ -642,6 +643,7 @@ def generate_plate_draw(
         plate_draw.draw_format = Draw.DrawFormat.KNOCKOUT
         plate_draw.draw_size = draw_size
         plate_draw.save(update_fields=["draw_format", "draw_size"])
+        notify_draws_published(plate_draw.edition, draws=[plate_draw])
 
         return {
             "plate_draw_slug": plate_draw.slug,

@@ -540,6 +540,7 @@ class Draw(models.Model):
         related_name="+",
     )
     source_key = models.CharField(max_length=150, blank=True, default="")
+    published_notified_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["is_plate", "name"]

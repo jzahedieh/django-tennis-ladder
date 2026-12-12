@@ -4,6 +4,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from ladder.models import Ladder, League, Player, Result
+from ladder.services.notifications import notify_ladder_result_entered
 
 
 class ResultMutationError(Exception):
@@ -321,6 +322,9 @@ class ResultMutationService:
 
         now_dt = datetime.datetime.now()
         with transaction.atomic():
+            existed = Result.objects.filter(
+                ladder=ladder, player=me, opponent=opp
+            ).exists()
             Result.objects.filter(ladder=ladder, player=me, opponent=opp).delete()
             Result.objects.filter(ladder=ladder, player=opp, opponent=me).delete()
 
@@ -341,6 +345,16 @@ class ResultMutationService:
                 date_added=now_dt,
                 incomplete_reason=reason,
                 entered_by=user,
+            )
+            notify_ladder_result_entered(
+                ladder=ladder,
+                player_a=me,
+                score_a=my_score,
+                player_b=opp,
+                score_b=opp_score,
+                incomplete_reason=reason,
+                actor_user_id=getattr(user, "id", None),
+                is_update=existed,
             )
 
         return {
@@ -409,6 +423,16 @@ class ResultMutationService:
                     date_added=now_dt,
                     entered_by=user,
                 )
+                notify_ladder_result_entered(
+                    ladder=ladder,
+                    player_a=info["winner"],
+                    score_a=score_w,
+                    player_b=info["loser"],
+                    score_b=score_l,
+                    incomplete_reason=Result.IncompleteReason.TIME,
+                    actor_user_id=getattr(user, "id", None),
+                    is_update=True,
+                )
             return ladder, True
 
         if winner_id not in (a_id, b_id):
@@ -427,6 +451,8 @@ class ResultMutationService:
             return ladder, False
 
         win_id, lose_id = (a_id, b_id) if winner_id == a_id else (b_id, a_id)
+        win_player = info["r_ab"].player if win_id == a_id else info["r_ba"].player
+        lose_player = info["r_ba"].player if win_id == a_id else info["r_ab"].player
         now_dt = datetime.datetime.now()
         with transaction.atomic():
             Result.objects.filter(ladder=ladder, player_id=a_id, opponent_id=b_id).delete()
@@ -448,6 +474,16 @@ class ResultMutationService:
                 result=new_losing_score,
                 date_added=now_dt,
                 entered_by=user,
+            )
+            notify_ladder_result_entered(
+                ladder=ladder,
+                player_a=win_player,
+                score_a=9,
+                player_b=lose_player,
+                score_b=new_losing_score,
+                incomplete_reason=new_reason,
+                actor_user_id=getattr(user, "id", None),
+                is_update=True,
             )
 
         return ladder, True
@@ -507,6 +543,9 @@ class ResultMutationService:
 
         now_dt = datetime.datetime.now()
         with transaction.atomic():
+            existed = Result.objects.filter(
+                ladder=ladder, player_id=winner_id, opponent_id=loser_id
+            ).exists()
             Result.objects.filter(
                 ladder=ladder, player_id=loser_id, opponent_id=winner_id
             ).delete()
@@ -532,6 +571,18 @@ class ResultMutationService:
                 incomplete_reason=reason,
                 entered_by=user,
             )
+            players = Player.objects.in_bulk([winner_id, loser_id])
+            if winner_id in players and loser_id in players:
+                notify_ladder_result_entered(
+                    ladder=ladder,
+                    player_a=players[winner_id],
+                    score_a=9,
+                    player_b=players[loser_id],
+                    score_b=score,
+                    incomplete_reason=reason,
+                    actor_user_id=getattr(user, "id", None),
+                    is_update=existed,
+                )
 
         return {
             "pair_key": f"{min(winner_id, loser_id)}-{max(winner_id, loser_id)}",

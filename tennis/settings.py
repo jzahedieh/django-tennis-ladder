@@ -216,6 +216,20 @@ SUBSCRIPTION_EMAIL = os.environ.get('SUBSCRIPTION_EMAIL')
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'False').lower() in ('true', '1', 't', 'yes', 'y')
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 
+# Expo Push Notifications
+PUSH_NOTIFICATIONS_ENABLED = (
+    os.environ.get("PUSH_NOTIFICATIONS_ENABLED", "True").lower()
+    in ("true", "1", "t", "yes")
+)
+PUSH_NOTIFICATIONS_ASYNC = (
+    os.environ.get("PUSH_NOTIFICATIONS_ASYNC", "True").lower()
+    in ("true", "1", "t", "yes")
+)
+EXPO_ACCESS_TOKEN = os.environ.get("EXPO_ACCESS_TOKEN", "").strip()
+EXPO_PUSH_API_URL = os.environ.get(
+    "EXPO_PUSH_API_URL", "https://exp.host/--/api/v2/push/send"
+).strip()
+
 INTERNAL_IPS = (
     '127.0.0.1',
     '0.0.0.0',

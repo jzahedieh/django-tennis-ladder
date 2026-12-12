@@ -21,6 +21,7 @@ from competitions.services.handicap_engine import (
     normalize_historical_grade,
     suggest_mixed_rating,
 )
+from competitions.services.notifications import notify_draws_published
 
 
 def _assert_no_draw_matches(draw: Draw) -> None:
@@ -584,6 +585,7 @@ def generate_knockout_bracket(
         draw.draw_format = Draw.DrawFormat.KNOCKOUT
         draw.draw_size = draw_size
         draw.save(update_fields=["draw_format", "draw_size"])
+        notify_draws_published(draw.edition, draws=[draw])
 
         return {
             "draw_slug": draw.slug,

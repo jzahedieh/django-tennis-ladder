@@ -26,6 +26,11 @@ from competitions.services.identity_admin import (
     resolve_unresolved_create_new,
     resolve_unresolved_to_existing,
 )
+from competitions.services.notifications import (
+    capture_match_notification_context,
+    notify_draws_published,
+    notify_tournament_match_decided,
+)
 from ladder.models import Player as LadderPlayer
 
 
@@ -83,6 +88,22 @@ class CompetitionEditionAdmin(admin.ModelAdmin):
     list_filter = ("competition", "status", "is_public", "year")
     search_fields = ("name", "slug", "competition__name", "notes")
     raw_id_fields = ("handicap_ruleset",)
+
+    def save_model(self, request, obj, form, change):
+        was_public = False
+        prev_status = None
+        if change and obj.pk:
+            prev = (
+                CompetitionEdition.objects.filter(pk=obj.pk)
+                .values("is_public", "status")
+                .first()
+            )
+            if prev:
+                was_public = bool(prev["is_public"])
+                prev_status = prev["status"]
+        super().save_model(request, obj, form, change)
+        if obj.is_public and (not was_public or prev_status != obj.status):
+            notify_draws_published(obj)
 
 
 class CompetitorAliasInline(admin.TabularInline):
@@ -414,3 +435,20 @@ class TournamentMatchAdmin(admin.ModelAdmin):
         "source_match_a",
         "source_match_b",
     )
+
+    def save_model(self, request, obj, form, change):
+        prev_winner_id = None
+        pending_plate_ids: set[int] = set()
+        if change and obj.pk:
+            existing = TournamentMatch.objects.filter(pk=obj.pk).first()
+            if existing is not None:
+                ctx = capture_match_notification_context(existing)
+                prev_winner_id = ctx["prev_winner_id"]
+                pending_plate_ids = ctx["pending_plate_entrant_ids"]
+        super().save_model(request, obj, form, change)
+        notify_tournament_match_decided(
+            obj,
+            prev_winner_id=prev_winner_id,
+            actor_user_id=getattr(request.user, "id", None),
+            pending_plate_entrant_ids=pending_plate_ids,
+        )
