@@ -120,6 +120,8 @@ export function CompetitionOverviewSection({
   const renderDrawCard = (draw: DrawSummaryOut) => {
     const hasMatches = draw.matches_count > 0;
     const hasLinkedPlate = !draw.is_plate && plateCountsByParent.has(draw.slug);
+    const isDraftOrUpcoming =
+      !edition.is_public || edition.status === "upcoming";
 
     return (
       <Card key={draw.id} style={styles.drawCard}>
@@ -139,6 +141,8 @@ export function CompetitionOverviewSection({
               {draw.draw_size ? `${draw.draw_size}-draw` : draw.draw_format} ·{" "}
               {hasMatches
                 ? `${draw.matches_count} match${draw.matches_count === 1 ? "" : "es"}`
+                : isDraftOrUpcoming
+                ? "Draw pending"
                 : "Roll of Honour Archive"}
             </Text>
           </View>
@@ -155,6 +159,8 @@ export function CompetitionOverviewSection({
                 View Draw →
               </Text>
             </Pressable>
+          ) : isDraftOrUpcoming ? (
+            <Badge label="Not Drawn Yet" variant="amber" />
           ) : (
             <Badge label="Roll of Honour" variant="neutral" />
           )}
@@ -225,7 +231,11 @@ export function CompetitionOverviewSection({
           </View>
         ) : (
           <Text style={styles.pendingText}>
-            {edition.status === "active"
+            {!edition.is_public
+              ? "Unpublished draft — hidden from club members until published."
+              : edition.status === "upcoming"
+              ? "Upcoming tournament — draw not yet completed."
+              : edition.status === "active"
               ? "Draw in progress — champion & runner-up decided on Finals Day."
               : "No champion or runner-up recorded."}
           </Text>
@@ -254,9 +264,14 @@ export function CompetitionOverviewSection({
           right={
             <Badge
               label={
-                edition.status.charAt(0).toUpperCase() + edition.status.slice(1)
+                !edition.is_public
+                  ? "Unpublished Draft"
+                  : edition.status.charAt(0).toUpperCase() +
+                    edition.status.slice(1)
               }
-              variant={statusVariant(edition.status)}
+              variant={
+                !edition.is_public ? "danger" : statusVariant(edition.status)
+              }
             />
           }
         />
@@ -267,9 +282,9 @@ export function CompetitionOverviewSection({
           />
           {totalMatches > 0 ? (
             <Badge label={`${totalMatches} Matches`} variant="green" />
-          ) : (
+          ) : edition.is_public && edition.status !== "upcoming" ? (
             <Badge label="Roll of Honour Archive" variant="amber" />
-          )}
+          ) : null}
           {edition.finals_date ? (
             <Badge
               label={`Finals Day · ${formatDate(edition.finals_date)}`}

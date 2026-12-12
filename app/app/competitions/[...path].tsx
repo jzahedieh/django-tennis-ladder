@@ -107,6 +107,12 @@ function CompetitionEditionHubScreen() {
     if (paramYear && availableEditions.some((e) => e.year === paramYear)) {
       return paramYear;
     }
+    const activePub = availableEditions.find(
+      (e) => e.is_public && e.status === "active"
+    );
+    if (activePub) return activePub.year;
+    const latestPub = availableEditions.find((e) => e.is_public);
+    if (latestPub) return latestPub.year;
     const activeEd = availableEditions.find((e) => e.status === "active");
     if (activeEd) return activeEd.year;
     return availableEditions[0]?.year ?? paramYear ?? null;
@@ -339,11 +345,24 @@ function CompetitionEditionHubScreen() {
               ]}
               accessibilityLabel="Select edition year"
             >
-              <Text style={styles.yearPillText}>{selectedYear}</Text>
+              <Text style={styles.yearPillText}>
+                {selectedYear}
+                {edition && !edition.is_public ? " · Draft" : ""}
+              </Text>
               <Ionicons name="chevron-down" size={14} color={colors.white} />
             </Pressable>
           ) : null}
         </View>
+
+        {edition && !edition.is_public ? (
+          <View style={styles.draftBanner}>
+            <Ionicons name="eye-off-outline" size={15} color="#B91C1C" />
+            <Text style={styles.draftBannerText}>
+              Unpublished Draft — only visible to organisers and admins. Club
+              members cannot see this edition until it is published.
+            </Text>
+          </View>
+        ) : null}
 
         {/* Sub-Navigation Segment Bar */}
         {edition ? (
@@ -466,12 +485,18 @@ function CompetitionEditionHubScreen() {
             <ScrollView style={{ maxHeight: 360 }}>
               {availableEditions.map((ed) => {
                 const selected = ed.year === selectedYear;
-                const statusBadgeVariant =
-                  ed.status === "active"
-                    ? "green"
-                    : ed.status === "completed"
-                    ? "navy"
-                    : "neutral";
+                const statusBadgeLabel = !ed.is_public
+                  ? "Unpublished Draft"
+                  : ed.status.charAt(0).toUpperCase() + ed.status.slice(1);
+                const statusBadgeVariant = !ed.is_public
+                  ? "danger"
+                  : ed.status === "active"
+                  ? "green"
+                  : ed.status === "completed"
+                  ? "navy"
+                  : ed.status === "upcoming"
+                  ? "blue"
+                  : "neutral";
 
                 return (
                   <Pressable
@@ -495,9 +520,7 @@ function CompetitionEditionHubScreen() {
                       <Text style={styles.yearOptionSub}>{ed.name}</Text>
                     </View>
                     <Badge
-                      label={
-                        ed.status.charAt(0).toUpperCase() + ed.status.slice(1)
-                      }
+                      label={statusBadgeLabel}
                       variant={statusBadgeVariant}
                     />
                   </Pressable>
@@ -565,6 +588,23 @@ const styles = StyleSheet.create({
   tabRow: {
     flexDirection: "row",
     gap: spacing.xs,
+  },
+  draftBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    backgroundColor: "#FEF2F2",
+  },
+  draftBannerText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#991B1B",
   },
   tabBtn: {
     flex: 1,
