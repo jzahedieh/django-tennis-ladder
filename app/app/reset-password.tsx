@@ -104,6 +104,9 @@ export default function ResetPasswordScreen() {
                 value={newPassword}
                 onChangeText={setNewPassword}
                 secureTextEntry
+                autoComplete="new-password"
+                textContentType="newPassword"
+                importantForAutofill="yes"
                 placeholder="New password"
                 style={styles.input}
               />
@@ -120,6 +123,10 @@ export default function ResetPasswordScreen() {
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+                importantForAutofill="yes"
                 keyboardType="email-address"
                 placeholder="you@example.com"
                 style={styles.input}
