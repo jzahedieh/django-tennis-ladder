@@ -8,6 +8,8 @@ import type {
   EditionDetailOut,
   EntrantBriefOut,
 } from "../../api/types";
+import { useAuth } from "../../auth/AuthContext";
+import { canAccessBrooksideOrganiser } from "../../auth/roles";
 import { type CompetitionTheme, sortDraws } from "../../theme/competitionThemes";
 import { colors, radii, spacing } from "../../theme/tokens";
 import { formatDate, formatDateRange } from "../../utils/dates";
@@ -92,6 +94,8 @@ export function CompetitionOverviewSection({
   onOpenRules?: () => void;
 }) {
   const router = useRouter();
+  const { user } = useAuth();
+  const isOrganiser = canAccessBrooksideOrganiser(user);
 
   const orderedDraws = useMemo(
     () => sortDraws(edition.draws),
@@ -294,6 +298,18 @@ export function CompetitionOverviewSection({
               size="sm"
               variant="outline"
               onPress={onOpenRules}
+            />
+          ) : null}
+          {isOrganiser &&
+          (edition.competition_type === "handicap" ||
+            edition.has_handicap_ruleset) ? (
+            <Button
+              label="Organiser Workspace →"
+              size="sm"
+              variant="secondary"
+              onPress={() =>
+                router.push(`/organiser/brookside?year=${edition.year}` as never)
+              }
             />
           ) : null}
         </View>

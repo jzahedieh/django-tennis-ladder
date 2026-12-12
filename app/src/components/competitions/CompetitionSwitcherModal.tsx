@@ -12,8 +12,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAuth } from "../../auth/AuthContext";
+import { canAccessBrooksideOrganiser } from "../../auth/roles";
 import { useCompetitions } from "../../competitions/CompetitionContext";
 import {
+  BROOKSIDE_THEME,
   LADDER_THEME,
   getCompetitionTheme,
 } from "../../theme/competitionThemes";
@@ -23,6 +26,8 @@ export function CompetitionSwitcherModal() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
+  const { user } = useAuth();
+  const isOrganiser = canAccessBrooksideOrganiser(user);
   const {
     competitions,
     isLoading,
@@ -43,6 +48,11 @@ export function CompetitionSwitcherModal() {
   const handleSelectCompetition = (slug: string) => {
     closeSwitcher();
     router.navigate(`/competitions/${slug}` as never);
+  };
+
+  const handleSelectOrganiser = () => {
+    closeSwitcher();
+    router.navigate("/organiser/brookside" as never);
   };
 
   return (
@@ -243,6 +253,45 @@ export function CompetitionSwitcherModal() {
                 );
               })
             )}
+
+            {isOrganiser ? (
+              <Pressable
+                onPress={handleSelectOrganiser}
+                style={({ pressed }) => [
+                  styles.optionCard,
+                  {
+                    borderColor: BROOKSIDE_THEME.accent,
+                    backgroundColor: BROOKSIDE_THEME.accentSoft,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.dot,
+                    {
+                      backgroundColor: BROOKSIDE_THEME.accent,
+                      borderColor: BROOKSIDE_THEME.headerBorder,
+                    },
+                  ]}
+                />
+                <View style={styles.optionBody}>
+                  <View style={styles.titleRow}>
+                    <Text style={styles.optionTitle}>
+                      Brookside Organiser Workspace
+                    </Text>
+                  </View>
+                  <Text style={styles.optionSub}>
+                    Ratings engine, ClubSolution CSV, Fill-in-the-Blanks &amp; editions
+                  </Text>
+                </View>
+                <Ionicons
+                  name="construct-outline"
+                  size={20}
+                  color={BROOKSIDE_THEME.accent}
+                />
+              </Pressable>
+            ) : null}
           </ScrollView>
         </Pressable>
       </Pressable>

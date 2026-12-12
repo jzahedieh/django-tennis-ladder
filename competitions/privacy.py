@@ -1,6 +1,8 @@
-from django.db.models import Case, IntegerField, Q, QuerySet, Value, When
+from django.contrib.auth.models import Group
+from django.db.models import Case, Exists, IntegerField, Q, QuerySet, Value, When
 
 from competitions.models import (
+    Competition,
     CompetitionEdition,
     Competitor,
     DrawEntrant,
@@ -12,6 +14,7 @@ from competitions.normalization import (
     split_doubles_label,
     split_name,
 )
+from competitions.permissions import BROOKSIDE_ORGANISER_GROUP, get_request_user
 
 
 def can_view_non_public_editions(request) -> bool:
@@ -35,6 +38,18 @@ def filter_visible_editions(
 ) -> QuerySet[CompetitionEdition]:
     if can_view_non_public_editions(request):
         return qs
+    auth_obj = get_request_user(request)
+    if auth_obj is not None and getattr(auth_obj, "pk", None):
+        is_brookside_org = Exists(
+            Group.objects.filter(name=BROOKSIDE_ORGANISER_GROUP, user=auth_obj.pk)
+        )
+        return qs.filter(
+            Q(is_public=True)
+            | (
+                Q(competition__competition_type=Competition.CompetitionType.HANDICAP)
+                & is_brookside_org
+            )
+        )
     return qs.filter(is_public=True)
 
 

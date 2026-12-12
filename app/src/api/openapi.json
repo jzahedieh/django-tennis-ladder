@@ -1799,6 +1799,907 @@
           }
         ]
       }
+    },
+    "/v1/competitions/organiser/brookside/editions/": {
+      "get": {
+        "operationId": "competitions_organiser_api_list_organiser_editions",
+        "summary": "List Organiser Editions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserEditionsListOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "competitions_organiser_api_create_organiser_edition",
+        "summary": "Create Organiser Edition",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserEditionCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/": {
+      "patch": {
+        "operationId": "competitions_organiser_api_update_organiser_edition",
+        "summary": "Update Organiser Edition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserEditionUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/workspace/": {
+      "get": {
+        "operationId": "competitions_organiser_api_get_organiser_workspace",
+        "summary": "Get Organiser Workspace",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserWorkspaceOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/ratings/": {
+      "put": {
+        "operationId": "competitions_organiser_api_upsert_organiser_rating",
+        "summary": "Upsert Organiser Rating",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserRatingUpsertOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserRatingUpsertIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/ratings/apply-suggestions/": {
+      "post": {
+        "operationId": "competitions_organiser_api_bulk_apply_rating_suggestions",
+        "summary": "Bulk Apply Rating Suggestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserBulkApplyOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserBulkApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/ratings/{rating_id}/": {
+      "delete": {
+        "operationId": "competitions_organiser_api_delete_organiser_rating",
+        "summary": "Delete Organiser Rating",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "rating_id",
+            "schema": {
+              "title": "Rating Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/entries/csv-preview/": {
+      "post": {
+        "operationId": "competitions_organiser_api_csv_preview_endpoint",
+        "summary": "Csv Preview Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserCsvPreviewOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserCsvPreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/entries/csv-commit/": {
+      "post": {
+        "operationId": "competitions_organiser_api_csv_commit_endpoint",
+        "summary": "Csv Commit Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserCsvCommitOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserCsvCommitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/entries/": {
+      "post": {
+        "operationId": "competitions_organiser_api_add_manual_entry_endpoint",
+        "summary": "Add Manual Entry Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserManualEntryOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserManualEntryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/people/search/": {
+      "get": {
+        "operationId": "competitions_organiser_api_organiser_people_search",
+        "summary": "Organiser People Search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 15,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserPeopleSearchOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitors/": {
+      "post": {
+        "operationId": "competitions_organiser_api_create_organiser_competitor",
+        "summary": "Create Organiser Competitor",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserCompetitorOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserCompetitorCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitors/{competitor_id}/": {
+      "patch": {
+        "operationId": "competitions_organiser_api_update_organiser_competitor",
+        "summary": "Update Organiser Competitor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competitor_id",
+            "schema": {
+              "title": "Competitor Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserCompetitorOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserCompetitorUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/entrants/{entrant_id}/": {
+      "patch": {
+        "operationId": "competitions_organiser_api_update_organiser_entrant",
+        "summary": "Update Organiser Entrant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entrant_id",
+            "schema": {
+              "title": "Entrant Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserEntrantActionOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserEntrantUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "competitions_organiser_api_delete_organiser_entrant",
+        "summary": "Delete Organiser Entrant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entrant_id",
+            "schema": {
+              "title": "Entrant Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserEntrantActionOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/matches/": {
+      "get": {
+        "operationId": "competitions_organiser_api_list_draw_matches_for_organiser",
+        "summary": "List Draw Matches For Organiser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserDrawMatchesOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/matches/{match_id}/": {
+      "patch": {
+        "operationId": "competitions_organiser_api_update_organiser_match",
+        "summary": "Update Organiser Match",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "match_id",
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserMatchUpdateOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserMatchUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5555,6 +6456,17 @@
             "title": "Has Handicap Ruleset",
             "type": "boolean"
           },
+          "handicap_ruleset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handicap Ruleset Id"
+          },
           "notes": {
             "default": "",
             "title": "Notes",
@@ -8383,6 +9295,2616 @@
           "lower"
         ],
         "title": "HandicapPointsSideOut",
+        "type": "object"
+      },
+      "OrganiserEditionHealthOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "finals_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finals Date"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "is_public": {
+            "title": "Is Public",
+            "type": "boolean"
+          },
+          "handicap_ruleset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handicap Ruleset Id"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "ratings_count": {
+            "title": "Ratings Count",
+            "type": "integer"
+          },
+          "draws_count": {
+            "title": "Draws Count",
+            "type": "integer"
+          },
+          "tbc_entrants_count": {
+            "title": "Tbc Entrants Count",
+            "type": "integer"
+          },
+          "unplayed_matches_count": {
+            "title": "Unplayed Matches Count",
+            "type": "integer"
+          },
+          "missing_scores_count": {
+            "title": "Missing Scores Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "competition_slug",
+          "competition_name",
+          "year",
+          "slug",
+          "name",
+          "status",
+          "is_public",
+          "ratings_count",
+          "draws_count",
+          "tbc_entrants_count",
+          "unplayed_matches_count",
+          "missing_scores_count"
+        ],
+        "title": "OrganiserEditionHealthOut",
+        "type": "object"
+      },
+      "OrganiserEditionsListOut": {
+        "properties": {
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "editions": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserEditionHealthOut"
+            },
+            "title": "Editions",
+            "type": "array"
+          },
+          "rulesets": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserRuleSetOptionOut"
+            },
+            "title": "Rulesets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "competition_slug",
+          "competition_name",
+          "editions",
+          "rulesets"
+        ],
+        "title": "OrganiserEditionsListOut",
+        "type": "object"
+      },
+      "OrganiserRuleSetOptionOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "year"
+        ],
+        "title": "OrganiserRuleSetOptionOut",
+        "type": "object"
+      },
+      "OrganiserEditionCreateIn": {
+        "properties": {
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "finals_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finals Date"
+          },
+          "status": {
+            "default": "upcoming",
+            "title": "Status",
+            "type": "string"
+          },
+          "is_public": {
+            "default": false,
+            "title": "Is Public",
+            "type": "boolean"
+          },
+          "handicap_ruleset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handicap Ruleset Id"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "competition_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competition Slug"
+          }
+        },
+        "required": [
+          "year"
+        ],
+        "title": "OrganiserEditionCreateIn",
+        "type": "object"
+      },
+      "OrganiserEditionUpdateIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "is_public": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Public"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "finals_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finals Date"
+          },
+          "handicap_ruleset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handicap Ruleset Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "title": "OrganiserEditionUpdateIn",
+        "type": "object"
+      },
+      "OrganiserCompetitorOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "default": "",
+            "title": "Slug",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "default": "",
+            "title": "Last Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          },
+          "club_team_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Team Tier"
+          },
+          "gender": {
+            "default": "",
+            "title": "Gender",
+            "type": "string"
+          },
+          "coach_notes": {
+            "default": "",
+            "title": "Coach Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "first_name",
+          "is_anonymized"
+        ],
+        "title": "OrganiserCompetitorOut",
+        "type": "object"
+      },
+      "OrganiserCompetitorTeamItemOut": {
+        "properties": {
+          "competitor": {
+            "$ref": "#/components/schemas/OrganiserCompetitorOut"
+          },
+          "ladder_division": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Division"
+          },
+          "ladder_season_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Season Name"
+          },
+          "current_rating": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Rating"
+          }
+        },
+        "required": [
+          "competitor"
+        ],
+        "title": "OrganiserCompetitorTeamItemOut",
+        "type": "object"
+      },
+      "OrganiserDrawMetaOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "draw_format": {
+            "title": "Draw Format",
+            "type": "string"
+          },
+          "draw_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draw Size"
+          },
+          "entrants_count": {
+            "title": "Entrants Count",
+            "type": "integer"
+          },
+          "matches_count": {
+            "title": "Matches Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "gender_category",
+          "is_doubles",
+          "is_plate",
+          "draw_format",
+          "entrants_count",
+          "matches_count"
+        ],
+        "title": "OrganiserDrawMetaOut",
+        "type": "object"
+      },
+      "OrganiserEntrantMemberOut": {
+        "properties": {
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          },
+          "competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Id"
+          },
+          "raw_name": {
+            "default": "",
+            "title": "Raw Name",
+            "type": "string"
+          },
+          "display_name": {
+            "default": "",
+            "title": "Display Name",
+            "type": "string"
+          },
+          "is_tbc_placeholder": {
+            "default": false,
+            "title": "Is Tbc Placeholder",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "slot"
+        ],
+        "title": "OrganiserEntrantMemberOut",
+        "type": "object"
+      },
+      "OrganiserEntrantQueueItemOut": {
+        "properties": {
+          "entrant_id": {
+            "title": "Entrant Id",
+            "type": "integer"
+          },
+          "draw_id": {
+            "title": "Draw Id",
+            "type": "integer"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "effective_grade": {
+            "default": "",
+            "title": "Effective Grade",
+            "type": "string"
+          },
+          "suggested_effective_grade": {
+            "default": "",
+            "title": "Suggested Effective Grade",
+            "type": "string"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "issue_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Issue Reasons",
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserEntrantMemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entrant_id",
+          "draw_id",
+          "draw_slug",
+          "draw_name",
+          "gender_category",
+          "is_doubles",
+          "is_plate",
+          "display_label",
+          "issue_reasons",
+          "members"
+        ],
+        "title": "OrganiserEntrantQueueItemOut",
+        "type": "object"
+      },
+      "OrganiserMatchQueueItemOut": {
+        "properties": {
+          "match_id": {
+            "title": "Match Id",
+            "type": "integer"
+          },
+          "draw_id": {
+            "title": "Draw Id",
+            "type": "integer"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "round_number": {
+            "title": "Round Number",
+            "type": "integer"
+          },
+          "round_name": {
+            "title": "Round Name",
+            "type": "string"
+          },
+          "position_in_round": {
+            "title": "Position In Round",
+            "type": "integer"
+          },
+          "source_key": {
+            "title": "Source Key",
+            "type": "string"
+          },
+          "entrant_a_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrant A Id"
+          },
+          "entrant_a_label": {
+            "title": "Entrant A Label",
+            "type": "string"
+          },
+          "entrant_a_grade": {
+            "default": "",
+            "title": "Entrant A Grade",
+            "type": "string"
+          },
+          "entrant_b_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrant B Id"
+          },
+          "entrant_b_label": {
+            "title": "Entrant B Label",
+            "type": "string"
+          },
+          "entrant_b_grade": {
+            "default": "",
+            "title": "Entrant B Grade",
+            "type": "string"
+          },
+          "winner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner Id"
+          },
+          "outcome_type": {
+            "title": "Outcome Type",
+            "type": "string"
+          },
+          "raw_score": {
+            "default": "",
+            "title": "Raw Score",
+            "type": "string"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/SetScoreOut"
+            },
+            "title": "Sets",
+            "type": "array"
+          },
+          "played_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Played At"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "queue_reason": {
+            "title": "Queue Reason",
+            "type": "string"
+          },
+          "awaiting_feeder": {
+            "default": false,
+            "title": "Awaiting Feeder",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "match_id",
+          "draw_id",
+          "draw_slug",
+          "draw_name",
+          "round_number",
+          "round_name",
+          "position_in_round",
+          "source_key",
+          "entrant_a_label",
+          "entrant_b_label",
+          "outcome_type",
+          "sets",
+          "queue_reason"
+        ],
+        "title": "OrganiserMatchQueueItemOut",
+        "type": "object"
+      },
+      "OrganiserRatingRowOut": {
+        "properties": {
+          "row_key": {
+            "title": "Row Key",
+            "type": "string"
+          },
+          "rating_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Id"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "final_grade": {
+            "title": "Final Grade",
+            "type": "string"
+          },
+          "persisted_suggested_grade": {
+            "default": "",
+            "title": "Persisted Suggested Grade",
+            "type": "string"
+          },
+          "suggested_grade": {
+            "title": "Suggested Grade",
+            "type": "string"
+          },
+          "suggested_index": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Index"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "string"
+          },
+          "is_new_player": {
+            "title": "Is New Player",
+            "type": "boolean"
+          },
+          "woman_a_override_indicator": {
+            "title": "Woman A Override Indicator",
+            "type": "boolean"
+          },
+          "is_overridden": {
+            "title": "Is Overridden",
+            "type": "boolean"
+          },
+          "formula_summary": {
+            "title": "Formula Summary",
+            "type": "string"
+          },
+          "adjustment_hints": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Adjustment Hints",
+            "type": "array"
+          },
+          "override_reason": {
+            "default": "",
+            "title": "Override Reason",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "overridden_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overridden By"
+          },
+          "overridden_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overridden At"
+          },
+          "competitor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganiserCompetitorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "competitor_a": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganiserCompetitorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "competitor_b": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganiserCompetitorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "signals": {
+            "$ref": "#/components/schemas/RatingSignalsOut"
+          }
+        },
+        "required": [
+          "row_key",
+          "category",
+          "final_grade",
+          "suggested_grade",
+          "confidence",
+          "is_new_player",
+          "woman_a_override_indicator",
+          "is_overridden",
+          "formula_summary",
+          "adjustment_hints",
+          "display_label",
+          "signals"
+        ],
+        "title": "OrganiserRatingRowOut",
+        "type": "object"
+      },
+      "OrganiserWorkspaceCountsOut": {
+        "properties": {
+          "total_ratings_rows": {
+            "title": "Total Ratings Rows",
+            "type": "integer"
+          },
+          "rated_count": {
+            "title": "Rated Count",
+            "type": "integer"
+          },
+          "overridden_count": {
+            "title": "Overridden Count",
+            "type": "integer"
+          },
+          "tbc_or_unrated_entrants": {
+            "title": "Tbc Or Unrated Entrants",
+            "type": "integer"
+          },
+          "low_or_new_players": {
+            "title": "Low Or New Players",
+            "type": "integer"
+          },
+          "unrecorded_matches": {
+            "title": "Unrecorded Matches",
+            "type": "integer"
+          },
+          "missing_score_matches": {
+            "title": "Missing Score Matches",
+            "type": "integer"
+          },
+          "missing_club_team": {
+            "title": "Missing Club Team",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_ratings_rows",
+          "rated_count",
+          "overridden_count",
+          "tbc_or_unrated_entrants",
+          "low_or_new_players",
+          "unrecorded_matches",
+          "missing_score_matches",
+          "missing_club_team"
+        ],
+        "title": "OrganiserWorkspaceCountsOut",
+        "type": "object"
+      },
+      "OrganiserWorkspaceOut": {
+        "properties": {
+          "edition": {
+            "$ref": "#/components/schemas/CompetitionEditionSummaryOut"
+          },
+          "handicap_ruleset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandicapRuleSetDetailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/OrganiserWorkspaceCountsOut"
+          },
+          "ratings_review": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserRatingRowOut"
+            },
+            "title": "Ratings Review",
+            "type": "array"
+          },
+          "tbc_entrants": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserEntrantQueueItemOut"
+            },
+            "title": "Tbc Entrants",
+            "type": "array"
+          },
+          "matches_queue": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserMatchQueueItemOut"
+            },
+            "title": "Matches Queue",
+            "type": "array"
+          },
+          "missing_team_competitors": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCompetitorTeamItemOut"
+            },
+            "title": "Missing Team Competitors",
+            "type": "array"
+          },
+          "draws": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserDrawMetaOut"
+            },
+            "title": "Draws",
+            "type": "array"
+          }
+        },
+        "required": [
+          "edition",
+          "counts",
+          "ratings_review",
+          "tbc_entrants",
+          "matches_queue",
+          "missing_team_competitors",
+          "draws"
+        ],
+        "title": "OrganiserWorkspaceOut",
+        "type": "object"
+      },
+      "RatingSignalsOut": {
+        "properties": {
+          "ladder_division": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Division"
+          },
+          "ladder_season_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Season Name"
+          },
+          "ladder_matches_recent": {
+            "default": 0,
+            "title": "Ladder Matches Recent",
+            "type": "integer"
+          },
+          "ladder_win_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Win Rate"
+          },
+          "ladder_div_delta": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Div Delta"
+          },
+          "club_team_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Team Tier"
+          },
+          "prior_brookside_grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Brookside Grade"
+          },
+          "prior_brookside_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Brookside Year"
+          },
+          "prior_brookside_finish": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Brookside Finish"
+          },
+          "prior_champs_finish": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Champs Finish"
+          }
+        },
+        "title": "RatingSignalsOut",
+        "type": "object"
+      },
+      "OrganiserRatingUpsertOut": {
+        "properties": {
+          "rating_id": {
+            "title": "Rating Id",
+            "type": "integer"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "final_grade": {
+            "title": "Final Grade",
+            "type": "string"
+          },
+          "suggested_grade": {
+            "default": "",
+            "title": "Suggested Grade",
+            "type": "string"
+          },
+          "override_reason": {
+            "default": "",
+            "title": "Override Reason",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "overridden_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overridden By"
+          },
+          "overridden_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overridden At"
+          },
+          "updated_entrants_count": {
+            "default": 0,
+            "title": "Updated Entrants Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rating_id",
+          "category",
+          "final_grade"
+        ],
+        "title": "OrganiserRatingUpsertOut",
+        "type": "object"
+      },
+      "OrganiserRatingUpsertIn": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Id"
+          },
+          "competitor_a_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor A Id"
+          },
+          "competitor_b_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor B Id"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "suggested_grade": {
+            "default": "",
+            "title": "Suggested Grade",
+            "type": "string"
+          },
+          "override_reason": {
+            "default": "",
+            "title": "Override Reason",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "sync_draw_entrants": {
+            "default": true,
+            "title": "Sync Draw Entrants",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "category",
+          "grade"
+        ],
+        "title": "OrganiserRatingUpsertIn",
+        "type": "object"
+      },
+      "OrganiserBulkApplyOut": {
+        "properties": {
+          "applied_count": {
+            "title": "Applied Count",
+            "type": "integer"
+          },
+          "skipped_count": {
+            "title": "Skipped Count",
+            "type": "integer"
+          },
+          "updated_entrants_count": {
+            "title": "Updated Entrants Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "applied_count",
+          "skipped_count",
+          "updated_entrants_count"
+        ],
+        "title": "OrganiserBulkApplyOut",
+        "type": "object"
+      },
+      "OrganiserBulkApplyIn": {
+        "properties": {
+          "confidence_levels": {
+            "default": [
+              "high"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Confidence Levels",
+            "type": "array"
+          },
+          "overwrite_existing": {
+            "default": false,
+            "title": "Overwrite Existing",
+            "type": "boolean"
+          },
+          "categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categories"
+          }
+        },
+        "title": "OrganiserBulkApplyIn",
+        "type": "object"
+      },
+      "OrganiserCsvCandidateOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Id"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "display_name",
+          "score",
+          "reasons"
+        ],
+        "title": "OrganiserCsvCandidateOut",
+        "type": "object"
+      },
+      "OrganiserCsvMemberPreviewOut": {
+        "properties": {
+          "raw_name": {
+            "title": "Raw Name",
+            "type": "string"
+          },
+          "email": {
+            "default": "",
+            "title": "Email",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "match_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Method"
+          },
+          "competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Id"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          },
+          "matched_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Display Name"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCsvCandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "raw_name",
+          "status",
+          "candidates"
+        ],
+        "title": "OrganiserCsvMemberPreviewOut",
+        "type": "object"
+      },
+      "OrganiserCsvPreviewOut": {
+        "properties": {
+          "event_key": {
+            "title": "Event Key",
+            "type": "string"
+          },
+          "headers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Headers",
+            "type": "array"
+          },
+          "detected_mapping": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Detected Mapping",
+            "type": "object"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCsvRowPreviewOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "total_rows": {
+            "title": "Total Rows",
+            "type": "integer"
+          },
+          "matched_ready": {
+            "title": "Matched Ready",
+            "type": "integer"
+          },
+          "needs_review": {
+            "title": "Needs Review",
+            "type": "integer"
+          },
+          "duplicates": {
+            "title": "Duplicates",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_key",
+          "headers",
+          "detected_mapping",
+          "rows",
+          "total_rows",
+          "matched_ready",
+          "needs_review",
+          "duplicates"
+        ],
+        "title": "OrganiserCsvPreviewOut",
+        "type": "object"
+      },
+      "OrganiserCsvRowPreviewOut": {
+        "properties": {
+          "row_index": {
+            "title": "Row Index",
+            "type": "integer"
+          },
+          "raw_display": {
+            "title": "Raw Display",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCsvMemberPreviewOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "already_in_draw": {
+            "title": "Already In Draw",
+            "type": "boolean"
+          },
+          "existing_grade": {
+            "default": "",
+            "title": "Existing Grade",
+            "type": "string"
+          },
+          "parsed_team": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parsed Team"
+          },
+          "parsed_grade": {
+            "default": "",
+            "title": "Parsed Grade",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "row_index",
+          "raw_display",
+          "members",
+          "already_in_draw",
+          "warnings"
+        ],
+        "title": "OrganiserCsvRowPreviewOut",
+        "type": "object"
+      },
+      "OrganiserCsvMappingIn": {
+        "properties": {
+          "name_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Col"
+          },
+          "first_name_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name Col"
+          },
+          "last_name_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name Col"
+          },
+          "partner_name_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Name Col"
+          },
+          "partner_first_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner First Col"
+          },
+          "partner_last_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Last Col"
+          },
+          "email_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Col"
+          },
+          "partner_email_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Email Col"
+          },
+          "team_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Col"
+          },
+          "grade_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Col"
+          },
+          "notes_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes Col"
+          }
+        },
+        "title": "OrganiserCsvMappingIn",
+        "type": "object"
+      },
+      "OrganiserCsvPreviewIn": {
+        "properties": {
+          "event_key": {
+            "title": "Event Key",
+            "type": "string"
+          },
+          "csv_text": {
+            "title": "Csv Text",
+            "type": "string"
+          },
+          "mapping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganiserCsvMappingIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "event_key",
+          "csv_text"
+        ],
+        "title": "OrganiserCsvPreviewIn",
+        "type": "object"
+      },
+      "OrganiserCsvCommitOut": {
+        "properties": {
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "entrants_created": {
+            "title": "Entrants Created",
+            "type": "integer"
+          },
+          "entrants_skipped_duplicate": {
+            "title": "Entrants Skipped Duplicate",
+            "type": "integer"
+          },
+          "competitors_created": {
+            "title": "Competitors Created",
+            "type": "integer"
+          },
+          "ratings_created": {
+            "title": "Ratings Created",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "draw_slug",
+          "entrants_created",
+          "entrants_skipped_duplicate",
+          "competitors_created",
+          "ratings_created"
+        ],
+        "title": "OrganiserCsvCommitOut",
+        "type": "object"
+      },
+      "OrganiserCsvCommitIn": {
+        "properties": {
+          "event_key": {
+            "title": "Event Key",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCsvRowCommitIn"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "create_draw_if_missing": {
+            "default": true,
+            "title": "Create Draw If Missing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "event_key",
+          "rows"
+        ],
+        "title": "OrganiserCsvCommitIn",
+        "type": "object"
+      },
+      "OrganiserCsvMemberCommitIn": {
+        "properties": {
+          "competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Id"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          },
+          "raw_name": {
+            "default": "",
+            "title": "Raw Name",
+            "type": "string"
+          }
+        },
+        "title": "OrganiserCsvMemberCommitIn",
+        "type": "object"
+      },
+      "OrganiserCsvRowCommitIn": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCsvMemberCommitIn"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "parsed_team": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parsed Team"
+          },
+          "grade": {
+            "default": "",
+            "title": "Grade",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "skip": {
+            "default": false,
+            "title": "Skip",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "members"
+        ],
+        "title": "OrganiserCsvRowCommitIn",
+        "type": "object"
+      },
+      "OrganiserManualEntryOut": {
+        "properties": {
+          "rating_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Id"
+          },
+          "entrant_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrant Id"
+          },
+          "draw_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draw Slug"
+          },
+          "competitor_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Competitor Ids",
+            "type": "array"
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          }
+        },
+        "required": [
+          "competitor_ids",
+          "display_label",
+          "grade"
+        ],
+        "title": "OrganiserManualEntryOut",
+        "type": "object"
+      },
+      "OrganiserManualEntryIn": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "default": false,
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "draw_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draw Slug"
+          },
+          "add_to_draw": {
+            "default": true,
+            "title": "Add To Draw",
+            "type": "boolean"
+          },
+          "competitor_ids": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Competitor Ids",
+            "type": "array"
+          },
+          "ladder_player_ids": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ladder Player Ids",
+            "type": "array"
+          },
+          "new_players": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OrganiserNewPersonIn"
+            },
+            "title": "New Players",
+            "type": "array"
+          },
+          "grade": {
+            "default": "TBC",
+            "title": "Grade",
+            "type": "string"
+          },
+          "override_reason": {
+            "default": "",
+            "title": "Override Reason",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category"
+        ],
+        "title": "OrganiserManualEntryIn",
+        "type": "object"
+      },
+      "OrganiserNewPersonIn": {
+        "properties": {
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "default": "",
+            "title": "Last Name",
+            "type": "string"
+          },
+          "gender": {
+            "default": "",
+            "title": "Gender",
+            "type": "string"
+          },
+          "club_team_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Team Tier"
+          }
+        },
+        "required": [
+          "first_name"
+        ],
+        "title": "OrganiserNewPersonIn",
+        "type": "object"
+      },
+      "OrganiserPeopleSearchOptionOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Id"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "club_team_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Team Tier"
+          },
+          "gender": {
+            "default": "",
+            "title": "Gender",
+            "type": "string"
+          },
+          "latest_ladder_div": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Ladder Div"
+          }
+        },
+        "required": [
+          "kind",
+          "display_name"
+        ],
+        "title": "OrganiserPeopleSearchOptionOut",
+        "type": "object"
+      },
+      "OrganiserPeopleSearchOut": {
+        "properties": {
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserPeopleSearchOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "title": "OrganiserPeopleSearchOut",
+        "type": "object"
+      },
+      "OrganiserCompetitorCreateIn": {
+        "properties": {
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "default": "",
+            "title": "Last Name",
+            "type": "string"
+          },
+          "gender": {
+            "default": "",
+            "title": "Gender",
+            "type": "string"
+          },
+          "club_team_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Team Tier"
+          },
+          "coach_notes": {
+            "default": "",
+            "title": "Coach Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_name"
+        ],
+        "title": "OrganiserCompetitorCreateIn",
+        "type": "object"
+      },
+      "OrganiserCompetitorUpdateIn": {
+        "properties": {
+          "club_team_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Team Tier"
+          },
+          "clear_club_team_tier": {
+            "default": false,
+            "title": "Clear Club Team Tier",
+            "type": "boolean"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "coach_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coach Notes"
+          }
+        },
+        "title": "OrganiserCompetitorUpdateIn",
+        "type": "object"
+      },
+      "OrganiserEntrantActionOut": {
+        "properties": {
+          "entrant_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrant Id"
+          },
+          "display_label": {
+            "default": "",
+            "title": "Display Label",
+            "type": "string"
+          },
+          "effective_grade": {
+            "default": "",
+            "title": "Effective Grade",
+            "type": "string"
+          },
+          "walkovers_awarded": {
+            "default": 0,
+            "title": "Walkovers Awarded",
+            "type": "integer"
+          },
+          "propagated_match_ids": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Propagated Match Ids",
+            "type": "array"
+          }
+        },
+        "title": "OrganiserEntrantActionOut",
+        "type": "object"
+      },
+      "OrganiserEntrantMemberSlotIn": {
+        "properties": {
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          },
+          "competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Id"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          },
+          "raw_name": {
+            "default": "",
+            "title": "Raw Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot"
+        ],
+        "title": "OrganiserEntrantMemberSlotIn",
+        "type": "object"
+      },
+      "OrganiserEntrantUpdateIn": {
+        "properties": {
+          "members": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OrganiserEntrantMemberSlotIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Members"
+          },
+          "effective_grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Grade"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "clear_seed": {
+            "default": false,
+            "title": "Clear Seed",
+            "type": "boolean"
+          },
+          "also_save_edition_rating": {
+            "default": true,
+            "title": "Also Save Edition Rating",
+            "type": "boolean"
+          },
+          "withdraw_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdraw Mode"
+          }
+        },
+        "title": "OrganiserEntrantUpdateIn",
+        "type": "object"
+      },
+      "OrganiserDrawEntrantOptionOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "effective_grade": {
+            "default": "",
+            "title": "Effective Grade",
+            "type": "string"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "is_bye": {
+            "title": "Is Bye",
+            "type": "boolean"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserEntrantMemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "display_label",
+          "is_bye",
+          "members"
+        ],
+        "title": "OrganiserDrawEntrantOptionOut",
+        "type": "object"
+      },
+      "OrganiserDrawMatchesOut": {
+        "properties": {
+          "draw": {
+            "$ref": "#/components/schemas/OrganiserDrawMetaOut"
+          },
+          "entrants": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserDrawEntrantOptionOut"
+            },
+            "title": "Entrants",
+            "type": "array"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserMatchQueueItemOut"
+            },
+            "title": "Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "draw",
+          "entrants",
+          "matches"
+        ],
+        "title": "OrganiserDrawMatchesOut",
+        "type": "object"
+      },
+      "OrganiserMatchUpdateOut": {
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/OrganiserMatchQueueItemOut"
+          },
+          "score_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Score Warnings",
+            "type": "array"
+          },
+          "propagated_match_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Propagated Match Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "match",
+          "score_warnings",
+          "propagated_match_ids"
+        ],
+        "title": "OrganiserMatchUpdateOut",
+        "type": "object"
+      },
+      "OrganiserMatchUpdateIn": {
+        "properties": {
+          "winner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner Id"
+          },
+          "clear_winner": {
+            "default": false,
+            "title": "Clear Winner",
+            "type": "boolean"
+          },
+          "outcome_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome Type"
+          },
+          "raw_score": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Score"
+          },
+          "played_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Played At"
+          },
+          "clear_played_at": {
+            "default": false,
+            "title": "Clear Played At",
+            "type": "boolean"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "propagate_to_next_round": {
+            "default": true,
+            "title": "Propagate To Next Round",
+            "type": "boolean"
+          }
+        },
+        "title": "OrganiserMatchUpdateIn",
         "type": "object"
       }
     },

@@ -112,6 +112,19 @@ class CompetitionEdition(models.Model):
 
 
 class Competitor(models.Model):
+    class ClubTeamTier(models.IntegerChoices):
+        NON_TEAM = 0, "Non-team / Social"
+        TEAM_1 = 1, "Team 1"
+        TEAM_2 = 2, "Team 2"
+        TEAM_3 = 3, "Team 3"
+        TEAM_4 = 4, "Team 4"
+        TEAM_5 = 5, "Team 5"
+        TEAM_6 = 6, "Team 6"
+
+    class Gender(models.TextChoices):
+        MEN = "men", "Men"
+        WOMEN = "women", "Women"
+
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100, blank=True, default="")
     slug = models.SlugField(max_length=140, unique=True, null=True, blank=True)
@@ -129,6 +142,21 @@ class Competitor(models.Model):
         on_delete=models.SET_NULL,
         related_name="competitors",
     )
+    club_team_tier = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        choices=ClubTeamTier.choices,
+        db_index=True,
+        help_text="Club team tier (1-6), 0 for non-team/social, or blank if unknown.",
+    )
+    gender = models.CharField(
+        max_length=10,
+        choices=Gender.choices,
+        blank=True,
+        default="",
+        db_index=True,
+    )
+    coach_notes = models.TextField(blank=True, default="")
     is_anonymized = models.BooleanField(default=False, db_index=True)
     anonymized_label = models.CharField(max_length=100, default="Former Member")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -376,6 +404,22 @@ class EditionRating(models.Model):
         related_name="mixed_ratings_as_b",
     )
     notes = models.TextField(blank=True, default="")
+    suggested_grade = models.CharField(
+        max_length=10,
+        choices=Grade.choices,
+        blank=True,
+        default="",
+    )
+    override_reason = models.TextField(blank=True, default="")
+    overridden_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="overridden_edition_ratings",
+    )
+    overridden_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["edition", "category", "grade", "id"]

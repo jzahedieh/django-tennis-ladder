@@ -620,6 +620,263 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/organiser/brookside/editions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Organiser Editions */
+        get: operations["competitions_organiser_api_list_organiser_editions"];
+        put?: never;
+        /** Create Organiser Edition */
+        post: operations["competitions_organiser_api_create_organiser_edition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Organiser Edition */
+        patch: operations["competitions_organiser_api_update_organiser_edition"];
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/workspace/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Organiser Workspace */
+        get: operations["competitions_organiser_api_get_organiser_workspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/ratings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upsert Organiser Rating */
+        put: operations["competitions_organiser_api_upsert_organiser_rating"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/ratings/apply-suggestions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bulk Apply Rating Suggestions */
+        post: operations["competitions_organiser_api_bulk_apply_rating_suggestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/ratings/{rating_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Organiser Rating */
+        delete: operations["competitions_organiser_api_delete_organiser_rating"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/entries/csv-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Csv Preview Endpoint */
+        post: operations["competitions_organiser_api_csv_preview_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/entries/csv-commit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Csv Commit Endpoint */
+        post: operations["competitions_organiser_api_csv_commit_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/entries/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Manual Entry Endpoint */
+        post: operations["competitions_organiser_api_add_manual_entry_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/people/search/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Organiser People Search */
+        get: operations["competitions_organiser_api_organiser_people_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/competitors/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Organiser Competitor */
+        post: operations["competitions_organiser_api_create_organiser_competitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/competitors/{competitor_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Organiser Competitor */
+        patch: operations["competitions_organiser_api_update_organiser_competitor"];
+        trace?: never;
+    };
+    "/v1/competitions/organiser/entrants/{entrant_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Organiser Entrant */
+        delete: operations["competitions_organiser_api_delete_organiser_entrant"];
+        options?: never;
+        head?: never;
+        /** Update Organiser Entrant */
+        patch: operations["competitions_organiser_api_update_organiser_entrant"];
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/matches/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Draw Matches For Organiser */
+        get: operations["competitions_organiser_api_list_draw_matches_for_organiser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/matches/{match_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Organiser Match */
+        patch: operations["competitions_organiser_api_update_organiser_match"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2008,6 +2265,8 @@ export interface components {
             is_public: boolean;
             /** Has Handicap Ruleset */
             has_handicap_ruleset: boolean;
+            /** Handicap Ruleset Id */
+            handicap_ruleset_id?: number | null;
             /**
              * Notes
              * @default
@@ -2979,6 +3238,958 @@ export interface components {
             /** Lower */
             lower: number;
         };
+        /** OrganiserEditionHealthOut */
+        OrganiserEditionHealthOut: {
+            /** Id */
+            id: number;
+            /** Competition Slug */
+            competition_slug: string;
+            /** Competition Name */
+            competition_name: string;
+            /** Year */
+            year: number;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Finals Date */
+            finals_date?: string | null;
+            /** Status */
+            status: string;
+            /** Is Public */
+            is_public: boolean;
+            /** Handicap Ruleset Id */
+            handicap_ruleset_id?: number | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Ratings Count */
+            ratings_count: number;
+            /** Draws Count */
+            draws_count: number;
+            /** Tbc Entrants Count */
+            tbc_entrants_count: number;
+            /** Unplayed Matches Count */
+            unplayed_matches_count: number;
+            /** Missing Scores Count */
+            missing_scores_count: number;
+        };
+        /** OrganiserEditionsListOut */
+        OrganiserEditionsListOut: {
+            /** Competition Slug */
+            competition_slug: string;
+            /** Competition Name */
+            competition_name: string;
+            /** Editions */
+            editions: components["schemas"]["OrganiserEditionHealthOut"][];
+            /** Rulesets */
+            rulesets: components["schemas"]["OrganiserRuleSetOptionOut"][];
+        };
+        /** OrganiserRuleSetOptionOut */
+        OrganiserRuleSetOptionOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Year */
+            year: number;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /** OrganiserEditionCreateIn */
+        OrganiserEditionCreateIn: {
+            /** Year */
+            year: number;
+            /** Name */
+            name?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Finals Date */
+            finals_date?: string | null;
+            /**
+             * Status
+             * @default upcoming
+             */
+            status: string;
+            /**
+             * Is Public
+             * @default false
+             */
+            is_public: boolean;
+            /** Handicap Ruleset Id */
+            handicap_ruleset_id?: number | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Competition Slug */
+            competition_slug?: string | null;
+        };
+        /** OrganiserEditionUpdateIn */
+        OrganiserEditionUpdateIn: {
+            /** Name */
+            name?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Is Public */
+            is_public?: boolean | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /** Finals Date */
+            finals_date?: string | null;
+            /** Handicap Ruleset Id */
+            handicap_ruleset_id?: number | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** OrganiserCompetitorOut */
+        OrganiserCompetitorOut: {
+            /** Id */
+            id: number;
+            /**
+             * Slug
+             * @default
+             */
+            slug: string;
+            /** Display Name */
+            display_name: string;
+            /** First Name */
+            first_name: string;
+            /**
+             * Last Name
+             * @default
+             */
+            last_name: string;
+            /** Is Anonymized */
+            is_anonymized: boolean;
+            /** Ladder Player Id */
+            ladder_player_id?: number | null;
+            /** Club Team Tier */
+            club_team_tier?: number | null;
+            /**
+             * Gender
+             * @default
+             */
+            gender: string;
+            /**
+             * Coach Notes
+             * @default
+             */
+            coach_notes: string;
+        };
+        /** OrganiserCompetitorTeamItemOut */
+        OrganiserCompetitorTeamItemOut: {
+            competitor: components["schemas"]["OrganiserCompetitorOut"];
+            /** Ladder Division */
+            ladder_division?: number | null;
+            /** Ladder Season Name */
+            ladder_season_name?: string | null;
+            /** Current Rating */
+            current_rating?: string | null;
+        };
+        /** OrganiserDrawMetaOut */
+        OrganiserDrawMetaOut: {
+            /** Id */
+            id: number;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Gender Category */
+            gender_category: string;
+            /** Is Doubles */
+            is_doubles: boolean;
+            /** Is Plate */
+            is_plate: boolean;
+            /** Draw Format */
+            draw_format: string;
+            /** Draw Size */
+            draw_size?: number | null;
+            /** Entrants Count */
+            entrants_count: number;
+            /** Matches Count */
+            matches_count: number;
+        };
+        /** OrganiserEntrantMemberOut */
+        OrganiserEntrantMemberOut: {
+            /** Slot */
+            slot: number;
+            /** Competitor Id */
+            competitor_id?: number | null;
+            /**
+             * Raw Name
+             * @default
+             */
+            raw_name: string;
+            /**
+             * Display Name
+             * @default
+             */
+            display_name: string;
+            /**
+             * Is Tbc Placeholder
+             * @default false
+             */
+            is_tbc_placeholder: boolean;
+        };
+        /** OrganiserEntrantQueueItemOut */
+        OrganiserEntrantQueueItemOut: {
+            /** Entrant Id */
+            entrant_id: number;
+            /** Draw Id */
+            draw_id: number;
+            /** Draw Slug */
+            draw_slug: string;
+            /** Draw Name */
+            draw_name: string;
+            /** Gender Category */
+            gender_category: string;
+            /** Is Doubles */
+            is_doubles: boolean;
+            /** Is Plate */
+            is_plate: boolean;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Effective Grade
+             * @default
+             */
+            effective_grade: string;
+            /**
+             * Suggested Effective Grade
+             * @default
+             */
+            suggested_effective_grade: string;
+            /** Seed */
+            seed?: number | null;
+            /** Issue Reasons */
+            issue_reasons: string[];
+            /** Members */
+            members: components["schemas"]["OrganiserEntrantMemberOut"][];
+        };
+        /** OrganiserMatchQueueItemOut */
+        OrganiserMatchQueueItemOut: {
+            /** Match Id */
+            match_id: number;
+            /** Draw Id */
+            draw_id: number;
+            /** Draw Slug */
+            draw_slug: string;
+            /** Draw Name */
+            draw_name: string;
+            /** Round Number */
+            round_number: number;
+            /** Round Name */
+            round_name: string;
+            /** Position In Round */
+            position_in_round: number;
+            /** Source Key */
+            source_key: string;
+            /** Entrant A Id */
+            entrant_a_id?: number | null;
+            /** Entrant A Label */
+            entrant_a_label: string;
+            /**
+             * Entrant A Grade
+             * @default
+             */
+            entrant_a_grade: string;
+            /** Entrant B Id */
+            entrant_b_id?: number | null;
+            /** Entrant B Label */
+            entrant_b_label: string;
+            /**
+             * Entrant B Grade
+             * @default
+             */
+            entrant_b_grade: string;
+            /** Winner Id */
+            winner_id?: number | null;
+            /** Outcome Type */
+            outcome_type: string;
+            /**
+             * Raw Score
+             * @default
+             */
+            raw_score: string;
+            /** Sets */
+            sets: components["schemas"]["SetScoreOut"][];
+            /** Played At */
+            played_at?: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Queue Reason */
+            queue_reason: string;
+            /**
+             * Awaiting Feeder
+             * @default false
+             */
+            awaiting_feeder: boolean;
+        };
+        /** OrganiserRatingRowOut */
+        OrganiserRatingRowOut: {
+            /** Row Key */
+            row_key: string;
+            /** Rating Id */
+            rating_id?: number | null;
+            /** Category */
+            category: string;
+            /** Final Grade */
+            final_grade: string;
+            /**
+             * Persisted Suggested Grade
+             * @default
+             */
+            persisted_suggested_grade: string;
+            /** Suggested Grade */
+            suggested_grade: string;
+            /** Suggested Index */
+            suggested_index?: number | null;
+            /** Confidence */
+            confidence: string;
+            /** Is New Player */
+            is_new_player: boolean;
+            /** Woman A Override Indicator */
+            woman_a_override_indicator: boolean;
+            /** Is Overridden */
+            is_overridden: boolean;
+            /** Formula Summary */
+            formula_summary: string;
+            /** Adjustment Hints */
+            adjustment_hints: string[];
+            /**
+             * Override Reason
+             * @default
+             */
+            override_reason: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Overridden By */
+            overridden_by?: string | null;
+            /** Overridden At */
+            overridden_at?: string | null;
+            competitor?: components["schemas"]["OrganiserCompetitorOut"] | null;
+            competitor_a?: components["schemas"]["OrganiserCompetitorOut"] | null;
+            competitor_b?: components["schemas"]["OrganiserCompetitorOut"] | null;
+            /** Display Label */
+            display_label: string;
+            signals: components["schemas"]["RatingSignalsOut"];
+        };
+        /** OrganiserWorkspaceCountsOut */
+        OrganiserWorkspaceCountsOut: {
+            /** Total Ratings Rows */
+            total_ratings_rows: number;
+            /** Rated Count */
+            rated_count: number;
+            /** Overridden Count */
+            overridden_count: number;
+            /** Tbc Or Unrated Entrants */
+            tbc_or_unrated_entrants: number;
+            /** Low Or New Players */
+            low_or_new_players: number;
+            /** Unrecorded Matches */
+            unrecorded_matches: number;
+            /** Missing Score Matches */
+            missing_score_matches: number;
+            /** Missing Club Team */
+            missing_club_team: number;
+        };
+        /** OrganiserWorkspaceOut */
+        OrganiserWorkspaceOut: {
+            edition: components["schemas"]["CompetitionEditionSummaryOut"];
+            handicap_ruleset?: components["schemas"]["HandicapRuleSetDetailOut"] | null;
+            counts: components["schemas"]["OrganiserWorkspaceCountsOut"];
+            /** Ratings Review */
+            ratings_review: components["schemas"]["OrganiserRatingRowOut"][];
+            /** Tbc Entrants */
+            tbc_entrants: components["schemas"]["OrganiserEntrantQueueItemOut"][];
+            /** Matches Queue */
+            matches_queue: components["schemas"]["OrganiserMatchQueueItemOut"][];
+            /** Missing Team Competitors */
+            missing_team_competitors: components["schemas"]["OrganiserCompetitorTeamItemOut"][];
+            /** Draws */
+            draws: components["schemas"]["OrganiserDrawMetaOut"][];
+        };
+        /** RatingSignalsOut */
+        RatingSignalsOut: {
+            /** Ladder Division */
+            ladder_division?: number | null;
+            /** Ladder Season Name */
+            ladder_season_name?: string | null;
+            /**
+             * Ladder Matches Recent
+             * @default 0
+             */
+            ladder_matches_recent: number;
+            /** Ladder Win Rate */
+            ladder_win_rate?: number | null;
+            /** Ladder Div Delta */
+            ladder_div_delta?: number | null;
+            /** Club Team Tier */
+            club_team_tier?: number | null;
+            /** Prior Brookside Grade */
+            prior_brookside_grade?: string | null;
+            /** Prior Brookside Year */
+            prior_brookside_year?: number | null;
+            /** Prior Brookside Finish */
+            prior_brookside_finish?: string | null;
+            /** Prior Champs Finish */
+            prior_champs_finish?: string | null;
+        };
+        /** OrganiserRatingUpsertOut */
+        OrganiserRatingUpsertOut: {
+            /** Rating Id */
+            rating_id: number;
+            /** Category */
+            category: string;
+            /** Final Grade */
+            final_grade: string;
+            /**
+             * Suggested Grade
+             * @default
+             */
+            suggested_grade: string;
+            /**
+             * Override Reason
+             * @default
+             */
+            override_reason: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Overridden By */
+            overridden_by?: string | null;
+            /** Overridden At */
+            overridden_at?: string | null;
+            /**
+             * Updated Entrants Count
+             * @default 0
+             */
+            updated_entrants_count: number;
+        };
+        /** OrganiserRatingUpsertIn */
+        OrganiserRatingUpsertIn: {
+            /** Category */
+            category: string;
+            /** Competitor Id */
+            competitor_id?: number | null;
+            /** Competitor A Id */
+            competitor_a_id?: number | null;
+            /** Competitor B Id */
+            competitor_b_id?: number | null;
+            /** Grade */
+            grade: string;
+            /**
+             * Suggested Grade
+             * @default
+             */
+            suggested_grade: string;
+            /**
+             * Override Reason
+             * @default
+             */
+            override_reason: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Sync Draw Entrants
+             * @default true
+             */
+            sync_draw_entrants: boolean;
+        };
+        /** OrganiserBulkApplyOut */
+        OrganiserBulkApplyOut: {
+            /** Applied Count */
+            applied_count: number;
+            /** Skipped Count */
+            skipped_count: number;
+            /** Updated Entrants Count */
+            updated_entrants_count: number;
+        };
+        /** OrganiserBulkApplyIn */
+        OrganiserBulkApplyIn: {
+            /**
+             * Confidence Levels
+             * @default [
+             *       "high"
+             *     ]
+             */
+            confidence_levels: string[];
+            /**
+             * Overwrite Existing
+             * @default false
+             */
+            overwrite_existing: boolean;
+            /** Categories */
+            categories?: string[] | null;
+        };
+        /** OrganiserCsvCandidateOut */
+        OrganiserCsvCandidateOut: {
+            /** Kind */
+            kind: string;
+            /** Competitor Id */
+            competitor_id?: number | null;
+            /** Ladder Player Id */
+            ladder_player_id?: number | null;
+            /** Display Name */
+            display_name: string;
+            /** Score */
+            score: number;
+            /** Reasons */
+            reasons: string[];
+        };
+        /** OrganiserCsvMemberPreviewOut */
+        OrganiserCsvMemberPreviewOut: {
+            /** Raw Name */
+            raw_name: string;
+            /**
+             * Email
+             * @default
+             */
+            email: string;
+            /** Status */
+            status: string;
+            /** Match Method */
+            match_method?: string | null;
+            /** Competitor Id */
+            competitor_id?: number | null;
+            /** Ladder Player Id */
+            ladder_player_id?: number | null;
+            /** Matched Display Name */
+            matched_display_name?: string | null;
+            /** Candidates */
+            candidates: components["schemas"]["OrganiserCsvCandidateOut"][];
+        };
+        /** OrganiserCsvPreviewOut */
+        OrganiserCsvPreviewOut: {
+            /** Event Key */
+            event_key: string;
+            /** Headers */
+            headers: string[];
+            /** Detected Mapping */
+            detected_mapping: {
+                [key: string]: string | null;
+            };
+            /** Rows */
+            rows: components["schemas"]["OrganiserCsvRowPreviewOut"][];
+            /** Total Rows */
+            total_rows: number;
+            /** Matched Ready */
+            matched_ready: number;
+            /** Needs Review */
+            needs_review: number;
+            /** Duplicates */
+            duplicates: number;
+        };
+        /** OrganiserCsvRowPreviewOut */
+        OrganiserCsvRowPreviewOut: {
+            /** Row Index */
+            row_index: number;
+            /** Raw Display */
+            raw_display: string;
+            /** Members */
+            members: components["schemas"]["OrganiserCsvMemberPreviewOut"][];
+            /** Already In Draw */
+            already_in_draw: boolean;
+            /**
+             * Existing Grade
+             * @default
+             */
+            existing_grade: string;
+            /** Parsed Team */
+            parsed_team?: number | null;
+            /**
+             * Parsed Grade
+             * @default
+             */
+            parsed_grade: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** OrganiserCsvMappingIn */
+        OrganiserCsvMappingIn: {
+            /** Name Col */
+            name_col?: string | null;
+            /** First Name Col */
+            first_name_col?: string | null;
+            /** Last Name Col */
+            last_name_col?: string | null;
+            /** Partner Name Col */
+            partner_name_col?: string | null;
+            /** Partner First Col */
+            partner_first_col?: string | null;
+            /** Partner Last Col */
+            partner_last_col?: string | null;
+            /** Email Col */
+            email_col?: string | null;
+            /** Partner Email Col */
+            partner_email_col?: string | null;
+            /** Team Col */
+            team_col?: string | null;
+            /** Grade Col */
+            grade_col?: string | null;
+            /** Notes Col */
+            notes_col?: string | null;
+        };
+        /** OrganiserCsvPreviewIn */
+        OrganiserCsvPreviewIn: {
+            /** Event Key */
+            event_key: string;
+            /** Csv Text */
+            csv_text: string;
+            mapping?: components["schemas"]["OrganiserCsvMappingIn"] | null;
+        };
+        /** OrganiserCsvCommitOut */
+        OrganiserCsvCommitOut: {
+            /** Draw Slug */
+            draw_slug: string;
+            /** Entrants Created */
+            entrants_created: number;
+            /** Entrants Skipped Duplicate */
+            entrants_skipped_duplicate: number;
+            /** Competitors Created */
+            competitors_created: number;
+            /** Ratings Created */
+            ratings_created: number;
+        };
+        /** OrganiserCsvCommitIn */
+        OrganiserCsvCommitIn: {
+            /** Event Key */
+            event_key: string;
+            /** Rows */
+            rows: components["schemas"]["OrganiserCsvRowCommitIn"][];
+            /**
+             * Create Draw If Missing
+             * @default true
+             */
+            create_draw_if_missing: boolean;
+        };
+        /** OrganiserCsvMemberCommitIn */
+        OrganiserCsvMemberCommitIn: {
+            /** Competitor Id */
+            competitor_id?: number | null;
+            /** Ladder Player Id */
+            ladder_player_id?: number | null;
+            /**
+             * Raw Name
+             * @default
+             */
+            raw_name: string;
+        };
+        /** OrganiserCsvRowCommitIn */
+        OrganiserCsvRowCommitIn: {
+            /** Members */
+            members: components["schemas"]["OrganiserCsvMemberCommitIn"][];
+            /** Parsed Team */
+            parsed_team?: number | null;
+            /**
+             * Grade
+             * @default
+             */
+            grade: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Skip
+             * @default false
+             */
+            skip: boolean;
+        };
+        /** OrganiserManualEntryOut */
+        OrganiserManualEntryOut: {
+            /** Rating Id */
+            rating_id?: number | null;
+            /** Entrant Id */
+            entrant_id?: number | null;
+            /** Draw Slug */
+            draw_slug?: string | null;
+            /** Competitor Ids */
+            competitor_ids: number[];
+            /** Display Label */
+            display_label: string;
+            /** Grade */
+            grade: string;
+        };
+        /** OrganiserManualEntryIn */
+        OrganiserManualEntryIn: {
+            /** Category */
+            category: string;
+            /**
+             * Is Doubles
+             * @default false
+             */
+            is_doubles: boolean;
+            /** Draw Slug */
+            draw_slug?: string | null;
+            /**
+             * Add To Draw
+             * @default true
+             */
+            add_to_draw: boolean;
+            /**
+             * Competitor Ids
+             * @default []
+             */
+            competitor_ids: number[];
+            /**
+             * Ladder Player Ids
+             * @default []
+             */
+            ladder_player_ids: number[];
+            /**
+             * New Players
+             * @default []
+             */
+            new_players: components["schemas"]["OrganiserNewPersonIn"][];
+            /**
+             * Grade
+             * @default TBC
+             */
+            grade: string;
+            /**
+             * Override Reason
+             * @default
+             */
+            override_reason: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /** OrganiserNewPersonIn */
+        OrganiserNewPersonIn: {
+            /** First Name */
+            first_name: string;
+            /**
+             * Last Name
+             * @default
+             */
+            last_name: string;
+            /**
+             * Gender
+             * @default
+             */
+            gender: string;
+            /** Club Team Tier */
+            club_team_tier?: number | null;
+        };
+        /** OrganiserPeopleSearchOptionOut */
+        OrganiserPeopleSearchOptionOut: {
+            /** Kind */
+            kind: string;
+            /** Competitor Id */
+            competitor_id?: number | null;
+            /** Ladder Player Id */
+            ladder_player_id?: number | null;
+            /** Display Name */
+            display_name: string;
+            /** Club Team Tier */
+            club_team_tier?: number | null;
+            /**
+             * Gender
+             * @default
+             */
+            gender: string;
+            /** Latest Ladder Div */
+            latest_ladder_div?: number | null;
+        };
+        /** OrganiserPeopleSearchOut */
+        OrganiserPeopleSearchOut: {
+            /** Options */
+            options: components["schemas"]["OrganiserPeopleSearchOptionOut"][];
+        };
+        /** OrganiserCompetitorCreateIn */
+        OrganiserCompetitorCreateIn: {
+            /** First Name */
+            first_name: string;
+            /**
+             * Last Name
+             * @default
+             */
+            last_name: string;
+            /**
+             * Gender
+             * @default
+             */
+            gender: string;
+            /** Club Team Tier */
+            club_team_tier?: number | null;
+            /**
+             * Coach Notes
+             * @default
+             */
+            coach_notes: string;
+        };
+        /** OrganiserCompetitorUpdateIn */
+        OrganiserCompetitorUpdateIn: {
+            /** Club Team Tier */
+            club_team_tier?: number | null;
+            /**
+             * Clear Club Team Tier
+             * @default false
+             */
+            clear_club_team_tier: boolean;
+            /** Gender */
+            gender?: string | null;
+            /** Coach Notes */
+            coach_notes?: string | null;
+        };
+        /** OrganiserEntrantActionOut */
+        OrganiserEntrantActionOut: {
+            /** Entrant Id */
+            entrant_id?: number | null;
+            /**
+             * Display Label
+             * @default
+             */
+            display_label: string;
+            /**
+             * Effective Grade
+             * @default
+             */
+            effective_grade: string;
+            /**
+             * Walkovers Awarded
+             * @default 0
+             */
+            walkovers_awarded: number;
+            /**
+             * Propagated Match Ids
+             * @default []
+             */
+            propagated_match_ids: number[];
+        };
+        /** OrganiserEntrantMemberSlotIn */
+        OrganiserEntrantMemberSlotIn: {
+            /** Slot */
+            slot: number;
+            /** Competitor Id */
+            competitor_id?: number | null;
+            /** Ladder Player Id */
+            ladder_player_id?: number | null;
+            /**
+             * Raw Name
+             * @default
+             */
+            raw_name: string;
+        };
+        /** OrganiserEntrantUpdateIn */
+        OrganiserEntrantUpdateIn: {
+            /** Members */
+            members?: components["schemas"]["OrganiserEntrantMemberSlotIn"][] | null;
+            /** Effective Grade */
+            effective_grade?: string | null;
+            /** Seed */
+            seed?: number | null;
+            /**
+             * Clear Seed
+             * @default false
+             */
+            clear_seed: boolean;
+            /**
+             * Also Save Edition Rating
+             * @default true
+             */
+            also_save_edition_rating: boolean;
+            /** Withdraw Mode */
+            withdraw_mode?: string | null;
+        };
+        /** OrganiserDrawEntrantOptionOut */
+        OrganiserDrawEntrantOptionOut: {
+            /** Id */
+            id: number;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Effective Grade
+             * @default
+             */
+            effective_grade: string;
+            /** Seed */
+            seed?: number | null;
+            /** Is Bye */
+            is_bye: boolean;
+            /** Members */
+            members: components["schemas"]["OrganiserEntrantMemberOut"][];
+        };
+        /** OrganiserDrawMatchesOut */
+        OrganiserDrawMatchesOut: {
+            draw: components["schemas"]["OrganiserDrawMetaOut"];
+            /** Entrants */
+            entrants: components["schemas"]["OrganiserDrawEntrantOptionOut"][];
+            /** Matches */
+            matches: components["schemas"]["OrganiserMatchQueueItemOut"][];
+        };
+        /** OrganiserMatchUpdateOut */
+        OrganiserMatchUpdateOut: {
+            match: components["schemas"]["OrganiserMatchQueueItemOut"];
+            /** Score Warnings */
+            score_warnings: string[];
+            /** Propagated Match Ids */
+            propagated_match_ids: number[];
+        };
+        /** OrganiserMatchUpdateIn */
+        OrganiserMatchUpdateIn: {
+            /** Winner Id */
+            winner_id?: number | null;
+            /**
+             * Clear Winner
+             * @default false
+             */
+            clear_winner: boolean;
+            /** Outcome Type */
+            outcome_type?: string | null;
+            /** Raw Score */
+            raw_score?: string | null;
+            /** Played At */
+            played_at?: string | null;
+            /**
+             * Clear Played At
+             * @default false
+             */
+            clear_played_at: boolean;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Propagate To Next Round
+             * @default true
+             */
+            propagate_to_next_round: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -3927,6 +5138,447 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HandicapCalcOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_list_organiser_editions: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserEditionsListOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_create_organiser_edition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserEditionCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    competitions_organiser_api_update_organiser_edition: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserEditionUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    competitions_organiser_api_get_organiser_workspace: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserWorkspaceOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_upsert_organiser_rating: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserRatingUpsertIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserRatingUpsertOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_bulk_apply_rating_suggestions: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserBulkApplyIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserBulkApplyOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_delete_organiser_rating: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+                rating_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    competitions_organiser_api_csv_preview_endpoint: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserCsvPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserCsvPreviewOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_csv_commit_endpoint: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserCsvCommitIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserCsvCommitOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_add_manual_entry_endpoint: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserManualEntryIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserManualEntryOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_organiser_people_search: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserPeopleSearchOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_create_organiser_competitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserCompetitorCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserCompetitorOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_update_organiser_competitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competitor_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserCompetitorUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserCompetitorOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_delete_organiser_entrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entrant_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserEntrantActionOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_update_organiser_entrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entrant_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserEntrantUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserEntrantActionOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_list_draw_matches_for_organiser: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserDrawMatchesOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_update_organiser_match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserMatchUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserMatchUpdateOut"];
                 };
             };
         };
