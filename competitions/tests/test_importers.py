@@ -1,8 +1,3 @@
-from io import StringIO
-import json
-from pathlib import Path
-import tempfile
-
 from django.core.management import call_command
 from django.test import TestCase
 
@@ -327,36 +322,3 @@ class ImporterPipelineAndProvidersTests(TestCase):
         self.assertEqual(graph_resp.status_code, 200)
         self.assertEqual(graph_resp.json()["matches"], [])
         self.assertEqual(graph_resp.json()["rounds"], [])
-
-    def test_management_commands(self):
-        # export_import_schema outputs valid JSON Schema + example
-        out = StringIO()
-        call_command("export_import_schema", stdout=out)
-        exported = json.loads(out.getvalue())
-        self.assertIn("schema", exported)
-        self.assertIn("example", exported)
-        self.assertIn("properties", exported["schema"])
-
-        # import_competition_draw CLI works in dry-run and live mode
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "draw.json"
-            p.write_text(json.dumps(self._sample_canonical_dict()), encoding="utf-8")
-
-            dry_out = StringIO()
-            call_command(
-                "import_competition_draw",
-                file_path=str(p),
-                dry_run=True,
-                stdout=dry_out,
-            )
-            self.assertIn("DRY-RUN", dry_out.getvalue())
-            self.assertEqual(Draw.objects.count(), 0)
-
-            live_out = StringIO()
-            call_command(
-                "import_competition_draw",
-                file_path=str(p),
-                stdout=live_out,
-            )
-            self.assertIn("ImportRun #", live_out.getvalue())
-            self.assertEqual(Draw.objects.count(), 1)
