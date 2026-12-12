@@ -102,6 +102,11 @@ from competitions.services.plate_builder import (
     generate_plate_draw,
     preview_plate_candidates,
 )
+from competitions.services.notifications import (
+    capture_match_notification_context,
+    notify_draws_published,
+    notify_tournament_match_decided,
+)
 
 organiser_router = Router(auth=JWTAuth())
 
@@ -403,6 +408,8 @@ def update_organiser_edition(
 ):
     require_brookside_organiser(request)
     edition = _get_handicap_edition(year, competition_slug=competition_slug)
+    was_public = bool(edition.is_public)
+    prev_status = edition.status
     fields = body.model_fields_set
     updated_fields: list[str] = []
 
@@ -449,6 +456,8 @@ def update_organiser_edition(
 
     if updated_fields:
         edition.save(update_fields=[*updated_fields, "updated_at"])
+        if edition.is_public and (not was_public or prev_status != edition.status):
+            notify_draws_published(edition)
 
     return _serialize_edition_summary_dict(edition)
 
@@ -1519,6 +1528,7 @@ def update_organiser_match(request, match_id: int, body: OrganiserMatchUpdateIn)
         pk=match_id,
     )
     _require_handicap_or_staff(actor, match_obj.draw.edition.competition)
+    notif_ctx = capture_match_notification_context(match_obj)
     fields = body.model_fields_set
 
     if body.clear_winner:
@@ -1598,6 +1608,12 @@ def update_organiser_match(request, match_id: int, body: OrganiserMatchUpdateIn)
         match_obj.save()
         propagated_ids = (
             propagate_match_winner(match_obj) if body.propagate_to_next_round else []
+        )
+        notify_tournament_match_decided(
+            match_obj,
+            prev_winner_id=notif_ctx["prev_winner_id"],
+            actor_user_id=getattr(actor, "id", None),
+            pending_plate_entrant_ids=notif_ctx["pending_plate_entrant_ids"],
         )
 
     match_obj = (

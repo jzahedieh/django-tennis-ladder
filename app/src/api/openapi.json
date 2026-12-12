@@ -404,6 +404,50 @@
         ]
       }
     },
+    "/v1/account/devices/test-push/": {
+      "post": {
+        "operationId": "api_routers_account_send_test_push",
+        "summary": "Send Test Push",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Account"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DeviceTestPushIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": false
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
     "/v1/account/deletion-request/": {
       "get": {
         "operationId": "api_routers_account_get_deletion_request_status",
@@ -3672,6 +3716,23 @@
           "expo_push_token"
         ],
         "title": "DeviceTokenDeleteIn",
+        "type": "object"
+      },
+      "DeviceTestPushIn": {
+        "properties": {
+          "expo_push_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expo Push Token"
+          }
+        },
+        "title": "DeviceTestPushIn",
         "type": "object"
       },
       "AccountDeletionStatusOut": {

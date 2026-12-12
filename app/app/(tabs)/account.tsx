@@ -5,10 +5,12 @@ import { useRouter } from "expo-router";
 import * as Updates from "expo-updates";
 import React, { useEffect, useState } from "react";
 import {
+  AppState,
   Linking,
   Platform,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -44,7 +46,8 @@ import {
   disablePushNotificationsAsync,
   enablePushNotificationsAsync,
   getNotificationStateAsync,
-  sendLocalTestNotificationAsync,
+  sendTestNotificationAsync,
+  syncPushNotificationsForSessionAsync,
 } from "../../src/notifications/pushNotifications";
 import { colors, radii, spacing } from "../../src/theme/tokens";
 
@@ -301,11 +304,14 @@ export default function AccountScreen() {
         )}
 
         <Text style={styles.subHeading}>
-          Active Email Subscriptions ({data.subscriptions.length})
+          Active Division Subscriptions ({data.subscriptions.length})
+        </Text>
+        <Text style={styles.subCaption}>
+          Subscribed divisions send email digests and push alerts when scores are entered.
         </Text>
         {data.subscriptions.length === 0 ? (
           <Text style={styles.mutedText}>
-            No active email subscriptions for open ladders.
+            No active subscriptions for open ladders.
           </Text>
         ) : (
           data.subscriptions.map((s) => (
@@ -388,7 +394,7 @@ export default function AccountScreen() {
   );
 }
 
-/** Opt-in push notification registration and local test alert controls for native builds. */
+/** Push notification preference toggle and test push alert controls for native builds. */
 function PushNotificationsCard() {
   const [notifState, setNotifState] = useState<NotificationState | null>(null);
   const [busyAction, setBusyAction] = useState<"toggle" | "test" | null>(null);
@@ -400,13 +406,32 @@ function PushNotificationsCard() {
   useEffect(() => {
     if (Platform.OS === "web") return;
     let active = true;
-    void getNotificationStateAsync().then((state) => {
-      if (active) {
-        setNotifState(state);
+    const loadState = async () => {
+      const state = await getNotificationStateAsync();
+      if (!active) return;
+      if (
+        !state.optedOut &&
+        state.permissionStatus === "granted" &&
+        state.isPhysicalDevice &&
+        !state.registeredToken
+      ) {
+        const synced = await syncPushNotificationsForSessionAsync();
+        if (active) {
+          setNotifState(synced);
+        }
+        return;
+      }
+      setNotifState(state);
+    };
+    void loadState();
+    const sub = AppState.addEventListener("change", (nextAppState) => {
+      if (nextAppState === "active") {
+        void loadState();
       }
     });
     return () => {
       active = false;
+      sub.remove();
     };
   }, []);
 
@@ -417,15 +442,22 @@ function PushNotificationsCard() {
   const permissionStatus = notifState?.permissionStatus ?? "undetermined";
   const canAskAgain = notifState?.canAskAgain ?? true;
   const registeredToken = notifState?.registeredToken ?? null;
+  const optedOut = notifState?.optedOut ?? false;
+  const isPhysicalDevice = notifState?.isPhysicalDevice ?? true;
   const isBlocked = permissionStatus === "denied" && !canAskAgain;
+  const isEnabled =
+    !optedOut &&
+    (Boolean(registeredToken) ||
+      (permissionStatus === "granted" && !isPhysicalDevice));
 
-  const badge = registeredToken
-    ? ({ label: "Enabled", variant: "green" } as const)
-    : permissionStatus === "granted"
-    ? ({ label: "Local Only", variant: "blue" } as const)
-    : isBlocked
-    ? ({ label: "Blocked", variant: "danger" } as const)
-    : ({ label: "Off", variant: "neutral" } as const);
+  const badge =
+    Boolean(registeredToken) && !optedOut
+      ? ({ label: "On", variant: "green" } as const)
+      : isEnabled && !registeredToken
+      ? ({ label: "Local Only", variant: "blue" } as const)
+      : isBlocked
+      ? ({ label: "Blocked", variant: "danger" } as const)
+      : ({ label: "Off", variant: "neutral" } as const);
 
   async function refreshState() {
     const fresh = await getNotificationStateAsync();
@@ -486,7 +518,7 @@ function PushNotificationsCard() {
     setBusyAction("test");
     setStatus(null);
     try {
-      const res = await sendLocalTestNotificationAsync();
+      const res = await sendTestNotificationAsync();
       await refreshState();
       setStatus({
         tone: res.sent ? "ok" : "err",
@@ -509,24 +541,32 @@ function PushNotificationsCard() {
     <Card>
       <SectionHeader
         title="Push Notifications"
-        subtitle="Opt in to receive match and club updates on this device"
         right={<Badge label={badge.label} variant={badge.variant} />}
       />
 
-      {registeredToken ? (
-        <View style={styles.tokenBox}>
-          <Text style={styles.tokenLabel}>Expo Push Token</Text>
-          <Text selectable style={styles.tokenValue}>
-            {registeredToken}
+      <View style={styles.notifToggleRow}>
+        <View style={styles.notifToggleTextCol}>
+          <Text style={styles.notifToggleTitle}>Allow notifications</Text>
+          <Text style={styles.notifToggleSub}>
+            Ladder results for subscribed divisions and tournament draw &amp; match updates.
           </Text>
         </View>
-      ) : (
-        <Text style={styles.mutedText}>
-          {isBlocked
-            ? "Notifications are currently disabled in system settings."
-            : "Enable push notifications to register this device for alerts."}
+        <Switch
+          value={isEnabled}
+          disabled={busyAction !== null || isBlocked}
+          onValueChange={(next) => {
+            void (next ? handleEnable() : handleDisable());
+          }}
+          trackColor={{ false: colors.borderStrong, true: colors.courtGreen }}
+          thumbColor={colors.white}
+        />
+      </View>
+
+      {isBlocked ? (
+        <Text style={styles.notifBlockedText}>
+          Notifications are currently disabled in system settings. Enable them in Settings to receive match and draw alerts.
         </Text>
-      )}
+      ) : null}
 
       {status ? (
         <Text
@@ -542,16 +582,7 @@ function PushNotificationsCard() {
       ) : null}
 
       <View style={styles.notifActions}>
-        {registeredToken ? (
-          <Button
-            label="Disable Push Notifications"
-            variant="outline"
-            size="sm"
-            loading={busyAction === "toggle"}
-            disabled={busyAction !== null}
-            onPress={() => void handleDisable()}
-          />
-        ) : isBlocked ? (
+        {isBlocked ? (
           <Button
             label="Open Device Settings"
             variant="secondary"
@@ -559,22 +590,13 @@ function PushNotificationsCard() {
             disabled={busyAction !== null}
             onPress={() => void Linking.openSettings()}
           />
-        ) : (
-          <Button
-            label="Enable Push Notifications"
-            variant="primary"
-            size="sm"
-            loading={busyAction === "toggle"}
-            disabled={busyAction !== null}
-            onPress={() => void handleEnable()}
-          />
-        )}
+        ) : null}
         <Button
           label="Send Test Notification"
           variant="outline"
           size="sm"
           loading={busyAction === "test"}
-          disabled={busyAction !== null}
+          disabled={!isEnabled || busyAction !== null}
           onPress={() => void handleSendTest()}
         />
       </View>
@@ -851,6 +873,12 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.textSecondary,
     marginTop: spacing.sm,
+    marginBottom: 2,
+  },
+  subCaption: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textMuted,
     marginBottom: spacing.xs,
   },
   subRow: {
@@ -905,30 +933,34 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.md,
   },
-  tokenBox: {
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    padding: spacing.sm,
+  notifToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
   },
-  tokenLabel: {
-    fontSize: 11,
+  notifToggleTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  notifToggleTitle: {
+    fontSize: 15,
     fontWeight: "700",
-    color: colors.textMuted,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    color: colors.text,
   },
-  tokenValue: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.textSecondary,
-    fontFamily: Platform.select({
-      ios: "Menlo",
-      android: "monospace",
-      default: "monospace",
-    }),
+  notifToggleSub: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textMuted,
     marginTop: 2,
+    lineHeight: 18,
+  },
+  notifBlockedText: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.danger,
+    marginTop: spacing.sm,
+    lineHeight: 18,
   },
   legalList: {
     gap: 2,

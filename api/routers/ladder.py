@@ -360,7 +360,7 @@ def toggle_division_subscription(
         existing.delete()
         return {
             "subscribed": False,
-            "detail": "Unsubscribed from email notifications.",
+            "detail": "Unsubscribed from division notifications.",
         }
 
     LadderSubscription.objects.create(
@@ -370,7 +370,7 @@ def toggle_division_subscription(
     )
     return {
         "subscribed": True,
-        "detail": "Subscribed to email notifications.",
+        "detail": "Subscribed to division notifications.",
     }
 
 

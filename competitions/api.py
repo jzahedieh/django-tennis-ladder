@@ -63,6 +63,7 @@ from competitions.services.identities import (
     IdentitiesManifestIn,
     apply_identities_manifest,
 )
+from competitions.services.notifications import notify_draws_published
 from competitions.services.profiles import build_competitor_profile_for_request
 from competitions.services.stats import CompetitionStatsService
 
@@ -325,6 +326,8 @@ def admin_update_edition(
         competition__slug=slug,
         year=year,
     )
+    was_public = bool(edition.is_public)
+    prev_status = edition.status
     updated_fields: list[str] = []
     if body.is_public is not None:
         edition.is_public = body.is_public
@@ -342,6 +345,8 @@ def admin_update_edition(
         updated_fields.append("notes")
     if updated_fields:
         edition.save(update_fields=[*updated_fields, "updated_at"])
+        if edition.is_public and (not was_public or prev_status != edition.status):
+            notify_draws_published(edition)
     return _serialize_edition_summary(edition)
 
 

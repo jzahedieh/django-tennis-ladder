@@ -40,6 +40,10 @@ from competitions.services.brookside_2026_tables import (
     get_brookside_2026_tables,
 )
 from competitions.services.handicap import combine_doubles_grade
+from competitions.services.notifications import (
+    notify_draws_published,
+    notify_tournament_match_decided,
+)
 from ladder.models import Player as LadderPlayer
 
 
@@ -497,6 +501,20 @@ def run_import(
             )
             import_run.edition = edition
 
+            existing_draws_notified = {
+                d_slug: bool(pub_at)
+                for d_slug, pub_at in Draw.objects.filter(
+                    edition=edition
+                ).values_list("slug", "published_notified_at")
+            }
+            existing_match_winners = {
+                (d_slug, src_key): w_id
+                for d_slug, src_key, w_id in TournamentMatch.objects.filter(
+                    draw__edition=edition
+                ).values_list("draw__slug", "source_key", "winner_id")
+            }
+            imported_matches_by_draw_slug: dict[str, list[TournamentMatch]] = {}
+
             resolver = _IdentityResolver(
                 import_run=import_run,
                 alias_source=_provider_to_alias_source(provider_name),
@@ -889,6 +907,30 @@ def run_import(
                     draw_updates.append("runner_up_entrant")
                 if draw_updates:
                     draw.save(update_fields=draw_updates)
+
+                imported_matches_by_draw_slug[draw.slug] = list(
+                    matches_by_key.values()
+                )
+
+            if not dry_run:
+                notify_draws_published(edition)
+                for d_slug, draw_matches in imported_matches_by_draw_slug.items():
+                    if not existing_draws_notified.get(d_slug, False):
+                        continue
+                    for match_obj in draw_matches:
+                        prev_w = existing_match_winners.get(
+                            (d_slug, match_obj.source_key)
+                        )
+                        if (
+                            match_obj.winner_id is not None
+                            and match_obj.outcome_type
+                            != TournamentMatch.OutcomeType.BYE
+                            and match_obj.winner_id != prev_w
+                        ):
+                            notify_tournament_match_decided(
+                                match_obj,
+                                prev_winner_id=prev_w,
+                            )
 
             stats.update(resolver.stats)
             import_run.status = ImportRun.Status.SUCCEEDED
