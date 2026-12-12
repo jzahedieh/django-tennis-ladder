@@ -631,6 +631,7 @@ def preview_csv_entries(
     collected_lp_ids: set[int] = set()
     in_csv_gender_by_comp: dict[int, str] = {}
     in_csv_gender_by_lp: dict[int, str] = {}
+    in_csv_gender_by_person_key: dict[str, str] = {}
 
     for idx, row in enumerate(reader, start=1):
         event_col_name = effective_mapping.get("event_col")
@@ -685,8 +686,22 @@ def preview_csv_entries(
             if m["ladder_player_id"]:
                 collected_lp_ids.add(m["ladder_player_id"])
 
+        if len(matched_members) == 1:
+            m0 = matched_members[0]
+            if m0["competitor_id"]:
+                person_key = f"comp:{m0['competitor_id']}"
+            elif m0["ladder_player_id"]:
+                person_key = f"lp:{m0['ladder_player_id']}"
+            else:
+                n_raw = normalize_name(m0["raw_name"])
+                em_raw = (m0["email"] or "").strip().lower()
+                person_key = f"raw:{n_raw}:{em_raw}" if em_raw else f"raw:{n_raw}"
+        else:
+            person_key = f"row:{idx}"
+
         if row_meta and row_meta["gender_category"] in {"men", "women"}:
             g = row_meta["gender_category"]
+            in_csv_gender_by_person_key.setdefault(person_key, g)
             for m in matched_members:
                 if m["competitor_id"]:
                     in_csv_gender_by_comp.setdefault(m["competitor_id"], g)
@@ -720,6 +735,7 @@ def preview_csv_entries(
         staged_rows.append(
             {
                 "row_index": idx,
+                "person_key": person_key,
                 "event_key": row_event_key,
                 "event_label": row_meta["name"] if row_meta else (raw_event_title or "Unmapped"),
                 "raw_display": " & ".join(m["raw_name"] for m in matched_members),
@@ -811,9 +827,15 @@ def preview_csv_entries(
                 if row_meta["gender_category"] in {"men", "women"}:
                     indiv_cat = row_meta["gender_category"]
                 elif cid:
-                    indiv_cat = genders.get(cid, "")
+                    indiv_cat = genders.get(cid, "") or in_csv_gender_by_person_key.get(
+                        item["person_key"], ""
+                    )
                 elif lp_id:
-                    indiv_cat = in_csv_gender_by_lp.get(lp_id, "")
+                    indiv_cat = in_csv_gender_by_lp.get(
+                        lp_id, ""
+                    ) or in_csv_gender_by_person_key.get(item["person_key"], "")
+                else:
+                    indiv_cat = in_csv_gender_by_person_key.get(item["person_key"], "")
 
                 if indiv_cat in {"men", "women"}:
                     if cid:
@@ -875,6 +897,17 @@ def preview_csv_entries(
                         else "Unresolved rating"
                     )
 
+        item["inferred_gender"] = (
+            row_meta["gender_category"]
+            if (row_meta is not None and row_meta["gender_category"] in {"men", "women"})
+            else (
+                genders.get(matched_members[0].get("competitor_id") or -1, "")
+                or in_csv_gender_by_lp.get(matched_members[0].get("ladder_player_id") or -1, "")
+                or in_csv_gender_by_person_key.get(item["person_key"], "")
+                if len(matched_members) == 1
+                else ""
+            )
+        )
         item["existing_grade"] = existing_grade
         item["prior_grade"] = prior_grade
         item["prior_year"] = prior_year
@@ -1090,6 +1123,7 @@ def commit_csv_entries(
         ratings_created = 0
         ratings_auto_assigned = 0
         touched_comps_by_id: dict[int, Competitor] = {}
+        created_by_norm: dict[str, Competitor] = {}
         touched_mixed_pairs: list[tuple[int, int]] = []
         in_csv_gender: dict[int, str] = {}
         single_rating_objs: dict[tuple[str, int], EditionRating] = {}
@@ -1130,19 +1164,35 @@ def commit_csv_entries(
             team_tier = row.get("parsed_team")
             resolved_comps: list[Competitor] = []
             for m_spec in member_specs:
+                cid_in = m_spec.get("competitor_id")
+                lp_id_in = m_spec.get("ladder_player_id")
+                raw_name_in = m_spec.get("raw_name", "")
+                explicit_m_gender = (m_spec.get("gender") or "").strip().lower()
+                eff_gender = (
+                    explicit_m_gender
+                    if explicit_m_gender in {"men", "women"}
+                    else member_gender
+                )
+                if cid_in is None and lp_id_in is None:
+                    norm_in = normalize_name(normalize_csv_person_name(raw_name_in))
+                    reused = created_by_norm.get(norm_in) if norm_in else None
+                    if reused is not None:
+                        cid_in = reused.id
                 comp, created_new = resolve_or_create_competitor(
-                    competitor_id=m_spec.get("competitor_id"),
-                    ladder_player_id=m_spec.get("ladder_player_id"),
-                    raw_name=m_spec.get("raw_name", ""),
-                    gender=member_gender,
+                    competitor_id=cid_in,
+                    ladder_player_id=lp_id_in,
+                    raw_name=raw_name_in,
+                    gender=eff_gender,
                     club_team_tier=team_tier if len(member_specs) == 1 else None,
                 )
                 if created_new:
                     competitors_created += 1
+                    if cid_in is None and lp_id_in is None and comp.normalized_full_name:
+                        created_by_norm[comp.normalized_full_name] = comp
                 resolved_comps.append(comp)
                 touched_comps_by_id[comp.id] = comp
-                if member_gender in {"men", "women"}:
-                    in_csv_gender.setdefault(comp.id, member_gender)
+                if eff_gender in {"men", "women"}:
+                    in_csv_gender.setdefault(comp.id, eff_gender)
 
             if len(resolved_comps) == 2 and resolved_comps[0].id == resolved_comps[1].id:
                 raise ValueError(

@@ -1164,6 +1164,22 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
                                 ),
                                 "display_name": format_member_name(m, authenticated=True),
                                 "is_tbc_placeholder": is_tbc_competitor(m.competitor),
+                                "gender": (
+                                    genders.get(m.competitor_id, "")
+                                    if m.competitor_id
+                                    else ""
+                                ),
+                                "individual_grade": (
+                                    rating_grade_by_single.get(
+                                        (genders.get(m.competitor_id, ""), m.competitor_id),
+                                        TBC_GRADE,
+                                    )
+                                    if (
+                                        m.competitor_id
+                                        and genders.get(m.competitor_id, "") in {"men", "women"}
+                                    )
+                                    else ""
+                                ),
                             }
                             for m in members
                         ],
@@ -1237,15 +1253,15 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
         )
     )
 
-    # Missing Club Team queue (Women prioritized first)
-    gender_sort = {"women": 0, "men": 1, "": 2}
+    # Missing Club Team or Gender queue (Women / unknown gender prioritized first)
+    gender_sort = {"": 0, "women": 1, "men": 2}
     missing_team_competitors: list[dict] = []
     for cid, comp in competitors_by_id.items():
         if comp.is_anonymized or is_tbc_competitor(comp):
             continue
-        if comp.club_team_tier is not None:
-            continue
         inferred_g = genders.get(cid, "")
+        if comp.club_team_tier is not None and inferred_g:
+            continue
         lsig = ladder_signals.get(cid, {})
         missing_team_competitors.append(
             {

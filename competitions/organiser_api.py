@@ -35,25 +35,40 @@ from competitions.schemas import (
     OrganiserCsvCommitOut,
     OrganiserCsvPreviewIn,
     OrganiserCsvPreviewOut,
+    OrganiserDrawEntrantOptionOut,
     OrganiserDrawMatchesOut,
     OrganiserEditionCreateIn,
     OrganiserEditionsListOut,
     OrganiserEditionUpdateIn,
     OrganiserEntrantActionOut,
     OrganiserEntrantUpdateIn,
+    OrganiserGenerateBracketIn,
+    OrganiserGenerateBracketOut,
     OrganiserManualEntryIn,
     OrganiserManualEntryOut,
+    OrganiserManualPairIn,
     OrganiserMatchUpdateIn,
     OrganiserMatchUpdateOut,
+    OrganiserPairDrawOut,
     OrganiserPeopleSearchOut,
+    OrganiserRandomPairIn,
     OrganiserRatingUpsertIn,
     OrganiserRatingUpsertOut,
+    OrganiserUnpairOut,
     OrganiserWorkspaceOut,
 )
 from competitions.services.brookside_2026_tables import (
     GRADE_SCALE,
     TBC_GRADE,
     VALID_GRADES,
+)
+from competitions.services.draw_builder import (
+    _load_draw_competitor_context,
+    generate_knockout_bracket,
+    pair_draw_entrants_manually,
+    pair_draw_entrants_randomly,
+    serialize_draw_entrant,
+    unpair_draw_entrant,
 )
 from competitions.services.entries import (
     CANONICAL_EVENTS,
@@ -1174,6 +1189,7 @@ def list_draw_matches_for_organiser(
         draw.matches.all(),
         key=lambda m: (m.round.round_number, m.position_in_round),
     )
+    genders, single_grades = _load_draw_competitor_context(draw)
 
     return {
         "draw": {
@@ -1189,31 +1205,106 @@ def list_draw_matches_for_organiser(
             "matches_count": len(matches),
         },
         "entrants": [
-            {
-                "id": ent.id,
-                "display_label": format_entrant_label(ent, authenticated=True),
-                "effective_grade": ent.effective_grade,
-                "seed": ent.seed,
-                "is_bye": bool(ent.is_bye),
-                "members": [
-                    {
-                        "slot": m.slot,
-                        "competitor_id": m.competitor_id,
-                        "raw_name": (
-                            ""
-                            if (m.competitor is not None and m.competitor.is_anonymized)
-                            else m.raw_name
-                        ),
-                        "display_name": format_member_name(m, authenticated=True),
-                        "is_tbc_placeholder": is_tbc_competitor(m.competitor),
-                    }
-                    for m in sorted(ent.members.all(), key=lambda x: (x.slot, x.id or 0))
-                ],
-            }
+            serialize_draw_entrant(
+                ent, genders=genders, single_grades=single_grades
+            )
             for ent in entrants
         ],
         "matches": [_serialize_match_queue_item(m) for m in matches],
     }
+
+
+@organiser_router.post(
+    "/brookside/{year}/draws/{draw_slug}/pair-random/",
+    response=OrganiserPairDrawOut,
+)
+def pair_draw_randomly_endpoint(
+    request,
+    year: int,
+    draw_slug: str,
+    body: OrganiserRandomPairIn,
+    competition_slug: str | None = None,
+):
+    require_brookside_organiser(request)
+    edition = _get_handicap_edition(year, competition_slug=competition_slug)
+    draw = get_object_or_404(Draw, edition=edition, slug=draw_slug)
+    try:
+        return pair_draw_entrants_randomly(
+            draw,
+            seed=body.seed,
+            reset_existing_pairs=body.reset_existing_pairs,
+        )
+    except ValueError as exc:
+        raise HttpError(400, str(exc)) from exc
+
+
+@organiser_router.post(
+    "/brookside/{year}/draws/{draw_slug}/pair-manual/",
+    response=OrganiserDrawEntrantOptionOut,
+)
+def pair_draw_manually_endpoint(
+    request,
+    year: int,
+    draw_slug: str,
+    body: OrganiserManualPairIn,
+    competition_slug: str | None = None,
+):
+    require_brookside_organiser(request)
+    edition = _get_handicap_edition(year, competition_slug=competition_slug)
+    draw = get_object_or_404(Draw, edition=edition, slug=draw_slug)
+    try:
+        return pair_draw_entrants_manually(
+            draw,
+            entrant_a_id=body.entrant_a_id,
+            entrant_b_id=body.entrant_b_id,
+        )
+    except ValueError as exc:
+        raise HttpError(400, str(exc)) from exc
+
+
+@organiser_router.post(
+    "/brookside/{year}/draws/{draw_slug}/entrants/{entrant_id}/unpair/",
+    response=OrganiserUnpairOut,
+)
+def unpair_draw_entrant_endpoint(
+    request,
+    year: int,
+    draw_slug: str,
+    entrant_id: int,
+    competition_slug: str | None = None,
+):
+    require_brookside_organiser(request)
+    edition = _get_handicap_edition(year, competition_slug=competition_slug)
+    draw = get_object_or_404(Draw, edition=edition, slug=draw_slug)
+    try:
+        return unpair_draw_entrant(draw, entrant_id=entrant_id)
+    except ValueError as exc:
+        raise HttpError(400, str(exc)) from exc
+
+
+@organiser_router.post(
+    "/brookside/{year}/draws/{draw_slug}/generate-bracket/",
+    response=OrganiserGenerateBracketOut,
+)
+def generate_draw_bracket_endpoint(
+    request,
+    year: int,
+    draw_slug: str,
+    body: OrganiserGenerateBracketIn,
+    competition_slug: str | None = None,
+):
+    require_brookside_organiser(request)
+    edition = _get_handicap_edition(year, competition_slug=competition_slug)
+    draw = get_object_or_404(Draw, edition=edition, slug=draw_slug)
+    try:
+        return generate_knockout_bracket(
+            draw,
+            seed=body.seed,
+            force_reset=body.force_reset,
+            ignore_unpaired=body.ignore_unpaired,
+        )
+    except ValueError as exc:
+        raise HttpError(400, str(exc)) from exc
 
 
 @organiser_router.patch("/matches/{match_id}/", response=OrganiserMatchUpdateOut)

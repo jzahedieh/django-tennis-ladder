@@ -2654,6 +2654,293 @@
         ]
       }
     },
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/pair-random/": {
+      "post": {
+        "operationId": "competitions_organiser_api_pair_draw_randomly_endpoint",
+        "summary": "Pair Draw Randomly Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserPairDrawOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserRandomPairIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/pair-manual/": {
+      "post": {
+        "operationId": "competitions_organiser_api_pair_draw_manually_endpoint",
+        "summary": "Pair Draw Manually Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserDrawEntrantOptionOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserManualPairIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/entrants/{entrant_id}/unpair/": {
+      "post": {
+        "operationId": "competitions_organiser_api_unpair_draw_entrant_endpoint",
+        "summary": "Unpair Draw Entrant Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "entrant_id",
+            "schema": {
+              "title": "Entrant Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserUnpairOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/generate-bracket/": {
+      "post": {
+        "operationId": "competitions_organiser_api_generate_draw_bracket_endpoint",
+        "summary": "Generate Draw Bracket Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserGenerateBracketOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Brookside Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserGenerateBracketIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
     "/v1/competitions/organiser/matches/{match_id}/": {
       "patch": {
         "operationId": "competitions_organiser_api_update_organiser_match",
@@ -9888,6 +10175,16 @@
             "default": false,
             "title": "Is Tbc Placeholder",
             "type": "boolean"
+          },
+          "gender": {
+            "default": "",
+            "title": "Gender",
+            "type": "string"
+          },
+          "individual_grade": {
+            "default": "",
+            "title": "Individual Grade",
+            "type": "string"
           }
         },
         "required": [
@@ -10917,6 +11214,11 @@
             "title": "Row Index",
             "type": "integer"
           },
+          "person_key": {
+            "default": "",
+            "title": "Person Key",
+            "type": "string"
+          },
           "event_key": {
             "default": "",
             "title": "Event Key",
@@ -10946,6 +11248,11 @@
             "default": false,
             "title": "Awaiting Partner",
             "type": "boolean"
+          },
+          "inferred_gender": {
+            "default": "",
+            "title": "Inferred Gender",
+            "type": "string"
           },
           "existing_grade": {
             "default": "",
@@ -11287,6 +11594,11 @@
           "raw_name": {
             "default": "",
             "title": "Raw Name",
+            "type": "string"
+          },
+          "gender": {
+            "default": "",
+            "title": "Gender",
             "type": "string"
           }
         },
@@ -11888,6 +12200,165 @@
           "matches"
         ],
         "title": "OrganiserDrawMatchesOut",
+        "type": "object"
+      },
+      "OrganiserPairDrawOut": {
+        "properties": {
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "pairs_created": {
+            "title": "Pairs Created",
+            "type": "integer"
+          },
+          "unpaired_remaining": {
+            "title": "Unpaired Remaining",
+            "type": "integer"
+          },
+          "unresolved_gender_count": {
+            "title": "Unresolved Gender Count",
+            "type": "integer"
+          },
+          "mixed_ratings_created": {
+            "title": "Mixed Ratings Created",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "draw_slug",
+          "pairs_created",
+          "unpaired_remaining",
+          "unresolved_gender_count",
+          "mixed_ratings_created"
+        ],
+        "title": "OrganiserPairDrawOut",
+        "type": "object"
+      },
+      "OrganiserRandomPairIn": {
+        "properties": {
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "reset_existing_pairs": {
+            "default": false,
+            "title": "Reset Existing Pairs",
+            "type": "boolean"
+          }
+        },
+        "title": "OrganiserRandomPairIn",
+        "type": "object"
+      },
+      "OrganiserManualPairIn": {
+        "properties": {
+          "entrant_a_id": {
+            "title": "Entrant A Id",
+            "type": "integer"
+          },
+          "entrant_b_id": {
+            "title": "Entrant B Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entrant_a_id",
+          "entrant_b_id"
+        ],
+        "title": "OrganiserManualPairIn",
+        "type": "object"
+      },
+      "OrganiserUnpairOut": {
+        "properties": {
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "unpaired_entrant_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unpaired Entrant Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "draw_slug",
+          "unpaired_entrant_ids"
+        ],
+        "title": "OrganiserUnpairOut",
+        "type": "object"
+      },
+      "OrganiserGenerateBracketOut": {
+        "properties": {
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_size": {
+            "title": "Draw Size",
+            "type": "integer"
+          },
+          "entrants_placed": {
+            "title": "Entrants Placed",
+            "type": "integer"
+          },
+          "byes_count": {
+            "title": "Byes Count",
+            "type": "integer"
+          },
+          "rounds_created": {
+            "title": "Rounds Created",
+            "type": "integer"
+          },
+          "matches_created": {
+            "title": "Matches Created",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "draw_slug",
+          "draw_size",
+          "entrants_placed",
+          "byes_count",
+          "rounds_created",
+          "matches_created"
+        ],
+        "title": "OrganiserGenerateBracketOut",
+        "type": "object"
+      },
+      "OrganiserGenerateBracketIn": {
+        "properties": {
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "force_reset": {
+            "default": false,
+            "title": "Force Reset",
+            "type": "boolean"
+          },
+          "ignore_unpaired": {
+            "default": false,
+            "title": "Ignore Unpaired",
+            "type": "boolean"
+          }
+        },
+        "title": "OrganiserGenerateBracketIn",
         "type": "object"
       },
       "OrganiserMatchUpdateOut": {

@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -16,7 +16,9 @@ import {
 import { apiClient, extractApiError } from "../../api/client";
 import type {
   OrganiserCsvMappingIn,
+  OrganiserCsvMemberPreviewOut,
   OrganiserCsvPreviewOut,
+  OrganiserCsvRowPreviewOut,
   OrganiserDrawEntrantOptionOut,
   OrganiserDrawMetaOut,
   OrganiserPeopleSearchOptionOut,
@@ -107,10 +109,11 @@ export function EntriesImportPanel({
   const [rowSelections, setRowSelections] = useState<
     Record<string, ResolvedMemberChoice>
   >({});
+  const [personGenders, setPersonGenders] = useState<Record<string, string>>({});
   const [skippedRows, setSkippedRows] = useState<Record<number, boolean>>({});
   const [pickerTarget, setPickerTarget] = useState<{
-    rowIdx: number;
-    memberIdx: number;
+    selKey: string;
+    groupKey: string;
     rawName: string;
   } | null>(null);
 
@@ -124,6 +127,7 @@ export function EntriesImportPanel({
     label: string;
     newFirst?: string;
     newLast?: string;
+    newGender?: string;
   } | null>(null);
   const [lateSlot2, setLateSlot2] = useState<{
     competitor_id?: number | null;
@@ -131,6 +135,7 @@ export function EntriesImportPanel({
     label: string;
     newFirst?: string;
     newLast?: string;
+    newGender?: string;
   } | null>(null);
   const [latePickerSlot, setLatePickerSlot] = useState<1 | 2 | null>(null);
 
@@ -138,6 +143,7 @@ export function EntriesImportPanel({
   const [searchQuery, setSearchQuery] = useState("");
   const [newFirst, setNewFirst] = useState("");
   const [newLast, setNewLast] = useState("");
+  const [newGender, setNewGender] = useState("");
 
   // Manage draw entrants state
   const [manageDrawSlug, setManageDrawSlug] = useState<string>(
@@ -152,11 +158,73 @@ export function EntriesImportPanel({
     setPreview(null);
     setMapping(null);
     setRowSelections({});
+    setPersonGenders({});
     setSkippedRows({});
     if (draws.length > 0 && !draws.some((d) => d.slug === manageDrawSlug)) {
       setManageDrawSlug(draws[0].slug);
     }
   }, [year, draws, manageDrawSlug]);
+
+  const personGroups = useMemo(() => {
+    if (!preview) return [];
+    const groups: {
+      groupKey: string;
+      isPairRow: boolean;
+      rawDisplay: string;
+      email: string;
+      rows: OrganiserCsvRowPreviewOut[];
+      primaryMember: OrganiserCsvMemberPreviewOut | null;
+      autoGrade: string;
+      autoGradeSource: string;
+      parsedTeam: number | null;
+      inferredGender: string;
+    }[] = [];
+    const byKey = new Map<string, (typeof groups)[number]>();
+
+    for (const row of preview.rows) {
+      const isPair = row.members.length > 1;
+      const gKey = isPair
+        ? `pair:${row.row_index}`
+        : row.person_key || `row:${row.row_index}`;
+      let grp = byKey.get(gKey);
+      if (!grp) {
+        const m0 = row.members[0] ?? null;
+        grp = {
+          groupKey: gKey,
+          isPairRow: isPair,
+          rawDisplay: row.raw_display,
+          email: m0?.email ?? "",
+          rows: [],
+          primaryMember: m0,
+          autoGrade: row.auto_grade ?? "",
+          autoGradeSource: row.auto_grade_source ?? "",
+          parsedTeam: row.parsed_team ?? null,
+          inferredGender: row.inferred_gender ?? "",
+        };
+        byKey.set(gKey, grp);
+        groups.push(grp);
+      }
+      grp.rows.push(row);
+      if (!grp.inferredGender && row.inferred_gender) {
+        grp.inferredGender = row.inferred_gender;
+      }
+      if (
+        row.auto_grade &&
+        row.auto_grade !== "TBC" &&
+        (!grp.autoGrade || grp.autoGrade === "TBC")
+      ) {
+        grp.autoGrade = row.auto_grade;
+        grp.autoGradeSource = row.auto_grade_source ?? "";
+      } else if (!grp.autoGradeSource && row.auto_grade_source) {
+        grp.autoGrade = row.auto_grade ?? "";
+        grp.autoGradeSource = row.auto_grade_source;
+      }
+      if (grp.parsedTeam === null && row.parsed_team !== null && row.parsed_team !== undefined) {
+        grp.parsedTeam = row.parsed_team;
+      }
+    }
+    return groups;
+  }, [preview]);
 
   const peopleSearchQuery = useQuery({
     queryKey: ["organiser-people-search-entries", searchQuery.trim()],
@@ -217,14 +285,23 @@ export function EntriesImportPanel({
       setPreview(data);
       setMapping(data.detected_mapping as OrganiserCsvMappingIn);
       const initialSelections: Record<string, ResolvedMemberChoice> = {};
+      const initialGenders: Record<string, string> = {};
       const initialSkipped: Record<number, boolean> = {};
       for (const row of data.rows) {
         if (row.already_in_draw) {
           initialSkipped[row.row_index] = true;
         }
+        const isPair = row.members.length > 1;
+        const gKey = isPair
+          ? `pair:${row.row_index}`
+          : row.person_key || `row:${row.row_index}`;
+        if (!isPair && row.inferred_gender && !initialGenders[gKey]) {
+          initialGenders[gKey] = row.inferred_gender;
+        }
         row.members.forEach((m, mIdx) => {
-          if (m.status === "matched") {
-            initialSelections[`${row.row_index}:${mIdx}`] = {
+          const selKey = isPair ? `${row.row_index}:${mIdx}` : gKey;
+          if (m.status === "matched" && !initialSelections[selKey]) {
+            initialSelections[selKey] = {
               competitor_id: m.competitor_id ?? null,
               ladder_player_id: m.ladder_player_id ?? null,
               raw_name: m.raw_name,
@@ -234,6 +311,7 @@ export function EntriesImportPanel({
         });
       }
       setRowSelections(initialSelections);
+      setPersonGenders(initialGenders);
       setSkippedRows(initialSkipped);
       setNotice(null);
     },
@@ -247,19 +325,27 @@ export function EntriesImportPanel({
       if (!preview) throw new Error("Run preview first.");
       const commitRows = preview.rows.map((row) => {
         const skip = Boolean(skippedRows[row.row_index]);
+        const isPair = row.members.length > 1;
+        const gKey = isPair
+          ? `pair:${row.row_index}`
+          : row.person_key || `row:${row.row_index}`;
+        const genderVal = (!isPair ? personGenders[gKey] : "") || row.inferred_gender || "";
         const members = row.members.map((m, mIdx) => {
-          const sel = rowSelections[`${row.row_index}:${mIdx}`];
+          const selKey = isPair ? `${row.row_index}:${mIdx}` : gKey;
+          const sel = rowSelections[selKey];
           if (sel) {
             return {
               competitor_id: sel.competitor_id,
               ladder_player_id: sel.ladder_player_id,
               raw_name: sel.raw_name,
+              gender: genderVal,
             };
           }
           return {
             competitor_id: m.competitor_id ?? null,
             ladder_player_id: m.ladder_player_id ?? null,
             raw_name: m.raw_name,
+            gender: genderVal,
           };
         });
         return {
@@ -322,7 +408,7 @@ export function EntriesImportPanel({
           newPlayers.push({
             first_name: slot.newFirst,
             last_name: slot.newLast || "",
-            gender: "",
+            gender: slot.newGender || "",
           });
         }
       }
@@ -522,27 +608,51 @@ export function EntriesImportPanel({
     preview !== null &&
     preview.rows.some((row) => {
       if (skippedRows[row.row_index]) return false;
-      return row.members.every((_, idx) => Boolean(rowSelections[`${row.row_index}:${idx}`]));
+      const isPair = row.members.length > 1;
+      const gKey = isPair
+        ? `pair:${row.row_index}`
+        : row.person_key || `row:${row.row_index}`;
+      return row.members.every((_, idx) =>
+        Boolean(rowSelections[isPair ? `${row.row_index}:${idx}` : gKey])
+      );
     });
 
   const unresolvedCommitCount = preview
     ? preview.rows.filter((row) => {
         if (skippedRows[row.row_index]) return false;
-        return row.members.some((_, idx) => !rowSelections[`${row.row_index}:${idx}`]);
+        const isPair = row.members.length > 1;
+        const gKey = isPair
+          ? `pair:${row.row_index}`
+          : row.person_key || `row:${row.row_index}`;
+        return row.members.some(
+          (_, idx) => !rowSelections[isPair ? `${row.row_index}:${idx}` : gKey]
+        );
       }).length
     : 0;
+
+  const matchedPeopleCount = personGroups.filter((grp) =>
+    grp.isPairRow
+      ? grp.rows[0].members.every((_, idx) =>
+          Boolean(rowSelections[`${grp.rows[0].row_index}:${idx}`])
+        )
+      : Boolean(rowSelections[grp.groupKey])
+  ).length;
+  const needsReviewPeopleCount = personGroups.length - matchedPeopleCount;
 
   const handlePersonSelectedFromModal = (opt: OrganiserPeopleSearchOptionOut) => {
     if (pickerTarget) {
       setRowSelections((prev) => ({
         ...prev,
-        [`${pickerTarget.rowIdx}:${pickerTarget.memberIdx}`]: {
+        [pickerTarget.selKey]: {
           competitor_id: opt.competitor_id ?? null,
           ladder_player_id: opt.ladder_player_id ?? null,
           raw_name: pickerTarget.rawName,
           label: opt.display_name,
         },
       }));
+      if (opt.gender === "men" || opt.gender === "women") {
+        setPersonGenders((prev) => ({ ...prev, [pickerTarget.groupKey]: opt.gender }));
+      }
       setPickerTarget(null);
     } else if (latePickerSlot) {
       const val = {
@@ -567,6 +677,7 @@ export function EntriesImportPanel({
     setSearchQuery("");
     setNewFirst("");
     setNewLast("");
+    setNewGender("");
   };
 
   const handleCreateNewFromModal = () => {
@@ -577,7 +688,7 @@ export function EntriesImportPanel({
     if (pickerTarget) {
       setRowSelections((prev) => ({
         ...prev,
-        [`${pickerTarget.rowIdx}:${pickerTarget.memberIdx}`]: {
+        [pickerTarget.selKey]: {
           competitor_id: null,
           ladder_player_id: null,
           raw_name: full,
@@ -585,12 +696,16 @@ export function EntriesImportPanel({
           create_new: true,
         },
       }));
+      if (newGender) {
+        setPersonGenders((prev) => ({ ...prev, [pickerTarget.groupKey]: newGender }));
+      }
       setPickerTarget(null);
     } else if (latePickerSlot) {
       const val = {
         label: `${full} (New)`,
         newFirst: first,
         newLast: last,
+        newGender: newGender || undefined,
       };
       if (latePickerSlot === 1) setLateSlot1(val);
       else setLateSlot2(val);
@@ -605,6 +720,7 @@ export function EntriesImportPanel({
     setSearchQuery("");
     setNewFirst("");
     setNewLast("");
+    setNewGender("");
   };
 
   return (
@@ -823,14 +939,17 @@ export function EntriesImportPanel({
               </View>
 
               <View style={styles.kpiRow}>
-                <Badge label={`${preview.total_rows} Rows`} variant="navy" />
                 <Badge
-                  label={`${preview.matched_ready} Matched Ready`}
+                  label={`${personGroups.length} People (${preview.total_rows} Entries)`}
+                  variant="navy"
+                />
+                <Badge
+                  label={`${matchedPeopleCount} People Matched`}
                   variant="green"
                 />
                 <Badge
-                  label={`${preview.needs_review} Needs Review`}
-                  variant={preview.needs_review > 0 ? "amber" : "neutral"}
+                  label={`${needsReviewPeopleCount} Need Identity`}
+                  variant={needsReviewPeopleCount > 0 ? "amber" : "neutral"}
                 />
                 <Badge
                   label={`${preview.duplicates} Already in Draw`}
@@ -861,95 +980,173 @@ export function EntriesImportPanel({
                 </View>
               ) : null}
 
-              {preview.rows.map((row) => {
-                const isSkipped = Boolean(skippedRows[row.row_index]);
+              {personGroups.map((grp) => {
+                const allSkipped = grp.rows.every((r) => Boolean(skippedRows[r.row_index]));
+                const curGender = personGenders[grp.groupKey] ?? grp.inferredGender ?? "";
+                const needsGenderWarning =
+                  !grp.isPairRow &&
+                  !curGender &&
+                  grp.rows.some((r) => r.event_key === "mixed_doubles" && !skippedRows[r.row_index]);
+
                 return (
                   <View
-                    key={row.row_index}
+                    key={grp.groupKey}
                     style={[
                       styles.previewRow,
-                      isSkipped && styles.previewRowSkipped,
+                      allSkipped && styles.previewRowSkipped,
+                      needsGenderWarning && styles.previewRowWarnGender,
                     ]}
                   >
                     <View style={styles.previewRowTop}>
-                      <Text style={styles.previewRowTitle}>
-                        #{row.row_index} · {row.raw_display}
-                      </Text>
+                      <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
+                        <Text style={styles.previewRowTitle}>
+                          {grp.rawDisplay}
+                        </Text>
+                        {grp.email ? (
+                          <Text style={styles.previewMemberRaw}>
+                            {grp.email}
+                          </Text>
+                        ) : null}
+                      </View>
                       <View style={styles.badgeLine}>
-                        {row.event_label ? (
-                          <Badge label={row.event_label} variant="navy" />
-                        ) : null}
-                        {row.awaiting_partner ? (
-                          <Badge label="Awaiting Partner" variant="blue" />
-                        ) : null}
-                        {row.auto_grade_source ? (
+                        {grp.autoGradeSource ? (
                           <Badge
-                            label={row.auto_grade_source}
+                            label={grp.autoGradeSource}
                             variant={
-                              row.auto_grade && row.auto_grade !== "TBC"
+                              grp.autoGrade && grp.autoGrade !== "TBC"
                                 ? "green"
                                 : "amber"
                             }
                           />
                         ) : null}
-                        {row.already_in_draw ? (
-                          <Badge label="Already in Draw" variant="neutral" />
-                        ) : null}
-                        {row.parsed_team !== null &&
-                        row.parsed_team !== undefined ? (
+                        {grp.parsedTeam !== null ? (
                           <Badge
                             label={
-                              row.parsed_team === 0
+                              grp.parsedTeam === 0
                                 ? "Social"
-                                : `Team ${row.parsed_team}`
+                                : `Team ${grp.parsedTeam}`
                             }
                             variant="blue"
                           />
                         ) : null}
-                        {row.parsed_grade ? (
-                          <Badge
-                            label={`CSV Grade ${row.parsed_grade}`}
-                            variant="green"
-                          />
+                        {!grp.isPairRow ? (
+                          <View style={styles.genderPillGroup}>
+                            {(["men", "women"] as const).map((gOpt) => {
+                              const activeG = curGender === gOpt;
+                              return (
+                                <Pressable
+                                  key={gOpt}
+                                  onPress={() =>
+                                    setPersonGenders((prev) => ({
+                                      ...prev,
+                                      [grp.groupKey]: gOpt,
+                                    }))
+                                  }
+                                  style={[
+                                    styles.miniPill,
+                                    activeG && styles.miniPillActive,
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.miniPillText,
+                                      activeG && styles.miniPillTextActive,
+                                    ]}
+                                  >
+                                    {gOpt === "men" ? "Men" : "Women"}
+                                  </Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
                         ) : null}
                         <Pressable
                           onPress={() =>
-                            setSkippedRows((prev) => ({
-                              ...prev,
-                              [row.row_index]: !prev[row.row_index],
-                            }))
+                            setSkippedRows((prev) => {
+                              const next = { ...prev };
+                              const nextVal = !allSkipped;
+                              for (const r of grp.rows) {
+                                next[r.row_index] = nextVal;
+                              }
+                              return next;
+                            })
                           }
                           style={styles.miniPill}
                         >
                           <Text style={styles.miniPillText}>
-                            {isSkipped ? "Include" : "Skip"}
+                            {allSkipped ? "Include" : "Skip"}
                           </Text>
                         </Pressable>
                       </View>
                     </View>
 
-                    {row.warnings && row.warnings.length > 0 ? (
+                    {/* Entered events for this person (click pill to toggle individual event skip) */}
+                    <View style={styles.badgeLine}>
+                      {grp.rows.map((r) => {
+                        const rowSkipped = Boolean(skippedRows[r.row_index]);
+                        return (
+                          <Pressable
+                            key={r.row_index}
+                            onPress={() =>
+                              setSkippedRows((prev) => ({
+                                ...prev,
+                                [r.row_index]: !prev[r.row_index],
+                              }))
+                            }
+                            style={[
+                              styles.eventToggleChip,
+                              rowSkipped && styles.eventToggleChipSkipped,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.eventToggleChipText,
+                                rowSkipped && styles.eventToggleChipTextSkipped,
+                              ]}
+                            >
+                              {r.event_label || "Unmapped"}
+                              {r.awaiting_partner ? " (Solo)" : ""}
+                              {r.already_in_draw ? " · In Draw" : ""}
+                              {r.parsed_grade ? ` · ${r.parsed_grade}` : ""}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    {needsGenderWarning ? (
+                      <Text style={styles.needsReviewText}>
+                        ⚠ Pick Men or Women above so Mixed partner pairing can match opposite genders.
+                      </Text>
+                    ) : null}
+
+                    {grp.rows.some((r) => r.warnings && r.warnings.length > 0) ? (
                       <View style={styles.warnBox}>
-                        {row.warnings.map((w, wi) => (
-                          <Text key={wi} style={styles.needsReviewText}>
-                            ⚠ {w}
-                          </Text>
-                        ))}
+                        {grp.rows.flatMap((r) =>
+                          (r.warnings || []).map((w, wi) => (
+                            <Text key={`${r.row_index}-${wi}`} style={styles.needsReviewText}>
+                              ⚠ {w}
+                            </Text>
+                          ))
+                        )}
                       </View>
                     ) : null}
 
-                    {!isSkipped ? (
+                    {!allSkipped ? (
                       <View style={styles.previewMembersWrap}>
-                        {row.members.map((m, mIdx) => {
-                          const key = `${row.row_index}:${mIdx}`;
-                          const chosen = rowSelections[key];
+                        {(grp.isPairRow
+                          ? grp.rows[0].members.map((m, mIdx) => ({
+                              selKey: `${grp.rows[0].row_index}:${mIdx}`,
+                              m,
+                            }))
+                          : grp.primaryMember
+                          ? [{ selKey: grp.groupKey, m: grp.primaryMember }]
+                          : []
+                        ).map(({ selKey, m }) => {
+                          const chosen = rowSelections[selKey];
                           return (
-                            <View key={key} style={styles.previewMemberLine}>
+                            <View key={selKey} style={styles.previewMemberLine}>
                               <View style={{ flex: 1, gap: 4 }}>
-                                <Text style={styles.previewMemberRaw}>
-                                  CSV: {m.raw_name}
-                                  {m.email ? ` (${m.email})` : ""}
-                                </Text>
                                 {chosen ? (
                                   <Text style={styles.matchedText}>
                                     ✓ Assigned: {chosen.label}
@@ -966,7 +1163,7 @@ export function EntriesImportPanel({
                                         onPress={() =>
                                           setRowSelections((prev) => ({
                                             ...prev,
-                                            [key]: {
+                                            [selKey]: {
                                               competitor_id:
                                                 cand.competitor_id ?? null,
                                               ladder_player_id:
@@ -988,7 +1185,7 @@ export function EntriesImportPanel({
                                       onPress={() =>
                                         setRowSelections((prev) => ({
                                           ...prev,
-                                          [key]: {
+                                          [selKey]: {
                                             competitor_id: null,
                                             ladder_player_id: null,
                                             raw_name: m.raw_name,
@@ -1016,9 +1213,10 @@ export function EntriesImportPanel({
                                   setNewLast(
                                     m.raw_name.split(" ").slice(1).join(" ")
                                   );
+                                  setNewGender(curGender);
                                   setPickerTarget({
-                                    rowIdx: row.row_index,
-                                    memberIdx: mIdx,
+                                    selKey,
+                                    groupKey: grp.groupKey,
                                     rawName: m.raw_name,
                                   });
                                 }}
@@ -1414,6 +1612,28 @@ export function EntriesImportPanel({
                   placeholderTextColor={colors.textMuted}
                   style={styles.inlineInput}
                 />
+              </View>
+              <View style={styles.pillRow}>
+                <Text style={styles.fieldLabel}>Gender:</Text>
+                {(["men", "women"] as const).map((gOpt) => {
+                  const activeG = newGender === gOpt;
+                  return (
+                    <Pressable
+                      key={gOpt}
+                      onPress={() => setNewGender(activeG ? "" : gOpt)}
+                      style={[styles.miniPill, activeG && styles.miniPillActive]}
+                    >
+                      <Text
+                        style={[
+                          styles.miniPillText,
+                          activeG && styles.miniPillTextActive,
+                        ]}
+                      >
+                        {gOpt === "men" ? "Men" : "Women"}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
               <Button
                 label="Use New Player"
@@ -1839,5 +2059,33 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
     color: colors.navy,
+  },
+  previewRowWarnGender: {
+    borderColor: "#F59E0B",
+  },
+  genderPillGroup: {
+    flexDirection: "row",
+    gap: 4,
+  },
+  eventToggleChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radii.sm,
+    backgroundColor: colors.clubBlueSoft,
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+  },
+  eventToggleChipSkipped: {
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
+  },
+  eventToggleChipText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.navy,
+  },
+  eventToggleChipTextSkipped: {
+    color: colors.textMuted,
+    textDecorationLine: "line-through",
   },
 });

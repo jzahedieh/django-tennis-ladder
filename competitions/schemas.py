@@ -670,6 +670,8 @@ class OrganiserEntrantMemberOut(Schema):
     raw_name: str = ""
     display_name: str = ""
     is_tbc_placeholder: bool = False
+    gender: str = ""
+    individual_grade: str = ""
 
 
 class OrganiserEntrantQueueItemOut(Schema):
@@ -834,12 +836,14 @@ class OrganiserCsvMemberPreviewOut(Schema):
 
 class OrganiserCsvRowPreviewOut(Schema):
     row_index: int
+    person_key: str = ""
     event_key: str = ""
     event_label: str = ""
     raw_display: str
     members: list[OrganiserCsvMemberPreviewOut]
     already_in_draw: bool
     awaiting_partner: bool = False
+    inferred_gender: str = ""
     existing_grade: str = ""
     prior_grade: str = ""
     prior_year: int | None = None
@@ -868,6 +872,7 @@ class OrganiserCsvMemberCommitIn(Schema):
     competitor_id: int | None = None
     ladder_player_id: int | None = None
     raw_name: str = ""
+    gender: str = ""
 
 
 class OrganiserCsvRowCommitIn(Schema):
@@ -1008,3 +1013,41 @@ class OrganiserDrawMatchesOut(Schema):
     draw: OrganiserDrawMetaOut
     entrants: list[OrganiserDrawEntrantOptionOut]
     matches: list[OrganiserMatchQueueItemOut]
+
+
+class OrganiserRandomPairIn(Schema):
+    seed: int | None = None
+    reset_existing_pairs: bool = False
+
+
+class OrganiserPairDrawOut(Schema):
+    draw_slug: str
+    pairs_created: int
+    unpaired_remaining: int
+    unresolved_gender_count: int
+    mixed_ratings_created: int
+
+
+class OrganiserManualPairIn(Schema):
+    entrant_a_id: int
+    entrant_b_id: int
+
+
+class OrganiserUnpairOut(Schema):
+    draw_slug: str
+    unpaired_entrant_ids: list[int]
+
+
+class OrganiserGenerateBracketIn(Schema):
+    seed: int | None = None
+    force_reset: bool = False
+    ignore_unpaired: bool = False
+
+
+class OrganiserGenerateBracketOut(Schema):
+    draw_slug: str
+    draw_size: int
+    entrants_placed: int
+    byes_count: int
+    rounds_created: int
+    matches_created: int

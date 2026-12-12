@@ -16,6 +16,7 @@ import { apiClient, extractApiError } from "../../../src/api/client";
 import type { OrganiserRatingRowOut } from "../../../src/api/types";
 import { useAuth } from "../../../src/auth/AuthContext";
 import { canAccessBrooksideOrganiser } from "../../../src/auth/roles";
+import { DrawBuilderPanel } from "../../../src/components/organiser/DrawBuilderPanel";
 import { EntriesImportPanel } from "../../../src/components/organiser/EntriesImportPanel";
 import {
   FillInBlanksQueue,
@@ -35,7 +36,7 @@ import {
 import { BROOKSIDE_THEME } from "../../../src/theme/competitionThemes";
 import { colors, radii, spacing } from "../../../src/theme/tokens";
 
-type WorkspaceTab = "ratings" | "queue" | "entries" | "preview";
+type WorkspaceTab = "ratings" | "queue" | "entries" | "draws" | "preview";
 
 const STATUS_OPTIONS = ["upcoming", "active", "completed", "archived"] as const;
 
@@ -59,11 +60,15 @@ export default function BrooksideOrganiserScreen() {
 
   const [selectedYear, setSelectedYear] = useState<number | null>(paramYear);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(
-    paramTab && ["ratings", "queue", "entries", "preview"].includes(paramTab)
+    paramTab &&
+      ["ratings", "queue", "entries", "draws", "preview"].includes(paramTab)
       ? paramTab
       : "ratings"
   );
   const [queueSubTab, setQueueSubTab] = useState<QueueSubTab>("tbc");
+  const [ratingsFocusCat, setRatingsFocusCat] = useState<
+    "all" | "men" | "women" | "mixed" | undefined
+  >(undefined);
   const [compareRow, setCompareRow] = useState<OrganiserRatingRowOut | null>(null);
   const [yearModalOpen, setYearModalOpen] = useState(false);
   const [newEditionOpen, setNewEditionOpen] = useState(false);
@@ -544,7 +549,7 @@ export default function BrooksideOrganiserScreen() {
               <Text style={styles.kpiValue}>
                 {workspace.counts.missing_club_team}
               </Text>
-              <Text style={styles.kpiLabel}>Missing Club Team</Text>
+              <Text style={styles.kpiLabel}>Team &amp; Gender Gaps</Text>
             </Pressable>
           </View>
 
@@ -555,6 +560,7 @@ export default function BrooksideOrganiserScreen() {
                 { id: "ratings", label: "Ratings Review" },
                 { id: "queue", label: "Fill-in-the-Blanks" },
                 { id: "entries", label: "Entries & CSV" },
+                { id: "draws", label: "Draw & Pairs" },
                 { id: "preview", label: "Point Calc Preview" },
               ] as const
             ).map((t) => {
@@ -562,7 +568,12 @@ export default function BrooksideOrganiserScreen() {
               return (
                 <Pressable
                   key={t.id}
-                  onPress={() => setActiveTab(t.id)}
+                  onPress={() => {
+                    if (t.id !== "ratings") {
+                      setRatingsFocusCat(undefined);
+                    }
+                    setActiveTab(t.id);
+                  }}
                   style={[
                     styles.mainTabBtn,
                     active && {
@@ -589,6 +600,7 @@ export default function BrooksideOrganiserScreen() {
               year={workspace.edition.year}
               rows={workspace.ratings_review}
               gradeScale={workspace.handicap_ruleset?.grade_scale}
+              initialCategory={ratingsFocusCat}
               onWorkspaceChanged={refreshWorkspace}
               onJumpToCompare={(row) => {
                 setCompareRow(row);
@@ -613,6 +625,17 @@ export default function BrooksideOrganiserScreen() {
               year={workspace.edition.year}
               draws={workspace.draws}
               onWorkspaceChanged={refreshWorkspace}
+            />
+          ) : activeTab === "draws" ? (
+            <DrawBuilderPanel
+              year={workspace.edition.year}
+              competitionSlug={workspace.edition.competition_slug}
+              draws={workspace.draws}
+              onWorkspaceChanged={refreshWorkspace}
+              onOpenMixedRatings={() => {
+                setRatingsFocusCat("mixed");
+                setActiveTab("ratings");
+              }}
             />
           ) : (
             <HandicapPreviewPanel

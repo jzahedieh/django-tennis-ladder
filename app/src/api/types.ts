@@ -138,6 +138,12 @@ export type OrganiserMatchUpdateIn = ApiSchema<"OrganiserMatchUpdateIn">;
 export type OrganiserMatchUpdateOut = ApiSchema<"OrganiserMatchUpdateOut">;
 export type OrganiserDrawEntrantOptionOut = ApiSchema<"OrganiserDrawEntrantOptionOut">;
 export type OrganiserDrawMatchesOut = ApiSchema<"OrganiserDrawMatchesOut">;
+export type OrganiserRandomPairIn = ApiSchema<"OrganiserRandomPairIn">;
+export type OrganiserPairDrawOut = ApiSchema<"OrganiserPairDrawOut">;
+export type OrganiserManualPairIn = ApiSchema<"OrganiserManualPairIn">;
+export type OrganiserUnpairOut = ApiSchema<"OrganiserUnpairOut">;
+export type OrganiserGenerateBracketIn = ApiSchema<"OrganiserGenerateBracketIn">;
+export type OrganiserGenerateBracketOut = ApiSchema<"OrganiserGenerateBracketOut">;
 
 export interface FormulaPointsRow {
   higher_serving: HandicapPointsSideOut;

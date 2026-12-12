@@ -127,6 +127,7 @@ export function FillInBlanksQueue({
   const [personQuery, setPersonQuery] = useState("");
   const [newFirstName, setNewFirstName] = useState("");
   const [newLastName, setNewLastName] = useState("");
+  const [newGender, setNewGender] = useState("");
 
   // Low/New review state
   const [lowGrades, setLowGrades] = useState<Record<string, string>>({});
@@ -265,6 +266,7 @@ export function FillInBlanksQueue({
       setPersonQuery("");
       setNewFirstName("");
       setNewLastName("");
+      setNewGender("");
       setNotice({
         type: "ok",
         text: `Updated ${res.display_label} (${res.effective_grade || "TBC"}).`,
@@ -498,7 +500,7 @@ export function FillInBlanksQueue({
             },
             {
               id: "team",
-              label: `Missing Club Team (${missingTeamCompetitors.length})`,
+              label: `Team & Gender (${missingTeamCompetitors.length})`,
             },
           ] as const
         ).map((t) => {
@@ -622,6 +624,37 @@ export function FillInBlanksQueue({
                           {m.is_tbc_placeholder ? " (TBC placeholder)" : ""}
                           {!m.competitor_id ? " (unlinked)" : ""}
                         </Text>
+                        {m.competitor_id && !m.is_tbc_placeholder ? (
+                          <View style={{ flexDirection: "row", gap: 4 }}>
+                            {(["men", "women"] as const).map((gOpt) => {
+                              const activeG = m.gender === gOpt;
+                              return (
+                                <Pressable
+                                  key={gOpt}
+                                  onPress={() =>
+                                    updateCompetitorMutation.mutate({
+                                      competitorId: m.competitor_id!,
+                                      gender: gOpt,
+                                    })
+                                  }
+                                  style={[
+                                    styles.miniPill,
+                                    activeG && styles.miniPillActive,
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.miniPillText,
+                                      activeG && styles.miniPillTextActive,
+                                    ]}
+                                  >
+                                    {gOpt === "men" ? "M" : "W"}
+                                  </Text>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        ) : null}
                         <Button
                           label="Replace / Link Player"
                           size="sm"
@@ -730,6 +763,36 @@ export function FillInBlanksQueue({
                               ]}
                             >
                               {t.label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                      <Text style={[styles.slotLabel, { marginLeft: 8 }]}>
+                        Gender:
+                      </Text>
+                      {(["men", "women"] as const).map((gOpt) => {
+                        const active = row.competitor!.gender === gOpt;
+                        return (
+                          <Pressable
+                            key={gOpt}
+                            onPress={() =>
+                              updateCompetitorMutation.mutate({
+                                competitorId: row.competitor!.id,
+                                gender: gOpt,
+                              })
+                            }
+                            style={[
+                              styles.miniPill,
+                              active && styles.miniPillActive,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.miniPillText,
+                                active && styles.miniPillTextActive,
+                              ]}
+                            >
+                              {gOpt === "men" ? "Men" : "Women"}
                             </Text>
                           </Pressable>
                         );
@@ -1082,12 +1145,12 @@ export function FillInBlanksQueue({
         </View>
       ) : null}
 
-      {/* 4. MISSING CLUB TEAM */}
+      {/* 4. TEAM & GENDER */}
       {subTab === "team" ? (
         missingTeamCompetitors.length === 0 ? (
           <EmptyState
-            title="All Club Teams Populated"
-            message={`Every entrant in Brookside ${year} has a Club Team tier (1–6) or Social status recorded.`}
+            title="All Teams & Genders Populated"
+            message={`Every entrant in Brookside ${year} has both a Club Team tier and Men/Women gender recorded.`}
           />
         ) : (
           <View style={styles.list}>
@@ -1132,25 +1195,40 @@ export function FillInBlanksQueue({
 
                   <View style={styles.teamActionsCol}>
                     <View style={styles.teamPillsRow}>
-                      {TEAM_TIERS.map((t) => (
-                        <Pressable
-                          key={t.value}
-                          onPress={() =>
-                            updateCompetitorMutation.mutate({
-                              competitorId: item.competitor.id,
-                              teamTier: t.value,
-                            })
-                          }
-                          style={styles.teamAssignPill}
-                        >
-                          <Text style={styles.teamAssignText}>{t.label}</Text>
-                        </Pressable>
-                      ))}
+                      {TEAM_TIERS.map((t) => {
+                        const activeT =
+                          item.competitor.club_team_tier === t.value;
+                        return (
+                          <Pressable
+                            key={t.value}
+                            onPress={() =>
+                              updateCompetitorMutation.mutate({
+                                competitorId: item.competitor.id,
+                                teamTier: t.value,
+                              })
+                            }
+                            style={[
+                              styles.teamAssignPill,
+                              activeT && styles.miniPillActive,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.teamAssignText,
+                                activeT && styles.miniPillTextActive,
+                              ]}
+                            >
+                              {t.label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
                     </View>
-                    {!item.competitor.gender ? (
-                      <View style={styles.teamPillsRow}>
-                        <Text style={styles.slotLabel}>Set gender:</Text>
-                        {(["women", "men"] as const).map((g) => (
+                    <View style={styles.teamPillsRow}>
+                      <Text style={styles.slotLabel}>Gender:</Text>
+                      {(["women", "men"] as const).map((g) => {
+                        const activeG = item.competitor.gender === g;
+                        return (
                           <Pressable
                             key={g}
                             onPress={() =>
@@ -1159,15 +1237,23 @@ export function FillInBlanksQueue({
                                 gender: g,
                               })
                             }
-                            style={styles.miniPill}
+                            style={[
+                              styles.miniPill,
+                              activeG && styles.miniPillActive,
+                            ]}
                           >
-                            <Text style={styles.miniPillText}>
+                            <Text
+                              style={[
+                                styles.miniPillText,
+                                activeG && styles.miniPillTextActive,
+                              ]}
+                            >
                               {g === "women" ? "Women" : "Men"}
                             </Text>
                           </Pressable>
-                        ))}
-                      </View>
-                    ) : null}
+                        );
+                      })}
+                    </View>
                   </View>
                 </View>
               </Card>
@@ -1351,20 +1437,68 @@ export function FillInBlanksQueue({
                   style={styles.inlineInput}
                 />
               </View>
+              <View style={styles.teamPillsRow}>
+                <Text style={styles.slotLabel}>Gender:</Text>
+                {(["men", "women"] as const).map((gOpt) => {
+                  const activeG = newGender === gOpt;
+                  return (
+                    <Pressable
+                      key={gOpt}
+                      onPress={() => setNewGender(activeG ? "" : gOpt)}
+                      style={[styles.miniPill, activeG && styles.miniPillActive]}
+                    >
+                      <Text
+                        style={[
+                          styles.miniPillText,
+                          activeG && styles.miniPillTextActive,
+                        ]}
+                      >
+                        {gOpt === "men" ? "Men" : "Women"}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
               <Button
                 label="Create & Assign"
                 size="sm"
                 variant="secondary"
                 disabled={!newFirstName.trim()}
                 loading={updateEntrantMutation.isPending}
-                onPress={() => {
+                onPress={async () => {
                   if (!replaceTarget) return;
+                  const first = newFirstName.trim();
+                  const last = newLastName.trim();
+                  if (!first) return;
+                  let compId: number | undefined;
+                  if (newGender) {
+                    const { data } = await apiClient.POST(
+                      "/v1/competitions/organiser/competitors/",
+                      {
+                        body: {
+                          first_name: first,
+                          last_name: last,
+                          gender: newGender,
+                          coach_notes: "",
+                        },
+                      }
+                    );
+                    if (data?.id) {
+                      compId = data.id;
+                    }
+                  }
                   updateEntrantMutation.mutate({
                     entrant: replaceTarget.entrant,
-                    memberSlot: {
-                      slot: replaceTarget.slot,
-                      raw_name: `${newFirstName.trim()} ${newLastName.trim()}`.trim(),
-                    },
+                    memberSlot: compId
+                      ? {
+                          slot: replaceTarget.slot,
+                          competitor_id: compId,
+                          raw_name: `${first} ${last}`.trim(),
+                        }
+                      : {
+                          slot: replaceTarget.slot,
+                          raw_name: `${first} ${last}`.trim(),
+                        },
                   });
                 }}
               />

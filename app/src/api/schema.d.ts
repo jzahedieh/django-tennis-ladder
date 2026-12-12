@@ -860,6 +860,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/pair-random/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pair Draw Randomly Endpoint */
+        post: operations["competitions_organiser_api_pair_draw_randomly_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/pair-manual/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pair Draw Manually Endpoint */
+        post: operations["competitions_organiser_api_pair_draw_manually_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/entrants/{entrant_id}/unpair/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unpair Draw Entrant Endpoint */
+        post: operations["competitions_organiser_api_unpair_draw_entrant_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/generate-bracket/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate Draw Bracket Endpoint */
+        post: operations["competitions_organiser_api_generate_draw_bracket_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/competitions/organiser/matches/{match_id}/": {
         parameters: {
             query?: never;
@@ -3445,6 +3513,16 @@ export interface components {
              * @default false
              */
             is_tbc_placeholder: boolean;
+            /**
+             * Gender
+             * @default
+             */
+            gender: string;
+            /**
+             * Individual Grade
+             * @default
+             */
+            individual_grade: string;
         };
         /** OrganiserEntrantQueueItemOut */
         OrganiserEntrantQueueItemOut: {
@@ -3823,6 +3901,11 @@ export interface components {
             /** Row Index */
             row_index: number;
             /**
+             * Person Key
+             * @default
+             */
+            person_key: string;
+            /**
              * Event Key
              * @default
              */
@@ -3843,6 +3926,11 @@ export interface components {
              * @default false
              */
             awaiting_partner: boolean;
+            /**
+             * Inferred Gender
+             * @default
+             */
+            inferred_gender: string;
             /**
              * Existing Grade
              * @default
@@ -3972,6 +4060,11 @@ export interface components {
              * @default
              */
             raw_name: string;
+            /**
+             * Gender
+             * @default
+             */
+            gender: string;
         };
         /** OrganiserCsvRowCommitIn */
         OrganiserCsvRowCommitIn: {
@@ -4225,6 +4318,73 @@ export interface components {
             entrants: components["schemas"]["OrganiserDrawEntrantOptionOut"][];
             /** Matches */
             matches: components["schemas"]["OrganiserMatchQueueItemOut"][];
+        };
+        /** OrganiserPairDrawOut */
+        OrganiserPairDrawOut: {
+            /** Draw Slug */
+            draw_slug: string;
+            /** Pairs Created */
+            pairs_created: number;
+            /** Unpaired Remaining */
+            unpaired_remaining: number;
+            /** Unresolved Gender Count */
+            unresolved_gender_count: number;
+            /** Mixed Ratings Created */
+            mixed_ratings_created: number;
+        };
+        /** OrganiserRandomPairIn */
+        OrganiserRandomPairIn: {
+            /** Seed */
+            seed?: number | null;
+            /**
+             * Reset Existing Pairs
+             * @default false
+             */
+            reset_existing_pairs: boolean;
+        };
+        /** OrganiserManualPairIn */
+        OrganiserManualPairIn: {
+            /** Entrant A Id */
+            entrant_a_id: number;
+            /** Entrant B Id */
+            entrant_b_id: number;
+        };
+        /** OrganiserUnpairOut */
+        OrganiserUnpairOut: {
+            /** Draw Slug */
+            draw_slug: string;
+            /** Unpaired Entrant Ids */
+            unpaired_entrant_ids: number[];
+        };
+        /** OrganiserGenerateBracketOut */
+        OrganiserGenerateBracketOut: {
+            /** Draw Slug */
+            draw_slug: string;
+            /** Draw Size */
+            draw_size: number;
+            /** Entrants Placed */
+            entrants_placed: number;
+            /** Byes Count */
+            byes_count: number;
+            /** Rounds Created */
+            rounds_created: number;
+            /** Matches Created */
+            matches_created: number;
+        };
+        /** OrganiserGenerateBracketIn */
+        OrganiserGenerateBracketIn: {
+            /** Seed */
+            seed?: number | null;
+            /**
+             * Force Reset
+             * @default false
+             */
+            force_reset: boolean;
+            /**
+             * Ignore Unpaired
+             * @default false
+             */
+            ignore_unpaired: boolean;
         };
         /** OrganiserMatchUpdateOut */
         OrganiserMatchUpdateOut: {
@@ -5625,6 +5785,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganiserDrawMatchesOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_pair_draw_randomly_endpoint: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserRandomPairIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserPairDrawOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_pair_draw_manually_endpoint: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserManualPairIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserDrawEntrantOptionOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_unpair_draw_entrant_endpoint: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+                draw_slug: string;
+                entrant_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserUnpairOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_generate_draw_bracket_endpoint: {
+        parameters: {
+            query?: {
+                competition_slug?: string | null;
+            };
+            header?: never;
+            path: {
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserGenerateBracketIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserGenerateBracketOut"];
                 };
             };
         };

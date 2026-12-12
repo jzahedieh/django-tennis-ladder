@@ -1075,3 +1075,221 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
         self.assertEqual(late_md.status_code, 201)
         self.assertEqual(late_md.json()["display_label"], "Tom Smith")
         self.assertEqual(late_md.json()["grade"], "TBC")
+
+    def test_csv_person_dedupe_gender_propagation_and_draw_builder_flows(self):
+        org_headers = self._auth_header(self.organiser_user)
+
+        # 1. Create draft 2029 edition
+        ed_res = self.client.post(
+            "/v1/competitions/organiser/brookside/editions/",
+            data=json.dumps({"year": 2029, "is_public": False, "status": "upcoming"}),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(ed_res.status_code, 201)
+
+        # 2. CSV with new person entering 3 events + Mixed-only new person without known gender
+        csv_text = (
+            '"Titel","Member ID","Name","Email","Mobile","Comment","Outstanding",\r\n'
+            '"Brookside: Men\'s Singles","801","Jamie Dual","jamie@example.com","07700 900801","","0.00",\r\n'
+            '"Brookside: Men\'s Doubles","801","Jamie Dual","jamie@example.com","07700 900801","","0.00",\r\n'
+            '"Brookside: Mixed Doubles","801","Jamie Dual","jamie@example.com","07700 900801","","0.00",\r\n'
+            '"Brookside: Mixed Doubles","802","Sam Solo","sam@example.com","07700 900802","","0.00",\r\n'
+            '"","","","","","","0.00**",\r\n'
+        )
+        prev = self.client.post(
+            "/v1/competitions/organiser/brookside/2029/entries/csv-preview/",
+            data=json.dumps({"event_key": "auto", "csv_text": csv_text}),
+            content_type="application/json",
+            **org_headers,
+        ).json()
+        self.assertEqual(prev["total_rows"], 4)
+        pkeys = [r["person_key"] for r in prev["rows"]]
+        # Same person_key shared across all 3 events for Jamie Dual!
+        self.assertEqual(len({pkeys[0], pkeys[1], pkeys[2]}), 1)
+        self.assertNotEqual(pkeys[0], pkeys[3])
+        # Gender inferred onto Mixed row from Men's Singles/Doubles
+        self.assertEqual(prev["rows"][2]["inferred_gender"], "men")
+        self.assertEqual(prev["rows"][3]["inferred_gender"], "")
+
+        # Commit supplying explicit gender="women" for Mixed-only Sam Solo
+        comm_rows = []
+        for idx, r in enumerate(prev["rows"]):
+            m_g = "women" if idx == 3 else (r["inferred_gender"] or "")
+            comm_rows.append(
+                {
+                    "event_key": r["event_key"],
+                    "members": [
+                        {
+                            "competitor_id": None,
+                            "ladder_player_id": None,
+                            "raw_name": r["members"][0]["raw_name"],
+                            "gender": m_g,
+                        }
+                    ],
+                    "parsed_team": None,
+                    "grade": "",
+                    "notes": "",
+                    "skip": False,
+                }
+            )
+        comm = self.client.post(
+            "/v1/competitions/organiser/brookside/2029/entries/csv-commit/",
+            data=json.dumps({"event_key": "auto", "rows": comm_rows}),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(comm.status_code, 200)
+        # Exactly 2 Competitor records created (1 Jamie Dual, 1 Sam Solo) — zero duplicates!
+        self.assertEqual(comm.json()["competitors_created"], 2)
+        self.assertEqual(
+            Competitor.objects.filter(first_name="Jamie", last_name="Dual").count(), 1
+        )
+        sam = Competitor.objects.get(first_name="Sam", last_name="Solo")
+        self.assertEqual(sam.gender, "women")
+
+        # 3. Build Men's Doubles & Mixed Doubles draws for pairing + bracket generation tests
+        ed_2029 = CompetitionEdition.objects.get(competition=self.brookside, year=2029)
+        m2 = Competitor.objects.create(first_name="Ben", last_name="Man2", gender="men")
+        m3 = Competitor.objects.create(first_name="Carl", last_name="Man3", gender="men")
+        m4 = Competitor.objects.create(first_name="Dan", last_name="Man4", gender="men")
+        w2 = Competitor.objects.create(first_name="Eva", last_name="Woman2", gender="women")
+        u_nopick = Competitor.objects.create(first_name="Pat", last_name="Unknown")
+
+        # Give Men individual ratings so Table 3 & Mixed suggestions calculate cleanly
+        jamie = Competitor.objects.get(first_name="Jamie", last_name="Dual")
+        EditionRating.objects.filter(edition=ed_2029, category="men", competitor=jamie).update(grade="B")
+        EditionRating.objects.create(edition=ed_2029, category="men", competitor=m2, grade="B")
+        EditionRating.objects.create(edition=ed_2029, category="men", competitor=m3, grade="D")
+        EditionRating.objects.create(edition=ed_2029, category="men", competitor=m4, grade="D")
+        EditionRating.objects.filter(edition=ed_2029, category="women", competitor=sam).update(grade="D")
+        EditionRating.objects.create(edition=ed_2029, category="women", competitor=w2, grade="A")
+
+        draw_md_29 = Draw.objects.get(edition=ed_2029, slug="mens-doubles")
+        for c in (m2, m3, m4):
+            self._single_entrant(draw_md_29, None, c, grade="TBC")
+
+        draw_xd_29 = Draw.objects.get(edition=ed_2029, slug="mixed-doubles")
+        for c in (m2, m3, w2, u_nopick):
+            self._single_entrant(draw_xd_29, None, c, grade="TBC")
+
+        # Random pair Men's Doubles -> 2 pairs, 0 unpaired
+        rp_md = self.client.post(
+            "/v1/competitions/organiser/brookside/2029/draws/mens-doubles/pair-random/",
+            data=json.dumps({"seed": 42}),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(rp_md.status_code, 200)
+        self.assertEqual(rp_md.json()["pairs_created"], 2)
+        self.assertEqual(rp_md.json()["unpaired_remaining"], 0)
+        # All paired Men's Doubles entrants receive a non-TBC Table 3 grade!
+        md_ents = list(draw_md_29.entrants.filter(is_bye=False))
+        self.assertEqual(len(md_ents), 2)
+        self.assertTrue(all(e.effective_grade in GRADE_SCALE for e in md_ents))
+
+        # Random pair Mixed Doubles -> 2 Man+Woman pairs (m/w), 2 leftover (1 extra man + 1 unknown gender)
+        rp_xd = self.client.post(
+            "/v1/competitions/organiser/brookside/2029/draws/mixed-doubles/pair-random/",
+            data=json.dumps({"seed": 7}),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(rp_xd.status_code, 200)
+        self.assertEqual(rp_xd.json()["pairs_created"], 2)
+        self.assertEqual(rp_xd.json()["mixed_ratings_created"], 2)
+        self.assertEqual(rp_xd.json()["unresolved_gender_count"], 1)
+        self.assertEqual(rp_xd.json()["unpaired_remaining"], 2)
+        self.assertEqual(
+            EditionRating.objects.filter(edition=ed_2029, category="mixed").count(), 2
+        )
+
+        # Unpair one Mixed pair -> deletes un-overridden TBC Mixed rating & restores 2 solo entrants
+        xd_pair_ent = (
+            draw_xd_29.entrants.filter(is_bye=False)
+            .exclude(pair_key="")
+            .first()
+        )
+        unpair_res = self.client.post(
+            f"/v1/competitions/organiser/brookside/2029/draws/mixed-doubles/entrants/{xd_pair_ent.id}/unpair/",
+            **org_headers,
+        )
+        self.assertEqual(unpair_res.status_code, 200)
+        ids_back = unpair_res.json()["unpaired_entrant_ids"]
+        self.assertEqual(len(ids_back), 2)
+        self.assertEqual(
+            EditionRating.objects.filter(edition=ed_2029, category="mixed").count(), 1
+        )
+
+        # Manual pair those two solo entrants back together
+        man_pair = self.client.post(
+            "/v1/competitions/organiser/brookside/2029/draws/mixed-doubles/pair-manual/",
+            data=json.dumps({"entrant_a_id": ids_back[0], "entrant_b_id": ids_back[1]}),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(man_pair.status_code, 200)
+        self.assertEqual(
+            EditionRating.objects.filter(edition=ed_2029, category="mixed").count(), 2
+        )
+
+        # 4. Generate Knockout Bracket on 5-player Men's Singles -> size=8, 3 BYEs auto-advanced to SF
+        draw_ms_29 = Draw.objects.get(edition=ed_2029, slug="mens-singles")
+        for extra in (m2, m3, m4, sam):
+            self._single_entrant(draw_ms_29, None, extra, grade="D")
+
+        gen_res = self.client.post(
+            "/v1/competitions/organiser/brookside/2029/draws/mens-singles/generate-bracket/",
+            data=json.dumps({"seed": 11}),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(gen_res.status_code, 200)
+        gen = gen_res.json()
+        self.assertEqual(gen["draw_size"], 8)
+        self.assertEqual(gen["entrants_placed"], 5)
+        self.assertEqual(gen["byes_count"], 3)
+        self.assertEqual(gen["rounds_created"], 3)
+        self.assertEqual(gen["matches_created"], 7)
+
+        # All 3 BYE matches in Round 1 should have propagated into Round 2 (Semi-Finals)
+        r1_byes = TournamentMatch.objects.filter(
+            draw=draw_ms_29, outcome_type=TournamentMatch.OutcomeType.BYE
+        )
+        self.assertEqual(r1_byes.count(), 3)
+        r2_matches = list(
+            TournamentMatch.objects.filter(draw=draw_ms_29, round__round_number=2)
+        )
+        populated_r2_slots = sum(
+            (1 if m.entrant_a_id else 0) + (1 if m.entrant_b_id else 0)
+            for m in r2_matches
+        )
+        self.assertEqual(populated_r2_slots, 3)
+
+        # Regenerating unplayed bracket with force_reset=True works; recording a result locks it
+        regen_res = self.client.post(
+            "/v1/competitions/organiser/brookside/2029/draws/mens-singles/generate-bracket/",
+            data=json.dumps({"seed": 99, "force_reset": True}),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(regen_res.status_code, 200)
+        playable = TournamentMatch.objects.filter(
+            draw=draw_ms_29,
+            round__round_number=1,
+            outcome_type=TournamentMatch.OutcomeType.UNPLAYED,
+        ).first()
+        self.assertIsNotNone(playable)
+        self.client.patch(
+            f"/v1/competitions/organiser/matches/{playable.id}/",
+            data=json.dumps({"winner_id": playable.entrant_a_id, "raw_score": "6-4 6-4"}),
+            content_type="application/json",
+            **org_headers,
+        )
+        locked_res = self.client.post(
+            "/v1/competitions/organiser/brookside/2029/draws/mens-singles/generate-bracket/",
+            data=json.dumps({"force_reset": True}),
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(locked_res.status_code, 400)

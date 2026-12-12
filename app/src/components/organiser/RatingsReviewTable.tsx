@@ -67,6 +67,7 @@ export function RatingsReviewTable({
   year,
   rows,
   gradeScale,
+  initialCategory,
   onWorkspaceChanged,
   onJumpToCompare,
   onOpenAddEntry,
@@ -74,6 +75,7 @@ export function RatingsReviewTable({
   year: number;
   rows: OrganiserRatingRowOut[];
   gradeScale?: string[];
+  initialCategory?: CategoryFilter;
   onWorkspaceChanged: () => void;
   onJumpToCompare: (row: OrganiserRatingRowOut) => void;
   onOpenAddEntry: () => void;
@@ -81,7 +83,14 @@ export function RatingsReviewTable({
   const scale = gradeScale && gradeScale.length > 0 ? gradeScale : DEFAULT_GRADE_SCALE;
   const allGrades = useMemo(() => [...scale, "TBC"], [scale]);
 
-  const [catFilter, setCatFilter] = useState<CategoryFilter>("all");
+  const [catFilter, setCatFilter] = useState<CategoryFilter>(
+    initialCategory ?? "all"
+  );
+  useEffect(() => {
+    if (initialCategory) {
+      setCatFilter(initialCategory);
+    }
+  }, [initialCategory]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
@@ -265,15 +274,21 @@ export function RatingsReviewTable({
       return data;
     },
     onSuccess: (res) => {
+      const teamLbl =
+        res.club_team_tier === null
+          ? "Team ?"
+          : res.club_team_tier === 0
+          ? "Social"
+          : `Team ${res.club_team_tier}`;
+      const genderLbl =
+        res.gender === "men"
+          ? "Men"
+          : res.gender === "women"
+          ? "Women"
+          : "Gender ?";
       setNotice({
         type: "ok",
-        text: `Updated ${res.display_name} (${
-          res.club_team_tier === null
-            ? "Team ?"
-            : res.club_team_tier === 0
-            ? "Social"
-            : `Team ${res.club_team_tier}`
-        }).`,
+        text: `Updated ${res.display_name} (${teamLbl} · ${genderLbl}).`,
       });
       onWorkspaceChanged();
     },
@@ -598,7 +613,7 @@ export function RatingsReviewTable({
                             : ""}
                         </Text>
 
-                        {/* Inline Club Team Selector */}
+                        {/* Inline Club Team & Gender Selectors */}
                         <View style={styles.teamPickerRow}>
                           <Text style={styles.signalLabel}>Club Team:</Text>
                           {TEAM_OPTIONS.map((opt) => {
@@ -626,6 +641,36 @@ export function RatingsReviewTable({
                                   ]}
                                 >
                                   {opt.label}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                          <Text style={[styles.signalLabel, { marginLeft: 8 }]}>
+                            Gender:
+                          </Text>
+                          {(["men", "women"] as const).map((gOpt) => {
+                            const selected = row.competitor!.gender === gOpt;
+                            return (
+                              <Pressable
+                                key={gOpt}
+                                onPress={() =>
+                                  updateCompetitorMetaMutation.mutate({
+                                    competitorId: row.competitor!.id,
+                                    gender: gOpt,
+                                  })
+                                }
+                                style={[
+                                  styles.miniChip,
+                                  selected && styles.miniChipActive,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.miniChipText,
+                                    selected && styles.miniChipTextActive,
+                                  ]}
+                                >
+                                  {gOpt === "men" ? "Men" : "Women"}
                                 </Text>
                               </Pressable>
                             );
