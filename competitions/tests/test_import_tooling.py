@@ -6,12 +6,10 @@ import tempfile
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.test import TestCase, override_settings
-import openpyxl
 
 from api.auth import create_access_token
 from competitions.importers.pipeline import run_import
 from competitions.importers.providers import CanonicalJSONProvider
-from competitions.importers.rankings_xlsx import parse_rankings_xlsx
 from competitions.importers.scores import parse_tennis_score
 from competitions.models import (
     Competition,
@@ -133,46 +131,6 @@ class ImportToolingAndAdminApiTests(TestCase):
         self.assertEqual(Competitor.objects.count(), 0)
         self.assertGreater(HandicapRuleSet.objects.count(), 0)
         self.assertEqual(LadderPlayer.objects.count(), ladder_count_before)
-
-    def test_rankings_xlsx_parser_supports_2025_and_2026_layouts(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            # 2026 layout: 3-column blocks with spacer columns & trailing spaces
-            wb26 = openpyxl.Workbook()
-            ws26 = wb26.active
-            ws26.append(["Men Rankings", None, None, "Women Rankings", None, None, "Mixed Rankings", None])
-            ws26.append(["Paul Guenault ", "B ", None, "Sarah Burke", "D", None, "Paul Guenault &  Sarah Burke ", "C"])
-            ws26.append(["Antonio Agresta", "A", None, None, None, None, None, None])
-            p26 = Path(tmp) / "rankings_2026.xlsx"
-            wb26.save(p26)
-
-            res26 = parse_rankings_xlsx(p26)
-            self.assertEqual(res26.counts, {"men": 2, "women": 1, "mixed": 1})
-            self.assertEqual(res26.warnings, [])
-            self.assertEqual(
-                res26.ratings[0],
-                {"category": "men", "grade": "B", "members": ["Paul Guenault"]},
-            )
-            self.assertEqual(
-                res26.ratings[2],
-                {
-                    "category": "mixed",
-                    "grade": "C",
-                    "members": ["Paul Guenault", "Sarah Burke"],
-                },
-            )
-
-            # 2025 layout: row 2 header + Instructions column
-            wb25 = openpyxl.Workbook()
-            ws25 = wb25.active
-            ws25.append([None] * 8)
-            ws25.append(["Men", None, "Women", None, "Mixed", None, "Instructions", None])
-            ws25.append(["Antonio Agresta", "A", "Madeleine Maine", "D", "Antonio Agresta & Madeleine Maine", "B", "At 6-6, next game wins.", None])
-            p25 = Path(tmp) / "ratings_2025.xlsx"
-            wb25.save(p25)
-
-            res25 = parse_rankings_xlsx(p25)
-            self.assertEqual(res25.counts, {"men": 1, "women": 1, "mixed": 1})
-            self.assertEqual(res25.warnings, [])
 
     def test_pipeline_auto_hydrates_effective_grades_and_notes(self):
         comp_non_ladder = Competitor.objects.create(first_name="Dee", last_name="Ryder")

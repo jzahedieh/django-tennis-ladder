@@ -288,8 +288,8 @@ class CompetitionsApiAndAdminTests(TestCase):
 
     def test_admin_identity_resolution_backfill_and_anonymize_actions(self):
         run = ImportRun.objects.create(
-            provider="gsheets",
-            source_ref="test.xlsx",
+            provider="json",
+            source_ref="test.json",
             edition=self.edition,
             status=ImportRun.Status.SUCCEEDED,
             warnings_json=["Sample warning"],

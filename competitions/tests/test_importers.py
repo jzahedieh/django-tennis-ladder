@@ -5,15 +5,9 @@ import tempfile
 
 from django.core.management import call_command
 from django.test import TestCase
-import openpyxl
 
 from competitions.importers.pipeline import run_import
-from competitions.importers.providers import (
-    CanonicalJSONProvider,
-    GoogleSheetsGridProvider,
-    LTATournamentSoftwareProvider,
-    get_provider,
-)
+from competitions.importers.providers import CanonicalJSONProvider
 from competitions.importers.scores import parse_tennis_score
 from competitions.models import (
     Competition,
@@ -334,122 +328,7 @@ class ImporterPipelineAndProvidersTests(TestCase):
         self.assertEqual(graph_resp.json()["matches"], [])
         self.assertEqual(graph_resp.json()["rounds"], [])
 
-    def test_gsheets_provider_parses_realistic_brookside_xlsx_and_rankings(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            bracket_path = Path(tmp) / "5. Mixed Doubles.xlsx"
-            wb = openpyxl.Workbook()
-            ws_teams = wb.active
-            ws_teams.title = "Teams"
-            ws_teams["A1"] = "Rank"
-
-            ws = wb.create_sheet("Bracket - 4")
-            # Row 1 headers (including Brookside's 'Quaterfinals' typo style + dates)
-            ws["A1"] = "Semifinals\n16th May"
-            ws["D1"] = "Finals \n17th May"
-            ws["F1"] = "Semifinals\n16th May"
-
-            # Left SF: checkbox col A, name col B, split two-row 'Score:'
-            ws["A2"] = True
-            ws["B2"] = " Paul Guénault &  Alice Smith "
-            ws["A3"] = False
-            ws["B3"] = " bye"
-            ws["B4"] = "Score:"
-            ws["B5"] = ""  # blank after bye
-
-            # Stray club note in empty cell that MUST be ignored
-            ws["B8"] = "Playing 5 May"
-            ws["E3"] = "td"
-
-            # Right SF: name col F, checkbox col G, split two-row score
-            ws["F2"] = " James Mallinder & Kate Jones"
-            ws["G2"] = False
-            ws["F3"] = " Rob Morton & Sue Brown"
-            ws["G3"] = True
-            ws["F4"] = "Score:"
-            ws["F5"] = "6:2, 7:5"
-
-            # Center Finals: asymmetric checkboxes (left C6, right E7) + Champion/Score box
-            ws["C2"] = "Champion"
-            ws["C3"] = "Paul Guénault & Alice Smith"
-            ws["C4"] = "Score"
-            ws["C5"] = "3-6;7-5;9-7"
-
-            ws["C6"] = True
-            ws["D6"] = " Paul Guénault &  Alice Smith"
-            ws["D7"] = " Rob Morton & Sue Brown"
-            ws["E7"] = False
-
-            wb.save(bracket_path)
-
-            # Companion Rankings .xlsx
-            rankings_path = Path(tmp) / "6. Rankings - 2026.xlsx"
-            rwb = openpyxl.Workbook()
-            rws = rwb.active
-            rws.title = "Sheet1"
-            rws["A1"] = "Men Rankings"
-            rws["D1"] = "Women Rankings"
-            rws["G1"] = "Mixed Rankings"
-            rws["A2"] = "Paul Guénault"
-            rws["B2"] = "C "
-            rws["A3"] = "James Mallinder"
-            rws["B3"] = "G"
-            rws["G2"] = "Paul Guénault &  James Mallinder"
-            rws["H2"] = "D"
-            rwb.save(rankings_path)
-
-            provider = GoogleSheetsGridProvider()
-            canonical = provider.load(
-                bracket_path,
-                year=2026,
-                rankings_file=rankings_path,
-            )
-            self.assertEqual(len(canonical.ratings), 3)
-            self.assertEqual(len(canonical.draws), 1)
-            d = canonical.draws[0]
-            self.assertEqual(d.gender_category, "mixed")
-            self.assertTrue(d.is_doubles)
-            self.assertEqual(len(d.rounds), 2)
-            self.assertEqual(len(d.matches), 3)
-            self.assertEqual(d.rounds[0].deadline_date.isoformat(), "2026-05-16")
-            self.assertEqual(d.rounds[1].deadline_date.isoformat(), "2026-05-17")
-
-            result = run_import(canonical, provider_name="gsheets", source_ref=str(bracket_path))
-            self.assertEqual(result.stats["matches_created"], 3)
-            self.assertEqual(result.stats["ratings_upserted"], 3)
-
-            # Verify split score '6:2, 7:5' normalized for winner B -> 2-6, 5-7
-            sf_right = TournamentMatch.objects.get(source_key="r1-m2")
-            self.assertEqual(
-                sf_right.sets_json,
-                [{"a": 2, "b": 6, "tb": None}, {"a": 5, "b": 7, "tb": None}],
-            )
-            # Verify Finals summary score '3-6;7-5;9-7' parsed cleanly
-            final_m = TournamentMatch.objects.get(source_key="r2-m1")
-            self.assertEqual(
-                final_m.sets_json,
-                [
-                    {"a": 3, "b": 6, "tb": None},
-                    {"a": 7, "b": 5, "tb": None},
-                    {"a": 9, "b": 7, "tb": None},
-                ],
-            )
-            # Verify bye match outcome
-            sf_left = TournamentMatch.objects.get(source_key="r1-m1")
-            self.assertEqual(sf_left.outcome_type, TournamentMatch.OutcomeType.BYE)
-
-            # Verify 2D JSON matrix input also works
-            json_matrix_path = Path(tmp) / "matrix.json"
-            grid_2d = [
-                [ws.cell(r, c).value for c in range(1, ws.max_column + 1)]
-                for r in range(1, ws.max_row + 1)
-            ]
-            json_matrix_path.write_text(
-                json.dumps({"sheets": {"Bracket - 4": grid_2d}}), encoding="utf-8"
-            )
-            from_json_matrix = provider.load(json_matrix_path, year=2026, draw_name="Mixed Doubles")
-            self.assertEqual(len(from_json_matrix.draws[0].matches), 3)
-
-    def test_management_commands_and_lta_placeholder(self):
+    def test_management_commands(self):
         # export_import_schema outputs valid JSON Schema + example
         out = StringIO()
         call_command("export_import_schema", stdout=out)
@@ -466,7 +345,6 @@ class ImporterPipelineAndProvidersTests(TestCase):
             dry_out = StringIO()
             call_command(
                 "import_competition_draw",
-                provider="json",
                 file_path=str(p),
                 dry_run=True,
                 stdout=dry_out,
@@ -477,15 +355,8 @@ class ImporterPipelineAndProvidersTests(TestCase):
             live_out = StringIO()
             call_command(
                 "import_competition_draw",
-                provider="json",
                 file_path=str(p),
                 stdout=live_out,
             )
             self.assertIn("ImportRun #", live_out.getvalue())
             self.assertEqual(Draw.objects.count(), 1)
-
-        # LTA provider is registered and raises NotImplementedError cleanly
-        lta = get_provider("lta")
-        self.assertIsInstance(lta, LTATournamentSoftwareProvider)
-        with self.assertRaises(NotImplementedError):
-            lta.load("dummy.html")

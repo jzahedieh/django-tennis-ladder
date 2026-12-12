@@ -1630,19 +1630,22 @@ class Command(BaseCommand):
         provider = CanonicalJSONProvider()
         is_active_2026 = not bool(options["off_season"])
 
-        has_real_gsheets_2026 = ImportRun.objects.filter(
-            edition__competition__slug="brookside-handicap",
-            edition__year=2026,
-            provider="gsheets",
-            dry_run=False,
-            status=ImportRun.Status.SUCCEEDED,
-        ).exists()
+        has_real_import_2026 = (
+            ImportRun.objects.filter(
+                edition__competition__slug="brookside-handicap",
+                edition__year=2026,
+                dry_run=False,
+                status=ImportRun.Status.SUCCEEDED,
+            )
+            .exclude(source_ref="seed_competitions_dev")
+            .exists()
+        )
 
         payloads: list[dict] = []
-        if has_real_gsheets_2026:
+        if has_real_import_2026:
             self.stdout.write(
                 self.style.WARNING(
-                    "Preserving existing Brookside 2026 gsheets import (skipping 2026 dev seed)."
+                    "Preserving existing Brookside 2026 import (skipping 2026 dev seed)."
                 )
             )
         else:
