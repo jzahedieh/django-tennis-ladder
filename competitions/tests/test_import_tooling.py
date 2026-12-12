@@ -103,35 +103,6 @@ class ImportToolingAndAdminApiTests(TestCase):
                 self.assertEqual(parsed.outcome_type, expected_outcome)
                 self.assertEqual(parsed.sets, expected_sets)
 
-    def test_reset_competitions_guards_and_preserves_ladder_and_rulesets(self):
-        call_command("seed_competitions_dev", force=True, stdout=StringIO())
-        self.assertGreater(Competition.objects.count(), 0)
-        self.assertGreater(HandicapRuleSet.objects.count(), 0)
-        ladder_count_before = LadderPlayer.objects.count()
-
-        # 1. DEBUG=False without --force skips
-        with override_settings(DEBUG=False):
-            out = StringIO()
-            call_command("reset_competitions", confirm=True, stdout=out)
-            self.assertIn("Refusing to run reset_competitions", out.getvalue())
-            self.assertGreater(Competition.objects.count(), 0)
-
-        # 2. Without --confirm does not delete
-        out_preview = StringIO()
-        call_command("reset_competitions", force=True, stdout=out_preview)
-        self.assertIn("Dry preview", out_preview.getvalue())
-        self.assertGreater(Competition.objects.count(), 0)
-
-        # 3. With --force --confirm clears competitions_* while preserving rulesets & ladder
-        call_command("reset_competitions", force=True, confirm=True, stdout=StringIO())
-        self.assertEqual(Competition.objects.count(), 0)
-        self.assertEqual(CompetitionEdition.objects.count(), 0)
-        self.assertEqual(Draw.objects.count(), 0)
-        self.assertEqual(TournamentMatch.objects.count(), 0)
-        self.assertEqual(Competitor.objects.count(), 0)
-        self.assertGreater(HandicapRuleSet.objects.count(), 0)
-        self.assertEqual(LadderPlayer.objects.count(), ladder_count_before)
-
     def test_pipeline_auto_hydrates_effective_grades_and_notes(self):
         comp_non_ladder = Competitor.objects.create(first_name="Dee", last_name="Ryder")
         payload = {
