@@ -296,3 +296,15 @@ if not DEBUG:
     X_FRAME_OPTIONS = 'DENY'
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
+# Mobile app credential association (.well-known/assetlinks.json & apple-app-site-association)
+MOBILE_APP_PACKAGE_NAME = os.environ.get(
+    "MOBILE_APP_PACKAGE_NAME",
+    "uk.co.highgateladder.competitions",
+)
+ANDROID_SHA256_CERT_FINGERPRINTS = [
+    fp.strip()
+    for fp in os.environ.get("ANDROID_SHA256_CERT_FINGERPRINTS", "").split(",")
+    if fp.strip()
+]
+APPLE_TEAM_ID = os.environ.get("APPLE_TEAM_ID", "").strip()
+

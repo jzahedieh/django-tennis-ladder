@@ -60,8 +60,11 @@ export default function LoginScreen() {
             onChangeText={setEmail}
             autoCapitalize="none"
             autoCorrect={false}
-            autoComplete="email"
+            autoComplete="username"
+            textContentType="username"
+            importantForAutofill="yes"
             keyboardType="email-address"
+            returnKeyType="next"
             placeholder="you@example.com"
             style={styles.input}
           />
@@ -71,7 +74,10 @@ export default function LoginScreen() {
             value={password}
             onChangeText={setPassword}
             secureTextEntry
-            autoComplete="password"
+            autoComplete="current-password"
+            textContentType="password"
+            importantForAutofill="yes"
+            returnKeyType="go"
             placeholder="Password"
             style={styles.input}
             onSubmitEditing={() => void handleLogin()}

@@ -4,10 +4,17 @@ from django.conf.urls.static import static
 from django.contrib import admin
 
 from api.api import api as ninja_api
+from tennis.well_known import apple_app_site_association, assetlinks_json
 
 admin.autodiscover()
 
 urlpatterns = [
+    path('.well-known/assetlinks.json', assetlinks_json, name='well-known-assetlinks'),
+    path(
+        '.well-known/apple-app-site-association',
+        apple_app_site_association,
+        name='well-known-aasa',
+    ),
     path('v1/', ninja_api.urls),
     path('', include('ladder.urls')),
     path('accounts/', include('django.contrib.auth.urls')),

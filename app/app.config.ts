@@ -67,6 +67,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     supportsTablet: true,
     bundleIdentifier: "uk.co.highgateladder.competitions",
+    associatedDomains: [
+      "webcredentials:highgate-ladder.co.uk",
+      "webcredentials:www.highgate-ladder.co.uk",
+    ],
   },
   android: {
     package: "uk.co.highgateladder.competitions",
