@@ -21,6 +21,7 @@ class Season(models.Model):
         default=False,
         help_text="If enabled, this season is a draft and not yet published."
     )
+    published_notified_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-start_date',]

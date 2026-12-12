@@ -1,7 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import json
 import logging
-import threading
 import urllib.error
 import urllib.request
 from typing import Iterable
@@ -16,6 +16,9 @@ logger = logging.getLogger(__name__)
 EXPO_PUSH_CHUNK_SIZE = 100
 EXPO_PUSH_TIMEOUT_SECONDS = 10
 VALID_EXPO_TOKEN_PREFIXES = ("ExponentPushToken[", "ExpoPushToken[")
+_PUSH_EXECUTOR = ThreadPoolExecutor(
+    max_workers=2, thread_name_prefix="expo-push"
+)
 
 
 def is_valid_expo_push_token(token: str) -> bool:
@@ -184,11 +187,12 @@ def send_push_messages(
         def _deliver_in_thread() -> None:
             try:
                 _deliver()
+            except Exception:
+                logger.exception("Unhandled error during background push delivery")
             finally:
                 close_old_connections()
 
-        thread = threading.Thread(target=_deliver_in_thread, daemon=True)
-        thread.start()
+        _PUSH_EXECUTOR.submit(_deliver_in_thread)
         return {"queued": len(valid_messages)}
 
     return _deliver()
