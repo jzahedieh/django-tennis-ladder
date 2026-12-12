@@ -254,9 +254,14 @@ export function CompetitionOverviewSection({
           right={
             <Badge
               label={
-                edition.status.charAt(0).toUpperCase() + edition.status.slice(1)
+                !edition.is_public
+                  ? "Unpublished Draft"
+                  : edition.status.charAt(0).toUpperCase() +
+                    edition.status.slice(1)
               }
-              variant={statusVariant(edition.status)}
+              variant={
+                !edition.is_public ? "danger" : statusVariant(edition.status)
+              }
             />
           }
         />
@@ -267,9 +272,9 @@ export function CompetitionOverviewSection({
           />
           {totalMatches > 0 ? (
             <Badge label={`${totalMatches} Matches`} variant="green" />
-          ) : (
+          ) : edition.is_public && edition.status !== "upcoming" ? (
             <Badge label="Roll of Honour Archive" variant="amber" />
-          )}
+          ) : null}
           {edition.finals_date ? (
             <Badge
               label={`Finals Day · ${formatDate(edition.finals_date)}`}

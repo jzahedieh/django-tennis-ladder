@@ -168,10 +168,14 @@ export function CompetitionSwitcherModal() {
                   comp.accent_color
                 );
                 const selected = currentCompetitionSlug === comp.slug;
-                const activeEdition = comp.editions.find(
+                const publicEditions = comp.editions.filter((e) => e.is_public);
+                const draftCount = comp.editions.length - publicEditions.length;
+                const activeEdition = publicEditions.find(
                   (e) => e.status === "active"
                 );
-                const years = comp.editions.map((e) => e.year);
+                const rangeSource =
+                  publicEditions.length > 0 ? publicEditions : comp.editions;
+                const years = rangeSource.map((e) => e.year);
                 const yearRange =
                   years.length > 1
                     ? `${Math.min(...years)}–${Math.max(...years)}`
@@ -226,11 +230,30 @@ export function CompetitionSwitcherModal() {
                               {activeEdition.year} Active
                             </Text>
                           </View>
+                        ) : publicEditions.length === 0 && draftCount > 0 ? (
+                          <View
+                            style={[
+                              styles.activePill,
+                              { backgroundColor: colors.dangerSoft },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.activePillText,
+                                { color: colors.danger },
+                              ]}
+                            >
+                              Unpublished Draft
+                            </Text>
+                          </View>
                         ) : null}
                       </View>
                       <Text style={styles.optionSub}>
-                        {yearRange} · {comp.editions.length} edition
-                        {comp.editions.length === 1 ? "" : "s"}
+                        {yearRange} · {publicEditions.length} edition
+                        {publicEditions.length === 1 ? "" : "s"}
+                        {draftCount > 0
+                          ? ` · ${draftCount} unpublished draft${draftCount === 1 ? "" : "s"}`
+                          : ""}
                         {comp.competition_type === "handicap"
                           ? " · Ratings & Handicap Calculator"
                           : ""}
