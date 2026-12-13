@@ -888,3 +888,304 @@ class CompetitionResultEntryTests(TestCase):
             )
             self.assertFalse(main_entered["can_edit"])
             self.assertIn("plate", main_entered["lock_reason"].lower())
+
+    def test_championship_match_tb10_and_late_round_full_set_rules(self):
+        ed = CompetitionEdition.objects.create(
+            competition=self.championships,
+            year=2026,
+            slug="2026",
+            name="Club Championships 2026",
+            status=CompetitionEdition.Status.ACTIVE,
+            is_public=True,
+            rules_config={
+                "third_set_format": "match_tb10",
+                "late_round_from": "qf",
+                "deuce_rule": "advantage",
+            },
+        )
+        draw = Draw.objects.create(
+            edition=ed,
+            name="Men's Singles",
+            slug="mens-singles",
+            gender_category=Draw.GenderCategory.MEN,
+            is_doubles=False,
+            draw_format=Draw.DrawFormat.KNOCKOUT,
+            draw_size=16,
+        )
+        e_a = self._add_entrant(draw, [self.comp_a])
+        e_b = self._add_entrant(draw, [self.comp_b])
+        e_c = self._add_entrant(draw, [self.comp_c])
+        e_d = self._add_entrant(draw, [self.comp_d])
+
+        r1 = Round.objects.create(draw=draw, round_number=1, name="Round 1")
+        r3 = Round.objects.create(draw=draw, round_number=3, name="Quarter-Finals")
+        r4 = Round.objects.create(draw=draw, round_number=4, name="Semi-Finals")
+        r5 = Round.objects.create(draw=draw, round_number=5, name="Final")
+
+        m_early = TournamentMatch.objects.create(
+            draw=draw,
+            round=r1,
+            position_in_round=1,
+            source_key="r1-1",
+            entrant_a=e_a,
+            entrant_b=e_b,
+        )
+        m_qf = TournamentMatch.objects.create(
+            draw=draw,
+            round=r3,
+            position_in_round=1,
+            source_key="r3-1",
+            entrant_a=e_a,
+            entrant_b=e_c,
+        )
+        m_sf = TournamentMatch.objects.create(
+            draw=draw,
+            round=r4,
+            position_in_round=1,
+            source_key="r4-1",
+            entrant_a=e_c,
+            entrant_b=e_d,
+        )
+        m_final = TournamentMatch.objects.create(
+            draw=draw,
+            round=r5,
+            position_in_round=1,
+            source_key="r5-1",
+            entrant_a=e_b,
+            entrant_b=e_d,
+        )
+
+        ctx = self.client.get(
+            "/v1/competitions/championships/results/entry/",
+            **_auth_headers(self.user_a),
+        )
+        self.assertEqual(ctx.status_code, 200)
+        by_id = {m["match_id"]: m for m in ctx.json()["playable_matches"]}
+        self.assertEqual(by_id[m_early.id]["third_set_format"], "match_tb10")
+        self.assertEqual(by_id[m_qf.id]["third_set_format"], "full_set_tb7")
+
+        # Early round rejects full 3rd set (6-4) and non-win-by-2 TB (10-9)
+        for bad_set3 in [{"my_games": 6, "opp_games": 4}, {"my_games": 10, "opp_games": 9}]:
+            r_bad = self.client.post(
+                f"/v1/competitions/championships/results/entry/{m_early.id}/",
+                data=json.dumps(
+                    {
+                        "outcome": "won",
+                        "sets": [
+                            {"my_games": 6, "opp_games": 4},
+                            {"my_games": 3, "opp_games": 6},
+                            bad_set3,
+                        ],
+                    }
+                ),
+                content_type="application/json",
+                **_auth_headers(self.user_a),
+            )
+            self.assertEqual(r_bad.status_code, 400)
+
+        # Early round accepts 10-7 and extended 12-10 championship TB
+        r_ok = self.client.post(
+            f"/v1/competitions/championships/results/entry/{m_early.id}/",
+            data=json.dumps(
+                {
+                    "outcome": "won",
+                    "sets": [
+                        {"my_games": 6, "opp_games": 4},
+                        {"my_games": 3, "opp_games": 6},
+                        {"my_games": 12, "opp_games": 10},
+                    ],
+                }
+            ),
+            content_type="application/json",
+            **_auth_headers(self.user_a),
+        )
+        self.assertEqual(r_ok.status_code, 200)
+
+        # Entered match retains its per-match third_set_format
+        ctx_after = self.client.get(
+            "/v1/competitions/championships/results/entry/",
+            **_auth_headers(self.user_a),
+        ).json()
+        entered_early = next(
+            m for m in ctx_after["entered_matches"] if m["match_id"] == m_early.id
+        )
+        self.assertEqual(entered_early["third_set_format"], "match_tb10")
+
+        # QF rejects 10-7 and accepts 7-6(5)
+        r_qf_bad = self.client.post(
+            f"/v1/competitions/championships/results/entry/{m_qf.id}/",
+            data=json.dumps(
+                {
+                    "outcome": "won",
+                    "sets": [
+                        {"my_games": 6, "opp_games": 4},
+                        {"my_games": 3, "opp_games": 6},
+                        {"my_games": 10, "opp_games": 7},
+                    ],
+                }
+            ),
+            content_type="application/json",
+            **_auth_headers(self.user_a),
+        )
+        self.assertEqual(r_qf_bad.status_code, 400)
+
+        r_qf_ok = self.client.post(
+            f"/v1/competitions/championships/results/entry/{m_qf.id}/",
+            data=json.dumps(
+                {
+                    "outcome": "won",
+                    "sets": [
+                        {"my_games": 6, "opp_games": 4},
+                        {"my_games": 3, "opp_games": 6},
+                        {"my_games": 7, "opp_games": 6, "tb": 5},
+                    ],
+                }
+            ),
+            content_type="application/json",
+            **_auth_headers(self.user_a),
+        )
+        self.assertEqual(r_qf_ok.status_code, 200)
+
+        # SF and Final also require full_set_tb7
+        ctx_c = self.client.get(
+            "/v1/competitions/championships/results/entry/",
+            **_auth_headers(self.user_c),
+        ).json()
+        self.assertEqual(ctx_c["playable_matches"][0]["match_id"], m_sf.id)
+        self.assertEqual(ctx_c["playable_matches"][0]["third_set_format"], "full_set_tb7")
+
+        r_fin_bad = self.client.post(
+            f"/v1/competitions/championships/results/entry/{m_final.id}/",
+            data=json.dumps(
+                {
+                    "outcome": "won",
+                    "sets": [
+                        {"my_games": 6, "opp_games": 2},
+                        {"my_games": 4, "opp_games": 6},
+                        {"my_games": 10, "opp_games": 5},
+                    ],
+                }
+            ),
+            content_type="application/json",
+            **_auth_headers(self.user_b),
+        )
+        self.assertEqual(r_fin_bad.status_code, 400)
+
+    def test_championship_match_tb10_optional_early_and_mandatory_qf_full_set(self):
+        ed = CompetitionEdition.objects.create(
+            competition=self.championships,
+            year=2025,
+            slug="2025",
+            name="Club Championships 2025",
+            status=CompetitionEdition.Status.ACTIVE,
+            is_public=True,
+            rules_config={
+                "third_set_format": "match_tb10_optional",
+                "late_round_from": "qf",
+            },
+        )
+        draw = Draw.objects.create(
+            edition=ed,
+            name="Women's Singles",
+            slug="womens-singles",
+            gender_category=Draw.GenderCategory.WOMEN,
+            is_doubles=False,
+            draw_format=Draw.DrawFormat.KNOCKOUT,
+            draw_size=16,
+        )
+        e_a = self._add_entrant(draw, [self.comp_a])
+        e_b = self._add_entrant(draw, [self.comp_b])
+        e_c = self._add_entrant(draw, [self.comp_c])
+        e_d = self._add_entrant(draw, [self.comp_d])
+
+        r1 = Round.objects.create(draw=draw, round_number=1, name="Round 1")
+        r2 = Round.objects.create(draw=draw, round_number=2, name="Quarter-Finals")
+        Round.objects.create(draw=draw, round_number=3, name="Semi-Finals")
+        Round.objects.create(draw=draw, round_number=4, name="Final")
+
+        m_tb = TournamentMatch.objects.create(
+            draw=draw,
+            round=r1,
+            position_in_round=1,
+            source_key="r1-1",
+            entrant_a=e_a,
+            entrant_b=e_b,
+        )
+        m_full = TournamentMatch.objects.create(
+            draw=draw,
+            round=r1,
+            position_in_round=2,
+            source_key="r1-2",
+            entrant_a=e_c,
+            entrant_b=e_d,
+        )
+        m_qf = TournamentMatch.objects.create(
+            draw=draw,
+            round=r2,
+            position_in_round=1,
+            source_key="r2-1",
+            entrant_a=e_a,
+            entrant_b=e_d,
+        )
+
+        ctx = self.client.get(
+            "/v1/competitions/championships/results/entry/",
+            **_auth_headers(self.user_a),
+        ).json()
+        by_id = {m["match_id"]: m for m in ctx["playable_matches"]}
+        self.assertEqual(by_id[m_tb.id]["third_set_format"], "match_tb10_optional")
+        self.assertEqual(by_id[m_qf.id]["third_set_format"], "full_set_tb7")
+
+        # Early round optional accepts 10-point TB (10-7)
+        r1_ok = self.client.post(
+            f"/v1/competitions/championships/results/entry/{m_tb.id}/",
+            data=json.dumps(
+                {
+                    "outcome": "won",
+                    "sets": [
+                        {"my_games": 6, "opp_games": 4},
+                        {"my_games": 4, "opp_games": 6},
+                        {"my_games": 10, "opp_games": 7},
+                    ],
+                }
+            ),
+            content_type="application/json",
+            **_auth_headers(self.user_a),
+        )
+        self.assertEqual(r1_ok.status_code, 200)
+
+        # Early round optional also accepts full 3rd set (6-4)
+        r2_ok = self.client.post(
+            f"/v1/competitions/championships/results/entry/{m_full.id}/",
+            data=json.dumps(
+                {
+                    "outcome": "won",
+                    "sets": [
+                        {"my_games": 6, "opp_games": 4},
+                        {"my_games": 4, "opp_games": 6},
+                        {"my_games": 6, "opp_games": 4},
+                    ],
+                }
+            ),
+            content_type="application/json",
+            **_auth_headers(self.user_c),
+        )
+        self.assertEqual(r2_ok.status_code, 200)
+
+        # QF forces full set and rejects 10-7
+        rqf_bad = self.client.post(
+            f"/v1/competitions/championships/results/entry/{m_qf.id}/",
+            data=json.dumps(
+                {
+                    "outcome": "won",
+                    "sets": [
+                        {"my_games": 6, "opp_games": 4},
+                        {"my_games": 4, "opp_games": 6},
+                        {"my_games": 10, "opp_games": 7},
+                    ],
+                }
+            ),
+            content_type="application/json",
+            **_auth_headers(self.user_a),
+        )
+        self.assertEqual(rqf_bad.status_code, 400)

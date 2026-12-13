@@ -20,7 +20,10 @@ import type {
   OrganiserPlateCandidateOut,
   OrganiserRoundOut,
 } from "../../api/types";
-import { BROOKSIDE_THEME } from "../../theme/competitionThemes";
+import {
+  BROOKSIDE_THEME,
+  type CompetitionTheme,
+} from "../../theme/competitionThemes";
 import { colors, radii, spacing } from "../../theme/tokens";
 import { Badge, Button, Card, EmptyState, LoadingState } from "../ui";
 
@@ -49,6 +52,8 @@ function nextPowerOfTwo(n: number): number {
 export function DrawBuilderPanel({
   year,
   competitionSlug,
+  hasHandicap = true,
+  theme = BROOKSIDE_THEME,
   edition,
   draws,
   onWorkspaceChanged,
@@ -56,10 +61,12 @@ export function DrawBuilderPanel({
 }: {
   year: number;
   competitionSlug: string;
+  hasHandicap?: boolean;
+  theme?: CompetitionTheme;
   edition: CompetitionEditionSummaryOut;
   draws: OrganiserDrawMetaOut[];
   onWorkspaceChanged: () => void;
-  onOpenMixedRatings: () => void;
+  onOpenMixedRatings?: () => void;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -74,6 +81,7 @@ export function DrawBuilderPanel({
   const [roundDateDrafts, setRoundDateDrafts] = useState<
     Record<number, string>
   >({});
+  const [seedDrafts, setSeedDrafts] = useState<Record<number, string>>({});
   const [notice, setNotice] = useState<{
     type: "ok" | "err";
     text: string;
@@ -84,19 +92,26 @@ export function DrawBuilderPanel({
     setIgnoreUnpaired(false);
     setPlateSelectionOverrides({});
     setRoundDateDrafts({});
+    setSeedDrafts({});
     if (draws.length > 0 && !draws.some((d) => d.slug === selectedDrawSlug)) {
       setSelectedDrawSlug(pickDefaultDrawSlug(draws));
     }
-  }, [year, draws, selectedDrawSlug]);
+  }, [competitionSlug, year, draws, selectedDrawSlug]);
 
   const drawQuery = useQuery({
-    queryKey: ["organiser-draw-builder", year, selectedDrawSlug],
+    queryKey: ["organiser-draw-builder", competitionSlug, year, selectedDrawSlug],
     enabled: Boolean(selectedDrawSlug),
     queryFn: async () => {
       const { data, error } = await apiClient.GET(
-        "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/matches/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/matches/",
         {
-          params: { path: { year, draw_slug: selectedDrawSlug } },
+          params: {
+            path: {
+              competition_slug: competitionSlug,
+              year,
+              draw_slug: selectedDrawSlug,
+            },
+          },
         }
       );
       if (error || !data) {
@@ -114,13 +129,19 @@ export function DrawBuilderPanel({
   const hasMatches = matches.length > 0;
 
   const platePreviewQuery = useQuery({
-    queryKey: ["organiser-plate-preview", year, selectedDrawSlug],
+    queryKey: ["organiser-plate-preview", competitionSlug, year, selectedDrawSlug],
     enabled: Boolean(drawMeta && !drawMeta.is_plate && hasMatches),
     queryFn: async () => {
       const { data, error } = await apiClient.GET(
-        "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/plate-preview/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/plate-preview/",
         {
-          params: { path: { year, draw_slug: selectedDrawSlug } },
+          params: {
+            path: {
+              competition_slug: competitionSlug,
+              year,
+              draw_slug: selectedDrawSlug,
+            },
+          },
         }
       );
       if (error || !data) {
@@ -231,9 +252,15 @@ export function DrawBuilderPanel({
         )
         .map((c) => c.slot_key);
       const { data, error } = await apiClient.POST(
-        "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/generate-plate/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/generate-plate/",
         {
-          params: { path: { year, draw_slug: selectedDrawSlug } },
+          params: {
+            path: {
+              competition_slug: competitionSlug,
+              year,
+              draw_slug: selectedDrawSlug,
+            },
+          },
           body: {
             excluded_slot_keys: excluded,
             force_reset: forceReset,
@@ -253,7 +280,7 @@ export function DrawBuilderPanel({
         text: `Generated ${res.plate_draw_name} (${res.draw_size}-draw: ${res.confirmed_count} confirmed, ${res.conditional_count} pending feeder(s) in R1, ${res.byes_count} BYEs).`,
       });
       void queryClient.invalidateQueries({
-        queryKey: ["organiser-plate-preview", year, selectedDrawSlug],
+        queryKey: ["organiser-plate-preview", competitionSlug, year, selectedDrawSlug],
       });
       onWorkspaceChanged();
       setSelectedDrawSlug(res.plate_draw_slug);
@@ -266,9 +293,15 @@ export function DrawBuilderPanel({
   const randomPairMutation = useMutation({
     mutationFn: async (resetExisting: boolean) => {
       const { data, error } = await apiClient.POST(
-        "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/pair-random/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/pair-random/",
         {
-          params: { path: { year, draw_slug: selectedDrawSlug } },
+          params: {
+            path: {
+              competition_slug: competitionSlug,
+              year,
+              draw_slug: selectedDrawSlug,
+            },
+          },
           body: { reset_existing_pairs: resetExisting },
         }
       );
@@ -280,7 +313,7 @@ export function DrawBuilderPanel({
     onSuccess: (res) => {
       setSelectedUnpairedIds([]);
       const msg =
-        drawMeta?.gender_category === "mixed"
+        hasHandicap && drawMeta?.gender_category === "mixed"
           ? `Paired ${res.pairs_created} Mixed team(s) (${res.mixed_ratings_created} Mixed rating row(s) created, ${res.unpaired_remaining} unpaired, ${res.unresolved_gender_count} unresolved gender).`
           : `Paired ${res.pairs_created} doubles team(s) (${res.unpaired_remaining} unpaired remaining).`;
       setNotice({ type: "ok", text: msg });
@@ -295,9 +328,15 @@ export function DrawBuilderPanel({
   const manualPairMutation = useMutation({
     mutationFn: async ([idA, idB]: [number, number]) => {
       const { data, error } = await apiClient.POST(
-        "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/pair-manual/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/pair-manual/",
         {
-          params: { path: { year, draw_slug: selectedDrawSlug } },
+          params: {
+            path: {
+              competition_slug: competitionSlug,
+              year,
+              draw_slug: selectedDrawSlug,
+            },
+          },
           body: { entrant_a_id: idA, entrant_b_id: idB },
         }
       );
@@ -311,7 +350,7 @@ export function DrawBuilderPanel({
       setNotice({
         type: "ok",
         text: `Paired ${res.display_label}${
-          res.effective_grade ? ` (Grade ${res.effective_grade})` : ""
+          hasHandicap && res.effective_grade ? ` (Grade ${res.effective_grade})` : ""
         }.`,
       });
       void drawQuery.refetch();
@@ -325,10 +364,11 @@ export function DrawBuilderPanel({
   const unpairMutation = useMutation({
     mutationFn: async (entrantId: number) => {
       const { data, error } = await apiClient.POST(
-        "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/entrants/{entrant_id}/unpair/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/entrants/{entrant_id}/unpair/",
         {
           params: {
             path: {
+              competition_slug: competitionSlug,
               year,
               draw_slug: selectedDrawSlug,
               entrant_id: entrantId,
@@ -384,12 +424,69 @@ export function DrawBuilderPanel({
     },
   });
 
+  const updateEntrantSeedMutation = useMutation({
+    mutationFn: async ({
+      entrantId,
+      rawSeed,
+    }: {
+      entrantId: number;
+      rawSeed: string;
+    }) => {
+      const trimmed = rawSeed.trim();
+      let body: { seed?: number | null; clear_seed: boolean };
+      if (!trimmed) {
+        body = { clear_seed: true };
+      } else {
+        const parsed = Number(trimmed);
+        if (!Number.isInteger(parsed) || parsed < 1) {
+          throw new Error("Seed must be a positive whole number (or leave blank to clear).");
+        }
+        body = { seed: parsed, clear_seed: false };
+      }
+      const { data, error } = await apiClient.PATCH(
+        "/v1/competitions/organiser/entrants/{entrant_id}/",
+        {
+          params: { path: { entrant_id: entrantId } },
+          body: body as never,
+        }
+      );
+      if (error || !data) {
+        throw new Error(extractApiError(error, "Could not update entrant seed."));
+      }
+      return data;
+    },
+    onSuccess: (res) => {
+      setSeedDrafts((prev) => {
+        const next = { ...prev };
+        delete next[res.entrant_id ?? -1];
+        return next;
+      });
+      setNotice({
+        type: "ok",
+        text: res.seed
+          ? `Set ${res.display_label} as Seed ${res.seed}.`
+          : `Cleared seed for ${res.display_label}.`,
+      });
+      void drawQuery.refetch();
+      onWorkspaceChanged();
+    },
+    onError: (err: Error) => {
+      setNotice({ type: "err", text: err.message });
+    },
+  });
+
   const generateBracketMutation = useMutation({
     mutationFn: async (forceReset: boolean) => {
       const { data, error } = await apiClient.POST(
-        "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/generate-bracket/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/generate-bracket/",
         {
-          params: { path: { year, draw_slug: selectedDrawSlug } },
+          params: {
+            path: {
+              competition_slug: competitionSlug,
+              year,
+              draw_slug: selectedDrawSlug,
+            },
+          },
           body: {
             force_reset: forceReset,
             ignore_unpaired: ignoreUnpaired,
@@ -426,14 +523,22 @@ export function DrawBuilderPanel({
     return (
       <EmptyState
         title="No Draws Created Yet"
-        message={`Import signups or add late entries to create draws for Brookside ${year} first.`}
+        message={`Import signups or add late entries to create draws for ${edition.competition_name || edition.name} ${year} first.`}
       />
     );
   }
 
-  const readyEntrantsCount = drawMeta?.is_doubles
-    ? pairedEntrants.length
-    : nonByeEntrants.length;
+  const readyEntrants = [
+    ...(drawMeta?.is_doubles ? pairedEntrants : nonByeEntrants),
+  ].sort(
+    (a, b) =>
+      (a.seed ?? 1e9) - (b.seed ?? 1e9) ||
+      a.display_label.localeCompare(b.display_label)
+  );
+  const seededCount = readyEntrants.filter(
+    (e) => e.seed !== null && e.seed !== undefined
+  ).length;
+  const readyEntrantsCount = readyEntrants.length;
   const bracketSize = nextPowerOfTwo(readyEntrantsCount);
   const byesNeeded = Math.max(0, bracketSize - readyEntrantsCount);
 
@@ -482,8 +587,8 @@ export function DrawBuilderPanel({
               style={[
                 styles.drawPill,
                 active && {
-                  backgroundColor: BROOKSIDE_THEME.primary,
-                  borderColor: BROOKSIDE_THEME.primary,
+                  backgroundColor: theme.primary,
+                  borderColor: theme.primary,
                 },
               ]}
             >
@@ -520,14 +625,38 @@ export function DrawBuilderPanel({
             <Card style={styles.panelCard}>
               <View style={styles.headerRow}>
                 <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={styles.panelTitle}>
-                    Partner Draw — {drawMeta.name}
-                  </Text>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <Text style={styles.panelTitle}>
+                      {hasHandicap
+                        ? `Partner Draw — ${drawMeta.name}`
+                        : `Doubles Pairs — ${drawMeta.name}`}
+                    </Text>
+                    {!hasHandicap ? (
+                      <Badge
+                        label={
+                          drawMeta.gender_category === "mixed"
+                            ? "Mixed Doubles (Man + Woman)"
+                            : drawMeta.gender_category === "women"
+                            ? "Same-Sex · Women's Doubles"
+                            : "Same-Sex · Men's Doubles"
+                        }
+                        variant={
+                          drawMeta.gender_category === "mixed" ? "blue" : "navy"
+                        }
+                      />
+                    ) : null}
+                  </View>
                   <Text style={styles.panelSub}>
-                    Brookside entrants sign up as individuals. Run a random
-                    partner draw (or tap two players to pair manually). For Mixed
-                    Doubles, pairing creates the Mixed pair rows so you can set or
-                    adjust their combined Mixed ratings.
+                    {hasHandicap
+                      ? "Brookside entrants sign up as individuals. Run a random partner draw (or tap two players to pair manually). For Mixed Doubles, pairing creates the Mixed pair rows so you can set or adjust their combined Mixed ratings."
+                      : "Chosen doubles pairs are preserved automatically. If any solo players entered, pair two manually below or randomly pair solos without disturbing existing pairs."}
                   </Text>
                 </View>
               </View>
@@ -571,14 +700,20 @@ export function DrawBuilderPanel({
               ) : null}
 
               <View style={styles.actionRow}>
-                <Button
-                  label="Random Partner Draw"
-                  size="sm"
-                  disabled={hasMatches || unpairedEntrants.length < 2}
-                  loading={randomPairMutation.isPending}
-                  onPress={() => randomPairMutation.mutate(false)}
-                />
-                {pairedEntrants.length > 0 && !hasMatches ? (
+                {hasHandicap || unpairedEntrants.length >= 2 ? (
+                  <Button
+                    label={
+                      hasHandicap
+                        ? "Random Partner Draw"
+                        : "Randomly Pair Solos"
+                    }
+                    size="sm"
+                    disabled={hasMatches || unpairedEntrants.length < 2}
+                    loading={randomPairMutation.isPending}
+                    onPress={() => randomPairMutation.mutate(false)}
+                  />
+                ) : null}
+                {hasHandicap && pairedEntrants.length > 0 && !hasMatches ? (
                   <Button
                     label="Redraw All Pairs"
                     size="sm"
@@ -601,7 +736,9 @@ export function DrawBuilderPanel({
                     }
                   />
                 ) : null}
-                {drawMeta.gender_category === "mixed" &&
+                {hasHandicap &&
+                onOpenMixedRatings &&
+                drawMeta.gender_category === "mixed" &&
                 pairedEntrants.length > 0 ? (
                   <Button
                     label="Review & Set Mixed Ratings →"
@@ -694,7 +831,8 @@ export function DrawBuilderPanel({
                                         selected && styles.poolChipTextSelected,
                                       ]}
                                     >
-                                      {ent.display_label} ({grade})
+                                      {ent.display_label}
+                                      {hasHandicap ? ` (${grade})` : ""}
                                     </Text>
                                   </Pressable>
                                 );
@@ -725,7 +863,8 @@ export function DrawBuilderPanel({
                                 selected && styles.poolChipTextSelected,
                               ]}
                             >
-                              {ent.display_label} ({grade})
+                              {ent.display_label}
+                              {hasHandicap ? ` (${grade})` : ""}
                             </Text>
                           </Pressable>
                         );
@@ -747,8 +886,12 @@ export function DrawBuilderPanel({
                         <thead>
                           <tr style={{ backgroundColor: "#F1F5F9", borderBottom: "2px solid #CBD5E1" }}>
                             <th style={{ textAlign: "left", padding: "6px 8px", fontSize: 11, fontWeight: 800, color: "#475569", textTransform: "uppercase" }}>Pair</th>
-                            <th style={{ textAlign: "left", padding: "6px 8px", fontSize: 11, fontWeight: 800, color: "#475569", textTransform: "uppercase" }}>Players (Indiv. Grades)</th>
-                            <th style={{ textAlign: "center", padding: "6px 8px", fontSize: 11, fontWeight: 800, color: "#475569", textTransform: "uppercase", width: 84 }}>Team Grade</th>
+                            <th style={{ textAlign: "left", padding: "6px 8px", fontSize: 11, fontWeight: 800, color: "#475569", textTransform: "uppercase" }}>
+                              {hasHandicap ? "Players (Indiv. Grades)" : "Players"}
+                            </th>
+                            {hasHandicap ? (
+                              <th style={{ textAlign: "center", padding: "6px 8px", fontSize: 11, fontWeight: 800, color: "#475569", textTransform: "uppercase", width: 84 }}>Team Grade</th>
+                            ) : null}
                             {!hasMatches ? <th style={{ width: 68 }} /> : null}
                           </tr>
                         </thead>
@@ -766,35 +909,38 @@ export function DrawBuilderPanel({
                               </td>
                               <td style={{ padding: "5px 8px", color: "#475569" }}>
                                 {ent.members
-                                  .map(
-                                    (m) =>
-                                      `${m.display_name} (${
-                                        m.individual_grade || "TBC"
-                                      })`
+                                  .map((m) =>
+                                    hasHandicap
+                                      ? `${m.display_name} (${
+                                          m.individual_grade || "TBC"
+                                        })`
+                                      : m.display_name
                                   )
                                   .join(" + ")}
                               </td>
-                              <td style={{ padding: "5px 8px", textAlign: "center" }}>
-                                <span
-                                  style={{
-                                    display: "inline-block",
-                                    padding: "2px 8px",
-                                    borderRadius: 4,
-                                    fontWeight: 800,
-                                    fontSize: 12,
-                                    backgroundColor:
-                                      ent.effective_grade && ent.effective_grade !== "TBC"
-                                        ? "#DCFCE7"
-                                        : "#FEF3C7",
-                                    color:
-                                      ent.effective_grade && ent.effective_grade !== "TBC"
-                                        ? "#166534"
-                                        : "#92400E",
-                                  }}
-                                >
-                                  {ent.effective_grade || "TBC"}
-                                </span>
-                              </td>
+                              {hasHandicap ? (
+                                <td style={{ padding: "5px 8px", textAlign: "center" }}>
+                                  <span
+                                    style={{
+                                      display: "inline-block",
+                                      padding: "2px 8px",
+                                      borderRadius: 4,
+                                      fontWeight: 800,
+                                      fontSize: 12,
+                                      backgroundColor:
+                                        ent.effective_grade && ent.effective_grade !== "TBC"
+                                          ? "#DCFCE7"
+                                          : "#FEF3C7",
+                                      color:
+                                        ent.effective_grade && ent.effective_grade !== "TBC"
+                                          ? "#166534"
+                                          : "#92400E",
+                                    }}
+                                  >
+                                    {ent.effective_grade || "TBC"}
+                                  </span>
+                                </td>
+                              ) : null}
                               {!hasMatches ? (
                                 <td style={{ padding: "5px 8px", textAlign: "right" }}>
                                   <button
@@ -826,7 +972,10 @@ export function DrawBuilderPanel({
                       {pairedEntrants.map((ent) => (
                         <View key={ent.id} style={styles.pairedRow}>
                           <Text style={styles.pairedTitle}>
-                            {ent.display_label} ({ent.effective_grade || "TBC"})
+                            {ent.display_label}
+                            {hasHandicap
+                              ? ` (${ent.effective_grade || "TBC"})`
+                              : ""}
                           </Text>
                         </View>
                       ))}
@@ -837,16 +986,215 @@ export function DrawBuilderPanel({
             </Card>
           ) : null}
 
+          {/* Entrants & Seeding Card (Main draws) */}
+          {!drawMeta.is_plate && readyEntrants.length > 0 ? (
+            <Card style={styles.panelCard}>
+              <View style={styles.headerRow}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={styles.panelTitle}>
+                    Entrants &amp; Seeding — {drawMeta.name}
+                  </Text>
+                  <Text style={styles.panelSub}>
+                    {hasMatches
+                      ? "Seeds are locked while bracket matches exist. Reset the unplayed bracket below to edit seeds."
+                      : "Assign optional seed numbers (1, 2, 3, …) before generating the bracket. Seeded entrants are placed in standard knockout positions and receive Round 1 BYEs first."}
+                  </Text>
+                </View>
+                <Badge
+                  label={`${seededCount} Seeded`}
+                  variant={seededCount > 0 ? "amber" : "neutral"}
+                />
+              </View>
+
+              {Platform.OS === "web" ? (
+                <div style={{ ...compactTableBoxStyle, maxHeight: 320, overflowY: "auto" }}>
+                  <table style={compactTableStyle}>
+                    <thead>
+                      <tr style={compactTheadRowStyle}>
+                        <th style={{ ...compactThStyle, width: hasMatches ? 84 : 184 }}>
+                          Seed
+                        </th>
+                        <th style={compactThStyle}>Entrant</th>
+                        {hasHandicap ? (
+                          <th style={{ ...compactThStyle, width: 76, textAlign: "center" }}>
+                            Grade
+                          </th>
+                        ) : null}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {readyEntrants.map((ent, idx) => {
+                        const savedSeedStr =
+                          ent.seed !== null && ent.seed !== undefined
+                            ? String(ent.seed)
+                            : "";
+                        const draftVal = seedDrafts[ent.id] ?? savedSeedStr;
+                        const isDirty = draftVal.trim() !== savedSeedStr;
+                        return (
+                          <tr
+                            key={ent.id}
+                            style={{
+                              backgroundColor:
+                                idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF",
+                              borderBottom: "1px solid #E2E8F0",
+                            }}
+                          >
+                            <td style={compactTdStyle}>
+                              {hasMatches ? (
+                                ent.seed ? (
+                                  <span
+                                    style={{
+                                      display: "inline-block",
+                                      padding: "2px 7px",
+                                      borderRadius: 4,
+                                      fontSize: 11,
+                                      fontWeight: 800,
+                                      backgroundColor: "#FEF3C7",
+                                      color: "#92400E",
+                                    }}
+                                  >
+                                    Seed {ent.seed}
+                                  </span>
+                                ) : (
+                                  <span style={{ color: "#94A3B8" }}>—</span>
+                                )
+                              ) : (
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 5,
+                                  }}
+                                >
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    value={draftVal}
+                                    placeholder="—"
+                                    disabled={updateEntrantSeedMutation.isPending}
+                                    onChange={(e) =>
+                                      setSeedDrafts((prev) => ({
+                                        ...prev,
+                                        [ent.id]: e.target.value,
+                                      }))
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        updateEntrantSeedMutation.mutate({
+                                          entrantId: ent.id,
+                                          rawSeed: draftVal,
+                                        });
+                                      }
+                                    }}
+                                    style={{
+                                      boxSizing: "border-box",
+                                      width: 58,
+                                      fontSize: 12,
+                                      fontWeight: 700,
+                                      padding: "3px 6px",
+                                      borderRadius: 4,
+                                      border: "1px solid #CBD5E1",
+                                      backgroundColor: "#FFFFFF",
+                                      color: "#0F172A",
+                                    }}
+                                  />
+                                  {isDirty ? (
+                                    <button
+                                      type="button"
+                                      disabled={updateEntrantSeedMutation.isPending}
+                                      onClick={() =>
+                                        updateEntrantSeedMutation.mutate({
+                                          entrantId: ent.id,
+                                          rawSeed: draftVal,
+                                        })
+                                      }
+                                      style={{
+                                        ...miniTableBtnStyle,
+                                        backgroundColor: theme.primary,
+                                        borderColor: theme.primary,
+                                        color: "#FFFFFF",
+                                        cursor: "pointer",
+                                      }}
+                                    >
+                                      Save
+                                    </button>
+                                  ) : null}
+                                  {ent.seed !== null && ent.seed !== undefined ? (
+                                    <button
+                                      type="button"
+                                      disabled={updateEntrantSeedMutation.isPending}
+                                      onClick={() =>
+                                        updateEntrantSeedMutation.mutate({
+                                          entrantId: ent.id,
+                                          rawSeed: "",
+                                        })
+                                      }
+                                      style={{
+                                        ...miniTableBtnStyle,
+                                        cursor: "pointer",
+                                      }}
+                                    >
+                                      Clear
+                                    </button>
+                                  ) : null}
+                                </div>
+                              )}
+                            </td>
+                            <td
+                              style={{
+                                ...compactTdStyle,
+                                fontWeight: 700,
+                                color: "#0F172A",
+                              }}
+                            >
+                              {ent.display_label}
+                            </td>
+                            {hasHandicap ? (
+                              <td
+                                style={{
+                                  ...compactTdStyle,
+                                  textAlign: "center",
+                                  fontWeight: 700,
+                                  color: "#475569",
+                                }}
+                              >
+                                {ent.effective_grade || "TBC"}
+                              </td>
+                            ) : null}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <View style={styles.list}>
+                  {readyEntrants.map((ent) => (
+                    <View key={ent.id} style={styles.pairedRow}>
+                      <Text style={styles.pairedTitle}>{ent.display_label}</Text>
+                      {ent.seed ? (
+                        <Badge label={`Seed ${ent.seed}`} variant="amber" />
+                      ) : null}
+                    </View>
+                  ))}
+                </View>
+              )}
+            </Card>
+          ) : null}
+
           {/* Knockout Bracket Generator Card */}
           <Card style={styles.panelCard}>
             <Text style={styles.panelTitle}>
               Knockout Bracket — {drawMeta.name}
             </Text>
             <Text style={styles.panelSub}>
-              Randomly places {readyEntrantsCount} ready entrant(s) into a{" "}
-              {readyEntrantsCount >= 2 ? `${bracketSize}-slot` : ""} knockout
-              tree, spreads BYEs across halves, and auto-advances BYE winners into
-              Round 2.
+              {seededCount > 0
+                ? `Places ${readyEntrantsCount} ready entrant(s) (${seededCount} seeded in standard bracket slots with top-seed BYE priority) into a ${
+                    readyEntrantsCount >= 2 ? `${bracketSize}-slot ` : ""
+                  }knockout tree, balances remaining BYEs, and auto-advances BYE winners into Round 2.`
+                : `Randomly places ${readyEntrantsCount} ready entrant(s) into a ${
+                    readyEntrantsCount >= 2 ? `${bracketSize}-slot ` : ""
+                  }knockout tree, spreads BYEs across halves, and auto-advances BYE winners into Round 2.`}
             </Text>
 
             <View style={styles.kpiRow}>
@@ -854,6 +1202,9 @@ export function DrawBuilderPanel({
                 label={`${readyEntrantsCount} Ready Entrants`}
                 variant="navy"
               />
+              {seededCount > 0 ? (
+                <Badge label={`${seededCount} Seeded`} variant="amber" />
+              ) : null}
               <Badge
                 label={
                   readyEntrantsCount >= 2
@@ -1143,9 +1494,11 @@ export function DrawBuilderPanel({
                               </th>
                               <th style={compactThStyle}>Plate Entrant / Slot</th>
                               <th style={compactThStyle}>Main Draw Source</th>
-                              <th style={{ ...compactThStyle, width: 58, textAlign: "center" }}>
-                                Grade
-                              </th>
+                              {hasHandicap ? (
+                                <th style={{ ...compactThStyle, width: 58, textAlign: "center" }}>
+                                  Grade
+                                </th>
+                              ) : null}
                               <th style={{ ...compactThStyle, width: 108 }}>
                                 Status
                               </th>
@@ -1233,9 +1586,11 @@ export function DrawBuilderPanel({
                                       </span>
                                     ) : null}
                                   </td>
-                                  <td style={{ ...compactTdStyle, textAlign: "center", fontWeight: 700 }}>
-                                    {c.effective_grade || "—"}
-                                  </td>
+                                  {hasHandicap ? (
+                                    <td style={{ ...compactTdStyle, textAlign: "center", fontWeight: 700 }}>
+                                      {c.effective_grade || "—"}
+                                    </td>
+                                  ) : null}
                                   <td style={compactTdStyle}>
                                     <span
                                       style={{
@@ -1314,9 +1669,11 @@ export function DrawBuilderPanel({
                   <thead>
                     <tr style={compactTheadRowStyle}>
                       <th style={compactThStyle}>Plate Slot / Entrant</th>
-                      <th style={{ ...compactThStyle, width: 64, textAlign: "center" }}>
-                        Grade
-                      </th>
+                      {hasHandicap ? (
+                        <th style={{ ...compactThStyle, width: 64, textAlign: "center" }}>
+                          Grade
+                        </th>
+                      ) : null}
                       <th style={{ ...compactThStyle, width: 120 }}>Feeder</th>
                     </tr>
                   </thead>
@@ -1332,9 +1689,11 @@ export function DrawBuilderPanel({
                         <td style={{ ...compactTdStyle, fontWeight: 700, color: "#0F172A" }}>
                           {ent.display_label}
                         </td>
-                        <td style={{ ...compactTdStyle, textAlign: "center", fontWeight: 700 }}>
-                          {ent.effective_grade || "—"}
-                        </td>
+                        {hasHandicap ? (
+                          <td style={{ ...compactTdStyle, textAlign: "center", fontWeight: 700 }}>
+                            {ent.effective_grade || "—"}
+                          </td>
+                        ) : null}
                         <td style={compactTdStyle}>
                           <span
                             style={{

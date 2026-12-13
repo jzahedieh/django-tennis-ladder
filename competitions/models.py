@@ -88,6 +88,7 @@ class CompetitionEdition(models.Model):
         related_name="editions",
     )
     notes = models.TextField(blank=True, default="")
+    rules_config = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

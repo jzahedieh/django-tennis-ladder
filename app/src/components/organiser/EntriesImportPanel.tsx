@@ -15,15 +15,20 @@ import {
 
 import { apiClient, extractApiError } from "../../api/client";
 import type {
+  OrganiserCsvDoublesEventPairingOut,
   OrganiserCsvMappingIn,
   OrganiserCsvMemberPreviewOut,
   OrganiserCsvPreviewOut,
+  OrganiserCsvRowCommitIn,
   OrganiserCsvRowPreviewOut,
   OrganiserDrawEntrantOptionOut,
   OrganiserDrawMetaOut,
   OrganiserPeopleSearchOptionOut,
 } from "../../api/types";
-import { BROOKSIDE_THEME } from "../../theme/competitionThemes";
+import {
+  BROOKSIDE_THEME,
+  type CompetitionTheme,
+} from "../../theme/competitionThemes";
 import { colors, radii, spacing } from "../../theme/tokens";
 import { Badge, Button, Card, EmptyState, LoadingState } from "../ui";
 
@@ -84,11 +89,993 @@ type ResolvedMemberChoice = {
   create_new?: boolean;
 };
 
+type ManualPreviewPair = {
+  id: string;
+  rowIndexA: number;
+  rowIndexB: number;
+};
+
+type DoublesEventMeta = {
+  label: string;
+  kindLabel: string;
+  accent: string;
+  headerBg: string;
+  border: string;
+  pillBg: string;
+  pillFg: string;
+};
+
+const DOUBLES_EVENT_META: Record<string, DoublesEventMeta> = {
+  mens_doubles: {
+    label: "Men's Doubles",
+    kindLabel: "Same-Sex · Men's",
+    accent: "#1D4ED8",
+    headerBg: "#EFF6FF",
+    border: "#BFDBFE",
+    pillBg: "#DBEAFE",
+    pillFg: "#1E40AF",
+  },
+  womens_doubles: {
+    label: "Women's Doubles",
+    kindLabel: "Same-Sex · Women's",
+    accent: "#BE185D",
+    headerBg: "#FDF2F8",
+    border: "#FBCFE8",
+    pillBg: "#FCE7F3",
+    pillFg: "#9D174D",
+  },
+  mixed_doubles: {
+    label: "Mixed Doubles",
+    kindLabel: "Mixed · Man + Woman",
+    accent: "#6D28D9",
+    headerBg: "#F5F3FF",
+    border: "#DDD6FE",
+    pillBg: "#EDE9FE",
+    pillFg: "#5B21B6",
+  },
+};
+
+function getDoublesEventMeta(eventKey: string, fallbackLabel: string): DoublesEventMeta {
+  return (
+    DOUBLES_EVENT_META[eventKey] ?? {
+      label: fallbackLabel,
+      kindLabel: "Doubles",
+      accent: "#334155",
+      headerBg: "#F8FAFC",
+      border: "#CBD5E1",
+      pillBg: "#E2E8F0",
+      pillFg: "#1E293B",
+    }
+  );
+}
+
+function decodeCsvBytes(buf: ArrayBuffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buf);
+  } catch {
+    return new TextDecoder("windows-1252").decode(buf);
+  }
+}
+
+function confidenceBadgeStyle(confidence: string): {
+  label: string;
+  bg: string;
+  fg: string;
+} {
+  switch (confidence) {
+    case "mutual":
+      return { label: "Mutual", bg: "#DCFCE7", fg: "#166534" };
+    case "one_way":
+      return { label: "One-way", bg: "#DBEAFE", fg: "#1E40AF" };
+    case "conflict":
+      return { label: "Review", bg: "#FEF3C7", fg: "#92400E" };
+    default:
+      return { label: "Manual", bg: "#E2E8F0", fg: "#1E293B" };
+  }
+}
+
+function unpairedStatusMeta(status: string): {
+  label: string;
+  bg: string;
+  fg: string;
+} {
+  switch (status) {
+    case "seeking_partner":
+      return { label: "Seeking Partner", bg: "#DBEAFE", fg: "#1E40AF" };
+    case "confirm_pair":
+      return { label: "Confirm Above", bg: "#FEF3C7", fg: "#92400E" };
+    case "partner_in_other_event":
+      return { label: "Other Event", bg: "#FEF3C7", fg: "#92400E" };
+    case "partner_not_entered":
+      return { label: "Not Entered", bg: "#FEE2E2", fg: "#991B1B" };
+    case "partner_already_paired":
+      return { label: "Already Paired", bg: "#FEF3C7", fg: "#92400E" };
+    case "ambiguous":
+      return { label: "Ambiguous", bg: "#FEF3C7", fg: "#92400E" };
+    case "unchecked":
+      return { label: "Unpaired", bg: "#E2E8F0", fg: "#334155" };
+    default:
+      return { label: "No Comment", bg: "#F1F5F9", fg: "#475569" };
+  }
+}
+
+function genderChipMeta(gender: string): { label: string; bg: string; fg: string } {
+  if (gender === "men") return { label: "M", bg: "#DBEAFE", fg: "#1E40AF" };
+  if (gender === "women") return { label: "W", bg: "#FCE7F3", fg: "#9D174D" };
+  return { label: "?", bg: "#FEF3C7", fg: "#92400E" };
+}
+
+function DoublesCommentPairingsReview({
+  pairings,
+  previewRows,
+  rowSelections,
+  personGenders,
+  skippedRows,
+  acceptedPairIds,
+  manualPreviewPairs,
+  onToggleAcceptedPair,
+  onAddManualPair,
+  onRemoveManualPair,
+}: {
+  pairings: OrganiserCsvDoublesEventPairingOut[];
+  previewRows: OrganiserCsvRowPreviewOut[];
+  rowSelections: Record<string, ResolvedMemberChoice>;
+  personGenders: Record<string, string>;
+  skippedRows: Record<number, boolean>;
+  acceptedPairIds: Record<string, boolean>;
+  manualPreviewPairs: Record<string, ManualPreviewPair[]>;
+  onToggleAcceptedPair: (pairId: string, accepted: boolean) => void;
+  onAddManualPair: (evKey: string, rowIndexA: number, rowIndexB: number) => void;
+  onRemoveManualPair: (evKey: string, pairId: string) => void;
+}) {
+  const [activeEventFilter, setActiveEventFilter] = useState<string>("all");
+
+  useEffect(() => {
+    setActiveEventFilter("all");
+  }, [pairings]);
+
+  useEffect(() => {
+    if (
+      activeEventFilter !== "all" &&
+      !pairings.some((p) => p.event_key === activeEventFilter)
+    ) {
+      setActiveEventFilter("all");
+    }
+  }, [activeEventFilter, pairings]);
+
+  const rowByIdx = useMemo(
+    () => new Map(previewRows.map((r) => [r.row_index, r])),
+    [previewRows]
+  );
+
+  const displayNameForRow = (rowIndex: number, fallback: string) => {
+    const r = rowByIdx.get(rowIndex);
+    if (!r) return fallback;
+    const gKey = r.person_key || `row:${r.row_index}`;
+    return (
+      rowSelections[gKey]?.label ||
+      r.members[0]?.matched_display_name ||
+      r.raw_display ||
+      fallback
+    );
+  };
+
+  const genderForRow = (rowIndex: number): string => {
+    const r = rowByIdx.get(rowIndex);
+    if (!r) return "";
+    const gKey = r.person_key || `row:${r.row_index}`;
+    return personGenders[gKey] || r.inferred_gender || "";
+  };
+
+  const eventCards = useMemo(() => {
+    return pairings.map((ev) => {
+      const evMeta = getDoublesEventMeta(ev.event_key, ev.event_label);
+      const manualList = manualPreviewPairs[ev.event_key] ?? [];
+      const manualConsumed = new Set<number>();
+      const activeManualPairs: ManualPreviewPair[] = [];
+      for (const mp of manualList) {
+        if (
+          skippedRows[mp.rowIndexA] ||
+          skippedRows[mp.rowIndexB] ||
+          manualConsumed.has(mp.rowIndexA) ||
+          manualConsumed.has(mp.rowIndexB)
+        ) {
+          continue;
+        }
+        manualConsumed.add(mp.rowIndexA);
+        manualConsumed.add(mp.rowIndexB);
+        activeManualPairs.push(mp);
+      }
+
+      const activeAutoConsumed = new Set<number>();
+      let readyPairsCount = activeManualPairs.length;
+      let conflictReviewCount = 0;
+
+      for (const sp of ev.suggested_pairs) {
+        const isSkipped =
+          Boolean(skippedRows[sp.row_index_a]) ||
+          Boolean(skippedRows[sp.row_index_b]);
+        const conflictsWithManual =
+          manualConsumed.has(sp.row_index_a) ||
+          manualConsumed.has(sp.row_index_b);
+        const accepted =
+          !isSkipped &&
+          !conflictsWithManual &&
+          Boolean(acceptedPairIds[sp.pair_id]);
+        if (accepted) {
+          readyPairsCount += 1;
+          activeAutoConsumed.add(sp.row_index_a);
+          activeAutoConsumed.add(sp.row_index_b);
+        } else if (
+          sp.confidence === "conflict" &&
+          !isSkipped &&
+          !conflictsWithManual
+        ) {
+          conflictReviewCount += 1;
+        }
+      }
+
+      const allConsumed = new Set<number>([
+        ...activeAutoConsumed,
+        ...manualConsumed,
+      ]);
+
+      const remainingUnpaired: Array<{
+        row_index: number;
+        name: string;
+        comment: string;
+        status: string;
+        reason: string;
+      }> = [];
+      const seenUnpairedIdx = new Set<number>();
+
+      for (const sp of ev.suggested_pairs) {
+        for (const [idx, nm, cmt, otherIdx, otherFallback] of [
+          [
+            sp.row_index_a,
+            sp.name_a,
+            sp.comment_a,
+            sp.row_index_b,
+            sp.name_b,
+          ] as const,
+          [
+            sp.row_index_b,
+            sp.name_b,
+            sp.comment_b,
+            sp.row_index_a,
+            sp.name_a,
+          ] as const,
+        ]) {
+          if (
+            !skippedRows[idx] &&
+            !allConsumed.has(idx) &&
+            !seenUnpairedIdx.has(idx)
+          ) {
+            seenUnpairedIdx.add(idx);
+            const otherName = displayNameForRow(otherIdx, otherFallback);
+            remainingUnpaired.push({
+              row_index: idx,
+              name: displayNameForRow(idx, nm),
+              comment: cmt,
+              status:
+                sp.confidence === "conflict" ? "confirm_pair" : "unchecked",
+              reason:
+                sp.confidence === "conflict"
+                  ? `Suggested with ${otherName} in ${ev.event_label} — tick Pair above to confirm, or pick another partner here`
+                  : `Unpaired from ${ev.event_label} suggestion — pair manually here or import solo`,
+            });
+          }
+        }
+      }
+
+      for (const u of ev.unpaired) {
+        if (
+          !skippedRows[u.row_index] &&
+          !allConsumed.has(u.row_index) &&
+          !seenUnpairedIdx.has(u.row_index)
+        ) {
+          seenUnpairedIdx.add(u.row_index);
+          remainingUnpaired.push({
+            ...u,
+            name: displayNameForRow(u.row_index, u.name),
+          });
+        }
+      }
+
+      return {
+        ev,
+        evMeta,
+        manualConsumed,
+        activeManualPairs,
+        readyPairsCount,
+        conflictReviewCount,
+        remainingUnpaired,
+      };
+    });
+  }, [
+    pairings,
+    manualPreviewPairs,
+    skippedRows,
+    acceptedPairIds,
+    rowByIdx,
+    rowSelections,
+  ]);
+
+  const visibleCards =
+    activeEventFilter === "all"
+      ? eventCards
+      : eventCards.filter((c) => c.ev.event_key === activeEventFilter);
+
+  const totals = eventCards.reduce(
+    (acc, c) => ({
+      pairs: acc.pairs + c.readyPairsCount,
+      review: acc.review + c.conflictReviewCount,
+      solo: acc.solo + c.remainingUnpaired.length,
+    }),
+    { pairs: 0, review: 0, solo: 0 }
+  );
+
+  return (
+    <View style={styles.pairingSection}>
+      <View style={styles.pairingHeaderBlock}>
+        <Text style={styles.pairingSectionTitle}>
+          Doubles Partnerships by Event (Same-Sex &amp; Mixed)
+        </Text>
+        <Text style={styles.pairingSectionSub}>
+          Each doubles draw is matched separately from CSV Comment &amp; Member
+          ID. Men&apos;s and Women&apos;s Doubles are Same-Sex; Mixed Doubles
+          is Man + Woman. Unpaired/seeking-partner players stay listed under the
+          competition they entered so you can pair them here or import solo.
+        </Text>
+      </View>
+
+      {/* Event Filter / Summary Pill Bar */}
+      <View style={styles.eventFilterBar}>
+        <Pressable
+          onPress={() => setActiveEventFilter("all")}
+          style={[
+            styles.eventFilterPill,
+            activeEventFilter === "all" && styles.eventFilterPillAllActive,
+          ]}
+        >
+          <Text
+            style={[
+              styles.eventFilterTitle,
+              activeEventFilter === "all" && styles.eventFilterTitleAllActive,
+            ]}
+          >
+            All Doubles ({pairings.length})
+          </Text>
+          <Text
+            style={[
+              styles.eventFilterSub,
+              activeEventFilter === "all" && styles.eventFilterSubAllActive,
+            ]}
+          >
+            {totals.pairs} pairs · {totals.review} review · {totals.solo} solo
+          </Text>
+        </Pressable>
+
+        {eventCards.map(({ ev, evMeta, readyPairsCount, conflictReviewCount, remainingUnpaired }) => {
+          const active = activeEventFilter === ev.event_key;
+          return (
+            <Pressable
+              key={ev.event_key}
+              onPress={() => setActiveEventFilter(ev.event_key)}
+              style={[
+                styles.eventFilterPill,
+                {
+                  borderColor: active ? evMeta.accent : evMeta.border,
+                  backgroundColor: active ? evMeta.headerBg : colors.surface,
+                  borderLeftWidth: 3,
+                  borderLeftColor: evMeta.accent,
+                },
+              ]}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Text
+                  style={[
+                    styles.eventFilterTitle,
+                    { color: active ? evMeta.pillFg : colors.text },
+                  ]}
+                >
+                  {ev.event_label}
+                </Text>
+                <View
+                  style={[
+                    styles.kindMiniChip,
+                    { backgroundColor: evMeta.pillBg },
+                  ]}
+                >
+                  <Text
+                    style={[styles.kindMiniChipText, { color: evMeta.pillFg }]}
+                  >
+                    {evMeta.kindLabel}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.eventFilterSub}>
+                {readyPairsCount} pairs
+                {conflictReviewCount > 0 ? ` · ${conflictReviewCount} review` : ""}
+                {` · ${remainingUnpaired.length} solo`}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {visibleCards.map(
+        ({
+          ev,
+          evMeta,
+          manualConsumed,
+          activeManualPairs,
+          readyPairsCount,
+          conflictReviewCount,
+          remainingUnpaired,
+        }) => {
+          const pairRowsCount =
+            ev.suggested_pairs.length + activeManualPairs.length;
+
+          return (
+            <View
+              key={ev.event_key}
+              style={[
+                styles.pairingEventCard,
+                {
+                  borderColor: evMeta.border,
+                  borderLeftWidth: 4,
+                  borderLeftColor: evMeta.accent,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.pairingEventHeader,
+                  {
+                    backgroundColor: evMeta.headerBg,
+                    borderColor: evMeta.border,
+                  },
+                ]}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <Text
+                    style={[styles.pairingEventTitle, { color: evMeta.pillFg }]}
+                  >
+                    {ev.event_label}
+                  </Text>
+                  <View
+                    style={[
+                      styles.kindBadgePill,
+                      {
+                        backgroundColor: evMeta.pillBg,
+                        borderColor: evMeta.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.kindBadgePillText,
+                        { color: evMeta.pillFg },
+                      ]}
+                    >
+                      {evMeta.kindLabel}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.kpiRow}>
+                  <Badge
+                    label={`${readyPairsCount} Pair${
+                      readyPairsCount === 1 ? "" : "s"
+                    } Ready`}
+                    variant={readyPairsCount > 0 ? "green" : "neutral"}
+                  />
+                  {conflictReviewCount > 0 ? (
+                    <Badge
+                      label={`${conflictReviewCount} Review`}
+                      variant="amber"
+                    />
+                  ) : null}
+                  <Badge
+                    label={`${remainingUnpaired.length} Solo in ${ev.event_label}`}
+                    variant={remainingUnpaired.length > 0 ? "blue" : "neutral"}
+                  />
+                </View>
+              </View>
+
+              {pairRowsCount > 0 && Platform.OS === "web" ? (
+                <div
+                  style={{
+                    overflowX: "auto",
+                    width: "100%",
+                    border: "1px solid #E2E8F0",
+                    borderRadius: 6,
+                  }}
+                >
+                  <table style={importTableStyle}>
+                    <thead>
+                      <tr
+                        style={{
+                          backgroundColor: "#F1F5F9",
+                          borderBottom: "2px solid #CBD5E1",
+                        }}
+                      >
+                        <th
+                          style={{
+                            ...importThStyle,
+                            width: 48,
+                            textAlign: "center",
+                          }}
+                        >
+                          Pair
+                        </th>
+                        <th style={importThStyle}>Player 1</th>
+                        <th style={importThStyle}>Player 2</th>
+                        <th style={{ ...importThStyle, width: 92 }}>Match</th>
+                        <th style={importThStyle}>Details</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ev.suggested_pairs.map((sp, sIdx) => {
+                        const isSkipped =
+                          Boolean(skippedRows[sp.row_index_a]) ||
+                          Boolean(skippedRows[sp.row_index_b]);
+                        const conflictsManual =
+                          manualConsumed.has(sp.row_index_a) ||
+                          manualConsumed.has(sp.row_index_b);
+                        const checked =
+                          !isSkipped &&
+                          !conflictsManual &&
+                          Boolean(acceptedPairIds[sp.pair_id]);
+                        const badge = isSkipped
+                          ? { label: "Skipped", bg: "#F1F5F9", fg: "#64748B" }
+                          : conflictsManual
+                          ? { label: "Manual", bg: "#E2E8F0", fg: "#475569" }
+                          : confidenceBadgeStyle(sp.confidence);
+                        return (
+                          <tr
+                            key={sp.pair_id}
+                            style={{
+                              backgroundColor:
+                                sIdx % 2 === 1 ? "#F8FAFC" : "#FFFFFF",
+                              borderBottom: "1px solid #E2E8F0",
+                              opacity: isSkipped || conflictsManual ? 0.5 : 1,
+                            }}
+                          >
+                            <td style={{ ...importTdStyle, textAlign: "center" }}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={isSkipped || conflictsManual}
+                                onChange={(e) =>
+                                  onToggleAcceptedPair(
+                                    sp.pair_id,
+                                    e.target.checked
+                                  )
+                                }
+                              />
+                            </td>
+                            <td style={importTdStyle}>
+                              <div style={{ fontWeight: 700, color: "#0F172A" }}>
+                                {displayNameForRow(sp.row_index_a, sp.name_a)}
+                              </div>
+                              {sp.comment_a ? (
+                                <div style={{ fontSize: 11, color: "#64748B" }}>
+                                  “{sp.comment_a}”
+                                </div>
+                              ) : null}
+                            </td>
+                            <td style={importTdStyle}>
+                              <div style={{ fontWeight: 700, color: "#0F172A" }}>
+                                {displayNameForRow(sp.row_index_b, sp.name_b)}
+                              </div>
+                              {sp.comment_b ? (
+                                <div style={{ fontSize: 11, color: "#64748B" }}>
+                                  “{sp.comment_b}”
+                                </div>
+                              ) : null}
+                            </td>
+                            <td style={importTdStyle}>
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  padding: "2px 7px",
+                                  borderRadius: 4,
+                                  fontSize: 11,
+                                  fontWeight: 800,
+                                  backgroundColor: badge.bg,
+                                  color: badge.fg,
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {badge.label}
+                              </span>
+                            </td>
+                            <td
+                              style={{
+                                ...importTdStyle,
+                                fontSize: 11,
+                                color: "#475569",
+                              }}
+                            >
+                              {sp.reason}
+                            </td>
+                          </tr>
+                        );
+                      })}
+
+                      {activeManualPairs.map((mp, mIdx) => {
+                        const rA = rowByIdx.get(mp.rowIndexA);
+                        const rB = rowByIdx.get(mp.rowIndexB);
+                        const badge = confidenceBadgeStyle("manual");
+                        return (
+                          <tr
+                            key={mp.id}
+                            style={{
+                              backgroundColor:
+                                (ev.suggested_pairs.length + mIdx) % 2 === 1
+                                  ? "#F8FAFC"
+                                  : "#FFFFFF",
+                              borderBottom: "1px solid #E2E8F0",
+                            }}
+                          >
+                            <td style={{ ...importTdStyle, textAlign: "center" }}>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onRemoveManualPair(ev.event_key, mp.id)
+                                }
+                                style={tinyLinkBtnStyle}
+                              >
+                                Unpair
+                              </button>
+                            </td>
+                            <td style={importTdStyle}>
+                              <div style={{ fontWeight: 700, color: "#0F172A" }}>
+                                {displayNameForRow(
+                                  mp.rowIndexA,
+                                  rA?.raw_display ?? `#${mp.rowIndexA}`
+                                )}
+                              </div>
+                              {rA?.notes ? (
+                                <div style={{ fontSize: 11, color: "#64748B" }}>
+                                  “{rA.notes}”
+                                </div>
+                              ) : null}
+                            </td>
+                            <td style={importTdStyle}>
+                              <div style={{ fontWeight: 700, color: "#0F172A" }}>
+                                {displayNameForRow(
+                                  mp.rowIndexB,
+                                  rB?.raw_display ?? `#${mp.rowIndexB}`
+                                )}
+                              </div>
+                              {rB?.notes ? (
+                                <div style={{ fontSize: 11, color: "#64748B" }}>
+                                  “{rB.notes}”
+                                </div>
+                              ) : null}
+                            </td>
+                            <td style={importTdStyle}>
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  padding: "2px 7px",
+                                  borderRadius: 4,
+                                  fontSize: 11,
+                                  fontWeight: 800,
+                                  backgroundColor: badge.bg,
+                                  color: badge.fg,
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {badge.label}
+                              </span>
+                            </td>
+                            <td
+                              style={{
+                                ...importTdStyle,
+                                fontSize: 11,
+                                color: "#475569",
+                              }}
+                            >
+                              Paired manually in {ev.event_label} preview
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+
+              {remainingUnpaired.length > 0 && Platform.OS === "web" ? (
+                <View style={styles.unpairedBox}>
+                  <View
+                    style={[
+                      styles.unpairedHeaderBar,
+                      {
+                        backgroundColor: evMeta.headerBg,
+                        borderColor: evMeta.border,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <View
+                        style={[
+                          styles.kindBadgePill,
+                          {
+                            backgroundColor: evMeta.pillBg,
+                            borderColor: evMeta.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.kindBadgePillText,
+                            { color: evMeta.pillFg },
+                          ]}
+                        >
+                          {ev.event_label}
+                        </Text>
+                      </View>
+                      <Text style={styles.unpairedBoxTitle}>
+                        Unpaired / Seeking Partner in {ev.event_label} (
+                        {remainingUnpaired.length})
+                      </Text>
+                    </View>
+                    <Text style={styles.unpairedBoxSub}>
+                      {evMeta.kindLabel} · Pair two players below for{" "}
+                      {ev.event_label}, or import as solo entrants to partner up
+                      later in Draw Builder.
+                    </Text>
+                  </View>
+
+                  <div
+                    style={{
+                      overflowX: "auto",
+                      width: "100%",
+                      border: `1px solid ${evMeta.border}`,
+                      borderRadius: 6,
+                    }}
+                  >
+                    <table style={importTableStyle}>
+                      <thead>
+                        <tr
+                          style={{
+                            backgroundColor: "#F8FAFC",
+                            borderBottom: "1px solid #CBD5E1",
+                          }}
+                        >
+                          <th style={importThStyle}>Player</th>
+                          <th style={{ ...importThStyle, width: 132 }}>
+                            Competition
+                          </th>
+                          <th style={importThStyle}>Comment</th>
+                          <th style={{ ...importThStyle, width: 122 }}>
+                            Status
+                          </th>
+                          <th style={importThStyle}>Reason</th>
+                          <th style={{ ...importThStyle, width: 205 }}>
+                            Pair Manually
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {remainingUnpaired.map((u, idx) => {
+                          const meta = unpairedStatusMeta(u.status);
+                          const isMixed = ev.event_key === "mixed_doubles";
+                          const uGender = genderForRow(u.row_index);
+                          const uChip = genderChipMeta(uGender);
+                          const rawOthers = remainingUnpaired.filter(
+                            (o) => o.row_index !== u.row_index
+                          );
+                          const others = isMixed
+                            ? [...rawOthers].sort((a, b) => {
+                                const ga = genderForRow(a.row_index);
+                                const gb = genderForRow(b.row_index);
+                                const rank = (g: string) => {
+                                  if (uGender && g && g !== uGender) return 0;
+                                  if (!g || !uGender) return 1;
+                                  return 2;
+                                };
+                                return rank(ga) - rank(gb);
+                              })
+                            : rawOthers;
+                          return (
+                            <tr
+                              key={u.row_index}
+                              style={{
+                                backgroundColor:
+                                  idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF",
+                                borderBottom: "1px solid #E2E8F0",
+                              }}
+                            >
+                              <td
+                                style={{
+                                  ...importTdStyle,
+                                  fontWeight: 700,
+                                  color: "#0F172A",
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 6,
+                                    flexWrap: "wrap",
+                                  }}
+                                >
+                                  <span>{u.name}</span>
+                                  {isMixed ? (
+                                    <span
+                                      style={{
+                                        display: "inline-block",
+                                        padding: "1px 5px",
+                                        borderRadius: 4,
+                                        fontSize: 10,
+                                        fontWeight: 800,
+                                        backgroundColor: uChip.bg,
+                                        color: uChip.fg,
+                                      }}
+                                    >
+                                      {uChip.label}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </td>
+                              <td style={importTdStyle}>
+                                <span
+                                  style={{
+                                    display: "inline-block",
+                                    padding: "2px 7px",
+                                    borderRadius: 4,
+                                    fontSize: 11,
+                                    fontWeight: 800,
+                                    backgroundColor: evMeta.pillBg,
+                                    color: evMeta.pillFg,
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {ev.event_label}
+                                </span>
+                              </td>
+                              <td
+                                style={{
+                                  ...importTdStyle,
+                                  fontSize: 11,
+                                  color: "#475569",
+                                }}
+                              >
+                                {u.comment || "—"}
+                              </td>
+                              <td style={importTdStyle}>
+                                <span
+                                  style={{
+                                    display: "inline-block",
+                                    padding: "2px 7px",
+                                    borderRadius: 4,
+                                    fontSize: 11,
+                                    fontWeight: 800,
+                                    backgroundColor: meta.bg,
+                                    color: meta.fg,
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {meta.label}
+                                </span>
+                              </td>
+                              <td
+                                style={{
+                                  ...importTdStyle,
+                                  fontSize: 11,
+                                  color: "#475569",
+                                }}
+                              >
+                                {u.reason}
+                              </td>
+                              <td style={importTdStyle}>
+                                {others.length > 0 ? (
+                                  <select
+                                    value=""
+                                    onChange={(e) => {
+                                      const val = Number(e.target.value);
+                                      if (val) {
+                                        onAddManualPair(
+                                          ev.event_key,
+                                          u.row_index,
+                                          val
+                                        );
+                                      }
+                                    }}
+                                    style={{
+                                      boxSizing: "border-box",
+                                      width: "100%",
+                                      fontSize: 11,
+                                      fontWeight: 700,
+                                      padding: "3px 5px",
+                                      borderRadius: 4,
+                                      border: "1px solid #CBD5E1",
+                                      backgroundColor: "#FFFFFF",
+                                      color: "#0F172A",
+                                    }}
+                                  >
+                                    <option value="">
+                                      {`Pair in ${ev.event_label}…`}
+                                    </option>
+                                    {others.map((o) => {
+                                      const og = isMixed
+                                        ? genderForRow(o.row_index)
+                                        : "";
+                                      const ogSuffix = isMixed
+                                        ? og === "men"
+                                          ? " (M)"
+                                          : og === "women"
+                                          ? " (W)"
+                                          : " (?)"
+                                        : "";
+                                      return (
+                                        <option
+                                          key={o.row_index}
+                                          value={String(o.row_index)}
+                                        >
+                                          {o.name}
+                                          {ogSuffix}
+                                        </option>
+                                      );
+                                    })}
+                                  </select>
+                                ) : (
+                                  <span
+                                    style={{ fontSize: 11, color: "#94A3B8" }}
+                                  >
+                                    Import solo
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </View>
+              ) : null}
+            </View>
+          );
+        }
+      )}
+    </View>
+  );
+}
+
 export function EntriesImportPanel({
+  competitionSlug = "brookside",
+  competitionName = "Brookside",
+  hasHandicap = true,
+  theme = BROOKSIDE_THEME,
   year,
   draws,
   onWorkspaceChanged,
 }: {
+  competitionSlug?: string;
+  competitionName?: string;
+  hasHandicap?: boolean;
+  theme?: CompetitionTheme;
   year: number;
   draws: OrganiserDrawMetaOut[];
   onWorkspaceChanged: () => void;
@@ -111,6 +1098,10 @@ export function EntriesImportPanel({
   >({});
   const [personGenders, setPersonGenders] = useState<Record<string, string>>({});
   const [skippedRows, setSkippedRows] = useState<Record<number, boolean>>({});
+  const [acceptedPairIds, setAcceptedPairIds] = useState<Record<string, boolean>>({});
+  const [manualPreviewPairs, setManualPreviewPairs] = useState<
+    Record<string, Array<{ id: string; rowIndexA: number; rowIndexB: number }>>
+  >({});
   const [pickerTarget, setPickerTarget] = useState<{
     selKey: string;
     groupKey: string;
@@ -160,6 +1151,8 @@ export function EntriesImportPanel({
     setRowSelections({});
     setPersonGenders({});
     setSkippedRows({});
+    setAcceptedPairIds({});
+    setManualPreviewPairs({});
     if (draws.length > 0 && !draws.some((d) => d.slug === manageDrawSlug)) {
       setManageDrawSlug(draws[0].slug);
     }
@@ -247,13 +1240,24 @@ export function EntriesImportPanel({
   });
 
   const drawEntrantsQuery = useQuery({
-    queryKey: ["organiser-draw-entrants-manage", year, manageDrawSlug],
+    queryKey: [
+      "organiser-draw-entrants-manage",
+      competitionSlug,
+      year,
+      manageDrawSlug,
+    ],
     enabled: Boolean(mode === "entrants" && manageDrawSlug),
     queryFn: async () => {
       const { data, error } = await apiClient.GET(
-        "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/matches/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/matches/",
         {
-          params: { path: { year, draw_slug: manageDrawSlug } },
+          params: {
+            path: {
+              competition_slug: competitionSlug,
+              year,
+              draw_slug: manageDrawSlug,
+            },
+          },
         }
       );
       if (error || !data) {
@@ -266,9 +1270,9 @@ export function EntriesImportPanel({
   const csvPreviewMutation = useMutation({
     mutationFn: async (overrideMapping: OrganiserCsvMappingIn | null) => {
       const { data, error } = await apiClient.POST(
-        "/v1/competitions/organiser/brookside/{year}/entries/csv-preview/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/entries/csv-preview/",
         {
-          params: { path: { year } },
+          params: { path: { competition_slug: competitionSlug, year } },
           body: {
             event_key: csvEventKey,
             csv_text: csvText,
@@ -310,9 +1314,17 @@ export function EntriesImportPanel({
           }
         });
       }
+      const initialPairAccepted: Record<string, boolean> = {};
+      for (const evP of data.doubles_pairings ?? []) {
+        for (const sp of evP.suggested_pairs) {
+          initialPairAccepted[sp.pair_id] = Boolean(sp.default_accepted);
+        }
+      }
       setRowSelections(initialSelections);
       setPersonGenders(initialGenders);
       setSkippedRows(initialSkipped);
+      setAcceptedPairIds(initialPairAccepted);
+      setManualPreviewPairs({});
       setNotice(null);
     },
     onError: (err: Error) => {
@@ -323,50 +1335,107 @@ export function EntriesImportPanel({
   const csvCommitMutation = useMutation({
     mutationFn: async () => {
       if (!preview) throw new Error("Run preview first.");
-      const commitRows = preview.rows.map((row) => {
-        const skip = Boolean(skippedRows[row.row_index]);
+
+      const buildCommitMember = (
+        row: OrganiserCsvRowPreviewOut,
+        m: OrganiserCsvMemberPreviewOut,
+        mIdx: number
+      ) => {
         const isPair = row.members.length > 1;
         const gKey = isPair
           ? `pair:${row.row_index}`
           : row.person_key || `row:${row.row_index}`;
-        const genderVal = (!isPair ? personGenders[gKey] : "") || row.inferred_gender || "";
-        const members = row.members.map((m, mIdx) => {
-          const selKey = isPair ? `${row.row_index}:${mIdx}` : gKey;
-          const sel = rowSelections[selKey];
-          if (sel) {
-            return {
-              competitor_id: sel.competitor_id,
-              ladder_player_id: sel.ladder_player_id,
-              raw_name: sel.raw_name,
-              gender: genderVal,
-            };
-          }
+        const genderVal =
+          (!isPair ? personGenders[gKey] : "") || row.inferred_gender || "";
+        const selKey = isPair ? `${row.row_index}:${mIdx}` : gKey;
+        const sel = rowSelections[selKey];
+        if (sel) {
           return {
-            competitor_id: m.competitor_id ?? null,
-            ladder_player_id: m.ladder_player_id ?? null,
-            raw_name: m.raw_name,
+            competitor_id: sel.competitor_id,
+            ladder_player_id: sel.ladder_player_id,
+            raw_name: sel.raw_name,
             gender: genderVal,
           };
-        });
+        }
         return {
-          event_key: row.event_key || preview.event_key,
-          members,
-          parsed_team: row.parsed_team ?? null,
-          grade: row.parsed_grade || "",
-          notes: row.notes || "",
-          skip,
+          competitor_id: m.competitor_id ?? null,
+          ladder_player_id: m.ladder_player_id ?? null,
+          raw_name: m.raw_name,
+          gender: genderVal,
         };
-      });
+      };
+
+      const consumedRowIndices = new Set<number>();
+      const combinedPairRows: OrganiserCsvRowCommitIn[] = [];
+
+      if (!hasHandicap && preview.doubles_pairings?.length) {
+        const rowByIdx = new Map<number, OrganiserCsvRowPreviewOut>(
+          preview.rows.map((r) => [r.row_index, r])
+        );
+        const tryMergePair = (idxA: number, idxB: number, evKey: string) => {
+          if (consumedRowIndices.has(idxA) || consumedRowIndices.has(idxB)) {
+            return;
+          }
+          if (skippedRows[idxA] || skippedRows[idxB]) {
+            return;
+          }
+          const rA = rowByIdx.get(idxA);
+          const rB = rowByIdx.get(idxB);
+          if (!rA || !rB || rA.members.length !== 1 || rB.members.length !== 1) {
+            return;
+          }
+          consumedRowIndices.add(idxA);
+          consumedRowIndices.add(idxB);
+          combinedPairRows.push({
+            event_key: evKey || rA.event_key || preview.event_key,
+            members: [
+              buildCommitMember(rA, rA.members[0], 0),
+              buildCommitMember(rB, rB.members[0], 0),
+            ],
+            parsed_team: null,
+            grade: "",
+            notes: [rA.notes, rB.notes].filter(Boolean).join(" | "),
+            skip: false,
+          });
+        };
+
+        for (const evP of preview.doubles_pairings) {
+          for (const sp of evP.suggested_pairs) {
+            if (acceptedPairIds[sp.pair_id]) {
+              tryMergePair(sp.row_index_a, sp.row_index_b, evP.event_key);
+            }
+          }
+          for (const mp of manualPreviewPairs[evP.event_key] ?? []) {
+            tryMergePair(mp.rowIndexA, mp.rowIndexB, evP.event_key);
+          }
+        }
+      }
+
+      const commitRows: OrganiserCsvRowCommitIn[] = [
+        ...combinedPairRows,
+        ...preview.rows
+          .filter((row) => !consumedRowIndices.has(row.row_index))
+          .map((row) => ({
+            event_key: row.event_key || preview.event_key,
+            members: row.members.map((m, mIdx) =>
+              buildCommitMember(row, m, mIdx)
+            ),
+            parsed_team: row.parsed_team ?? null,
+            grade: row.parsed_grade || "",
+            notes: row.notes || "",
+            skip: Boolean(skippedRows[row.row_index]),
+          })),
+      ];
 
       const { data, error } = await apiClient.POST(
-        "/v1/competitions/organiser/brookside/{year}/entries/csv-commit/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/entries/csv-commit/",
         {
-          params: { path: { year } },
+          params: { path: { competition_slug: competitionSlug, year } },
           body: {
             event_key: preview.event_key,
             rows: commitRows,
             create_draw_if_missing: true,
-            auto_assign_ratings: autoAssignRatings,
+            auto_assign_ratings: hasHandicap ? autoAssignRatings : false,
           },
         }
       );
@@ -377,13 +1446,18 @@ export function EntriesImportPanel({
     },
     onSuccess: (res) => {
       setPreview(null);
+      setAcceptedPairIds({});
+      setManualPreviewPairs({});
       const drawsLbl =
         res.draws_touched && res.draws_touched.length > 0
           ? res.draws_touched.join(", ")
           : res.draw_slug;
+      const msg = hasHandicap
+        ? `Imported ${res.entrants_created} entrant(s) into ${drawsLbl} (${res.competitors_created} new player(s), ${res.ratings_created} rating(s) created, ${res.ratings_auto_assigned ?? 0} auto-rated from prior/engine, ${res.entrants_skipped_duplicate} duplicate(s) skipped).`
+        : `Imported ${res.entrants_created} entrant(s) into ${drawsLbl} (${res.competitors_created} new player(s), ${res.entrants_skipped_duplicate} duplicate(s) skipped).`;
       setNotice({
         type: "ok",
-        text: `Imported ${res.entrants_created} entrant(s) into ${drawsLbl} (${res.competitors_created} new player(s), ${res.ratings_created} rating(s) created, ${res.ratings_auto_assigned ?? 0} auto-rated from prior/engine, ${res.entrants_skipped_duplicate} duplicate(s) skipped).`,
+        text: msg,
       });
       onWorkspaceChanged();
     },
@@ -414,9 +1488,9 @@ export function EntriesImportPanel({
       }
 
       const { data, error } = await apiClient.POST(
-        "/v1/competitions/organiser/brookside/{year}/entries/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/entries/",
         {
-          params: { path: { year } },
+          params: { path: { competition_slug: competitionSlug, year } },
           body: {
             category: ev.category,
             is_doubles: ev.isDoubles,
@@ -424,7 +1498,7 @@ export function EntriesImportPanel({
             competitor_ids: compIds,
             ladder_player_ids: lpIds,
             new_players: newPlayers,
-            grade: lateGrade,
+            grade: hasHandicap ? lateGrade : "",
             override_reason: lateReason,
             notes: "",
           },
@@ -441,7 +1515,9 @@ export function EntriesImportPanel({
       setLateReason("");
       setNotice({
         type: "ok",
-        text: `Added ${res.display_label} (${res.grade}) to ${res.draw_slug ?? "edition"}.`,
+        text: `Added ${res.display_label}${
+          hasHandicap && res.grade ? ` (${res.grade})` : ""
+        } to ${res.draw_slug ?? "edition"}.`,
       });
       onWorkspaceChanged();
     },
@@ -484,7 +1560,7 @@ export function EntriesImportPanel({
         "/v1/competitions/organiser/entrants/{entrant_id}/",
         {
           params: { path: { entrant_id: entrant.id } },
-          body: { members: merged, also_save_edition_rating: true } as never,
+          body: { members: merged, also_save_edition_rating: hasHandicap } as never,
         }
       );
       if (error || !data) {
@@ -496,7 +1572,9 @@ export function EntriesImportPanel({
       setSwapTarget(null);
       setNotice({
         type: "ok",
-        text: `Updated entrant: ${res.display_label} (${res.effective_grade || "TBC"}).`,
+        text: `Updated entrant: ${res.display_label}${
+          hasHandicap ? ` (${res.effective_grade || "TBC"})` : ""
+        }.`,
       });
       onWorkspaceChanged();
       void drawEntrantsQuery.refetch();
@@ -535,7 +1613,7 @@ export function EntriesImportPanel({
           params: { path: { entrant_id: entrantId } },
           body: {
             clear_seed: false,
-            also_save_edition_rating: true,
+            also_save_edition_rating: hasHandicap,
             withdraw_mode: "bye_walkover",
           },
         }
@@ -566,10 +1644,13 @@ export function EntriesImportPanel({
     const files = Array.from(fileList);
     try {
       const texts = await Promise.all(
-        files.map(async (f) => ({
-          name: f.name,
-          text: (await f.text()).replace(/^\uFEFF/, ""),
-        }))
+        files.map(async (f) => {
+          const buf = await f.arrayBuffer();
+          return {
+            name: f.name,
+            text: decodeCsvBytes(buf).replace(/^\uFEFF/, ""),
+          };
+        })
       );
       const firstText = texts[0]?.text ?? "";
       const firstNl = firstText.indexOf("\n");
@@ -603,6 +1684,83 @@ export function EntriesImportPanel({
   };
 
   const lateEvDef = EVENTS.find((e) => e.key === lateEventKey) ?? EVENTS[0];
+
+  const { committedPairsCount, unpairedSolosTotal, unpairedSolosByEvent } =
+    useMemo(() => {
+      if (hasHandicap || !preview?.doubles_pairings?.length) {
+        return {
+          committedPairsCount: 0,
+          unpairedSolosTotal: 0,
+          unpairedSolosByEvent: [] as Array<{
+            eventKey: string;
+            eventLabel: string;
+            count: number;
+          }>,
+        };
+      }
+      const consumed = new Set<number>();
+      let cnt = 0;
+      const soloList: Array<{
+        eventKey: string;
+        eventLabel: string;
+        count: number;
+      }> = [];
+      let soloTotal = 0;
+
+      for (const evP of preview.doubles_pairings) {
+        const evConsumed = new Set<number>();
+        for (const sp of evP.suggested_pairs) {
+          if (
+            acceptedPairIds[sp.pair_id] &&
+            !skippedRows[sp.row_index_a] &&
+            !skippedRows[sp.row_index_b] &&
+            !consumed.has(sp.row_index_a) &&
+            !consumed.has(sp.row_index_b)
+          ) {
+            consumed.add(sp.row_index_a);
+            consumed.add(sp.row_index_b);
+            evConsumed.add(sp.row_index_a);
+            evConsumed.add(sp.row_index_b);
+            cnt += 1;
+          }
+        }
+        for (const mp of manualPreviewPairs[evP.event_key] ?? []) {
+          if (
+            !skippedRows[mp.rowIndexA] &&
+            !skippedRows[mp.rowIndexB] &&
+            !consumed.has(mp.rowIndexA) &&
+            !consumed.has(mp.rowIndexB)
+          ) {
+            consumed.add(mp.rowIndexA);
+            consumed.add(mp.rowIndexB);
+            evConsumed.add(mp.rowIndexA);
+            evConsumed.add(mp.rowIndexB);
+            cnt += 1;
+          }
+        }
+        const evSolos = preview.rows.filter(
+          (r) =>
+            r.event_key === evP.event_key &&
+            !r.already_in_draw &&
+            !skippedRows[r.row_index] &&
+            r.members.length === 1 &&
+            !evConsumed.has(r.row_index)
+        ).length;
+        if (evSolos > 0) {
+          soloTotal += evSolos;
+          soloList.push({
+            eventKey: evP.event_key,
+            eventLabel: evP.event_label,
+            count: evSolos,
+          });
+        }
+      }
+      return {
+        committedPairsCount: cnt,
+        unpairedSolosTotal: soloTotal,
+        unpairedSolosByEvent: soloList,
+      };
+    }, [hasHandicap, preview, acceptedPairIds, manualPreviewPairs, skippedRows]);
 
   const canCommitCsv =
     preview !== null &&
@@ -765,8 +1923,8 @@ export function EntriesImportPanel({
               style={[
                 styles.modeBtn,
                 active && {
-                  backgroundColor: BROOKSIDE_THEME.accent,
-                  borderColor: BROOKSIDE_THEME.accent,
+                  backgroundColor: theme.accent,
+                  borderColor: theme.accent,
                 },
               ]}
             >
@@ -784,13 +1942,12 @@ export function EntriesImportPanel({
       {mode === "csv" ? (
         <Card style={styles.panelCard}>
           <Text style={styles.panelTitle}>
-            Import ClubSolution Signups (Brookside {year})
+            Import ClubSolution Signups ({competitionName} {year})
           </Text>
           <Text style={styles.panelSub}>
-            Upload 1 combined CSV or select multiple per-event ClubSolution exports.
-            Columns (&quot;Titel&quot;, &quot;Name&quot;, &quot;Email&quot;, &quot;Comment&quot;) are auto-detected,
-            Doubles/Mixed entries import as individuals awaiting partner draw, and
-            prior Brookside / Ladder ratings can be auto-assigned on import.
+            {hasHandicap
+              ? 'Upload 1 combined CSV or select multiple per-event ClubSolution exports. Columns ("Titel", "Name", "Email", "Comment") are auto-detected, Doubles/Mixed entries import as individuals awaiting partner draw, and prior Brookside / Ladder ratings can be auto-assigned on import.'
+              : 'Upload 1 combined CSV or select multiple per-event ClubSolution exports. Columns ("Titel", "Member ID", "Name", "Email", "Comment") are auto-detected, and requested doubles partners in Comments are automatically matched for review below (with manual pairing or solo fallback).'}
           </Text>
 
           <View style={styles.pillRow}>
@@ -812,8 +1969,8 @@ export function EntriesImportPanel({
                   style={[
                     styles.miniPill,
                     active && {
-                      backgroundColor: BROOKSIDE_THEME.primary,
-                      borderColor: BROOKSIDE_THEME.primary,
+                      backgroundColor: theme.primary,
+                      borderColor: theme.primary,
                     },
                   ]}
                 >
@@ -898,13 +2055,19 @@ export function EntriesImportPanel({
                   {(
                     [
                       ["event_col", "Event / Titel"],
+                      ["member_id_col", "Member ID"],
                       ["name_col", "Name"],
                       ["first_name_col", "First Name"],
                       ["last_name_col", "Last Name"],
                       ["partner_name_col", "Partner"],
                       ["email_col", "Email"],
-                      ["team_col", "Club Team"],
-                      ["grade_col", "Grade"],
+                      ["notes_col", "Comment"],
+                      ...(hasHandicap
+                        ? ([
+                            ["team_col", "Club Team"],
+                            ["grade_col", "Grade"],
+                          ] as const)
+                        : ([] as const)),
                     ] as const
                   ).map(([fieldKey, fieldLabel]) => {
                     const currentVal =
@@ -988,7 +2151,9 @@ export function EntriesImportPanel({
                         <th style={importThStyle}>Player</th>
                         <th style={importThStyle}>Events (click to skip)</th>
                         <th style={{ ...importThStyle, width: 58, textAlign: "center" }}>M/W</th>
-                        <th style={{ ...importThStyle, width: 64, textAlign: "center" }}>Auto</th>
+                        {hasHandicap ? (
+                          <th style={{ ...importThStyle, width: 64, textAlign: "center" }}>Auto</th>
+                        ) : null}
                         <th style={importThStyle}>Match</th>
                         <th style={{ ...importThStyle, width: 46, textAlign: "center" }}>Skip</th>
                       </tr>
@@ -1117,30 +2282,32 @@ export function EntriesImportPanel({
                               )}
                             </td>
 
-                            <td
-                              style={{ ...importTdStyle, textAlign: "center" }}
-                              title={grp.autoGradeSource || "No auto rating"}
-                            >
-                              {grp.autoGrade ? (
-                                <span
-                                  style={{
-                                    display: "inline-block",
-                                    fontSize: 12,
-                                    fontWeight: 800,
-                                    padding: "2px 7px",
-                                    borderRadius: 4,
-                                    backgroundColor:
-                                      grp.autoGrade !== "TBC" ? "#DCFCE7" : "#FEF3C7",
-                                    color:
-                                      grp.autoGrade !== "TBC" ? "#166534" : "#92400E",
-                                  }}
-                                >
-                                  {grp.autoGrade}
-                                </span>
-                              ) : (
-                                "—"
-                              )}
-                            </td>
+                            {hasHandicap ? (
+                              <td
+                                style={{ ...importTdStyle, textAlign: "center" }}
+                                title={grp.autoGradeSource || "No auto rating"}
+                              >
+                                {grp.autoGrade ? (
+                                  <span
+                                    style={{
+                                      display: "inline-block",
+                                      fontSize: 12,
+                                      fontWeight: 800,
+                                      padding: "2px 7px",
+                                      borderRadius: 4,
+                                      backgroundColor:
+                                        grp.autoGrade !== "TBC" ? "#DCFCE7" : "#FEF3C7",
+                                      color:
+                                        grp.autoGrade !== "TBC" ? "#166534" : "#92400E",
+                                    }}
+                                  >
+                                    {grp.autoGrade}
+                                  </span>
+                                ) : (
+                                  "—"
+                                )}
+                              </td>
+                            ) : null}
 
                             <td style={importTdStyle}>
                               {allSkipped ? (
@@ -1300,36 +2467,94 @@ export function EntriesImportPanel({
                 })
               )}
 
+              {/* Doubles Partnerships (from Comments) for Non-Handicap Draws */}
+              {!hasHandicap &&
+              preview.doubles_pairings &&
+              preview.doubles_pairings.length > 0 ? (
+                <DoublesCommentPairingsReview
+                  pairings={preview.doubles_pairings}
+                  previewRows={preview.rows}
+                  rowSelections={rowSelections}
+                  personGenders={personGenders}
+                  skippedRows={skippedRows}
+                  acceptedPairIds={acceptedPairIds}
+                  manualPreviewPairs={manualPreviewPairs}
+                  onToggleAcceptedPair={(pairId, nextVal) =>
+                    setAcceptedPairIds((prev) => ({ ...prev, [pairId]: nextVal }))
+                  }
+                  onAddManualPair={(evKey, rowIndexA, rowIndexB) =>
+                    setManualPreviewPairs((prev) => ({
+                      ...prev,
+                      [evKey]: [
+                        ...(prev[evKey] ?? []),
+                        {
+                          id: `manual:${evKey}:${rowIndexA}:${rowIndexB}`,
+                          rowIndexA,
+                          rowIndexB,
+                        },
+                      ],
+                    }))
+                  }
+                  onRemoveManualPair={(evKey, pairId) =>
+                    setManualPreviewPairs((prev) => ({
+                      ...prev,
+                      [evKey]: (prev[evKey] ?? []).filter(
+                        (mp) => mp.id !== pairId
+                      ),
+                    }))
+                  }
+                />
+              ) : null}
+
               <View style={styles.commitBar}>
                 <View style={{ flex: 1, gap: 6 }}>
-                  <Pressable
-                    onPress={() => setAutoAssignRatings((prev) => !prev)}
-                    style={styles.toggleRow}
-                  >
-                    <Ionicons
-                      name={
-                        autoAssignRatings ? "checkbox" : "square-outline"
-                      }
-                      size={18}
-                      color={
-                        autoAssignRatings
-                          ? BROOKSIDE_THEME.primary
-                          : colors.textMuted
-                      }
-                    />
-                    <Text style={styles.toggleText}>
-                      Auto-assign ratings from prior Brookside &amp; Ladder/Team
-                      (leave newcomers as TBC)
-                    </Text>
-                  </Pressable>
+                  {hasHandicap ? (
+                    <Pressable
+                      onPress={() => setAutoAssignRatings((prev) => !prev)}
+                      style={styles.toggleRow}
+                    >
+                      <Ionicons
+                        name={
+                          autoAssignRatings ? "checkbox" : "square-outline"
+                        }
+                        size={18}
+                        color={
+                          autoAssignRatings
+                            ? theme.primary
+                            : colors.textMuted
+                        }
+                      />
+                      <Text style={styles.toggleText}>
+                        Auto-assign ratings from prior {competitionName} &amp;
+                        Ladder/Team (leave newcomers as TBC)
+                      </Text>
+                    </Pressable>
+                  ) : null}
                   <Text style={styles.commitHint}>
                     {unresolvedCommitCount > 0
                       ? `${unresolvedCommitCount} included row(s) still need identity resolution.`
+                      : !hasHandicap &&
+                        (committedPairsCount > 0 || unpairedSolosTotal > 0)
+                      ? `All included rows resolved — ${committedPairsCount} doubles pair${
+                          committedPairsCount === 1 ? "" : "s"
+                        } ready${
+                          unpairedSolosTotal > 0
+                            ? `; ${unpairedSolosTotal} solo entrant${
+                                unpairedSolosTotal === 1 ? "" : "s"
+                              } awaiting partner (${unpairedSolosByEvent
+                                .map((s) => `${s.count} ${s.eventLabel}`)
+                                .join(", ")})`
+                            : ""
+                        }.`
                       : "All included rows are resolved and ready to commit."}
                   </Text>
                 </View>
                 <Button
-                  label="Commit Entries to Draw & Ratings"
+                  label={
+                    hasHandicap
+                      ? "Commit Entries to Draw & Ratings"
+                      : "Commit Entries to Draw"
+                  }
                   variant="primary"
                   disabled={!canCommitCsv || unresolvedCommitCount > 0}
                   loading={csvCommitMutation.isPending}
@@ -1345,11 +2570,12 @@ export function EntriesImportPanel({
       {mode === "late" ? (
         <Card style={styles.panelCard}>
           <Text style={styles.panelTitle}>
-            Add Late / Missed Entry (Brookside {year})
+            Add Late / Missed Entry ({competitionName} {year})
           </Text>
           <Text style={styles.panelSub}>
-            Search existing competitors or unlinked Singles Ladder players (or
-            create a new player) and add them directly to Ratings &amp; Draw.
+            {hasHandicap
+              ? "Search existing competitors or unlinked Singles Ladder players (or create a new player) and add them directly to Ratings & Draw."
+              : "Search existing competitors or unlinked Singles Ladder players (or create a new player) and add them directly to the Draw."}
           </Text>
 
           <View style={styles.pillRow}>
@@ -1365,8 +2591,8 @@ export function EntriesImportPanel({
                   style={[
                     styles.miniPill,
                     active && {
-                      backgroundColor: BROOKSIDE_THEME.primary,
-                      borderColor: BROOKSIDE_THEME.primary,
+                      backgroundColor: theme.primary,
+                      borderColor: theme.primary,
                     },
                   ]}
                 >
@@ -1408,42 +2634,50 @@ export function EntriesImportPanel({
                 style={styles.playerPickBtn}
               >
                 <Text style={styles.fieldLabel}>
-                  Player 2 (Optional — leave blank if awaiting partner draw)
+                  {hasHandicap
+                    ? "Player 2 (Optional — leave blank if awaiting partner draw)"
+                    : "Player 2 (Partner — optional if solo)"}
                 </Text>
                 <Text style={styles.playerPickVal}>
                   {lateSlot2
                     ? lateSlot2.label
-                    : "Leave blank or select partner..."}
+                    : hasHandicap
+                    ? "Leave blank or select partner..."
+                    : "Select partner or leave blank if solo..."}
                 </Text>
               </Pressable>
             ) : null}
           </View>
 
-          <Text style={styles.fieldLabel}>Initial Grade (or TBC to let engine suggest)</Text>
-          <View style={styles.pillRow}>
-            {GRADES.map((g) => {
-              const active = lateGrade === g;
-              return (
-                <Pressable
-                  key={g}
-                  onPress={() => setLateGrade(g)}
-                  style={[
-                    styles.miniPill,
-                    active && styles.miniPillActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.miniPillText,
-                      active && styles.miniPillTextActive,
-                    ]}
-                  >
-                    {g}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {hasHandicap ? (
+            <>
+              <Text style={styles.fieldLabel}>Initial Grade (or TBC to let engine suggest)</Text>
+              <View style={styles.pillRow}>
+                {GRADES.map((g) => {
+                  const active = lateGrade === g;
+                  return (
+                    <Pressable
+                      key={g}
+                      onPress={() => setLateGrade(g)}
+                      style={[
+                        styles.miniPill,
+                        active && styles.miniPillActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.miniPillText,
+                          active && styles.miniPillTextActive,
+                        ]}
+                      >
+                        {g}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          ) : null}
 
           <TextInput
             value={lateReason}
@@ -1471,7 +2705,7 @@ export function EntriesImportPanel({
           {draws.length === 0 ? (
             <EmptyState
               title="No Draws Created Yet"
-              message={`Import a CSV or add a late entry to create draws for Brookside ${year}.`}
+              message={`Import a CSV or add a late entry to create draws for ${competitionName} ${year}.`}
             />
           ) : (
             <>
@@ -1489,8 +2723,8 @@ export function EntriesImportPanel({
                       style={[
                         styles.miniPill,
                         active && {
-                          backgroundColor: BROOKSIDE_THEME.primary,
-                          borderColor: BROOKSIDE_THEME.primary,
+                          backgroundColor: theme.primary,
+                          borderColor: theme.primary,
                         },
                       ]}
                     >
@@ -1516,12 +2750,28 @@ export function EntriesImportPanel({
                     .map((ent) => (
                       <View key={ent.id} style={styles.entrantManageRow}>
                         <View style={{ flex: 1, gap: 4 }}>
-                          <Text style={styles.previewRowTitle}>
-                            {ent.display_label}
-                            {ent.effective_grade
-                              ? ` · Grade ${ent.effective_grade}`
-                              : ""}
-                          </Text>
+                          <View
+                            style={{
+                              flexDirection: "row",
+                              flexWrap: "wrap",
+                              alignItems: "center",
+                              gap: 6,
+                            }}
+                          >
+                            <Text style={styles.previewRowTitle}>
+                              {ent.display_label}
+                              {hasHandicap && ent.effective_grade
+                                ? ` · Grade ${ent.effective_grade}`
+                                : ""}
+                            </Text>
+                            {drawEntrantsQuery.data?.draw.is_doubles &&
+                            !ent.members.some((m) => m.slot === 2) ? (
+                              <Badge
+                                label={`Solo — Needs Partner in ${drawEntrantsQuery.data.draw.name}`}
+                                variant="amber"
+                              />
+                            ) : null}
+                          </View>
                           <View style={styles.pillRow}>
                             {ent.members.map((m) => (
                               <Pressable
@@ -2157,6 +3407,123 @@ const styles = StyleSheet.create({
   eventToggleChipTextSkipped: {
     color: colors.textMuted,
     textDecorationLine: "line-through",
+  },
+  pairingSection: {
+    gap: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: spacing.md,
+  },
+  pairingHeaderBlock: {
+    gap: 2,
+  },
+  pairingSectionTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  pairingSectionSub: {
+    fontSize: 12,
+    color: colors.textMuted,
+    fontWeight: "500",
+  },
+  pairingEventCard: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface,
+    padding: spacing.sm + 2,
+    gap: spacing.sm,
+  },
+  pairingEventHeader: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+  },
+  pairingEventTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  eventFilterBar: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs + 2,
+  },
+  eventFilterPill: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 2,
+    gap: 2,
+  },
+  eventFilterPillAllActive: {
+    backgroundColor: colors.navy,
+    borderColor: colors.navy,
+  },
+  eventFilterTitle: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  eventFilterTitleAllActive: {
+    color: "#FFFFFF",
+  },
+  eventFilterSub: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.textMuted,
+  },
+  eventFilterSubAllActive: {
+    color: "#CBD5E1",
+  },
+  kindMiniChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  kindMiniChipText: {
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  kindBadgePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+  },
+  kindBadgePillText: {
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  unpairedBox: {
+    gap: 6,
+    paddingTop: 4,
+  },
+  unpairedHeaderBar: {
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs + 2,
+    gap: 2,
+  },
+  unpairedBoxTitle: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  unpairedBoxSub: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.textSecondary,
   },
 });
 

@@ -14,7 +14,11 @@ from competitions.normalization import (
     split_doubles_label,
     split_name,
 )
-from competitions.permissions import BROOKSIDE_ORGANISER_GROUP, get_request_user
+from competitions.permissions import (
+    BROOKSIDE_ORGANISER_GROUP,
+    CHAMPIONSHIP_ORGANISER_GROUP,
+    get_request_user,
+)
 
 
 def can_view_non_public_editions(request) -> bool:
@@ -43,11 +47,18 @@ def filter_visible_editions(
         is_brookside_org = Exists(
             Group.objects.filter(name=BROOKSIDE_ORGANISER_GROUP, user=auth_obj.pk)
         )
+        is_championship_org = Exists(
+            Group.objects.filter(name=CHAMPIONSHIP_ORGANISER_GROUP, user=auth_obj.pk)
+        )
         return qs.filter(
             Q(is_public=True)
             | (
                 Q(competition__competition_type=Competition.CompetitionType.HANDICAP)
                 & is_brookside_org
+            )
+            | (
+                Q(competition__competition_type=Competition.CompetitionType.CHAMPIONSHIP)
+                & is_championship_org
             )
         )
     return qs.filter(is_public=True)

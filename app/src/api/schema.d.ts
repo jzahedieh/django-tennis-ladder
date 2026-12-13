@@ -690,6 +690,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/organiser/competitions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Organiser Competitions */
+        get: operations["competitions_organiser_api_list_organiser_competitions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/competitions/organiser/brookside/editions/": {
         parameters: {
             query?: never;
@@ -702,6 +719,24 @@ export interface paths {
         put?: never;
         /** Create Organiser Edition */
         post: operations["competitions_organiser_api_create_organiser_edition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/competitions/{competition_slug}/editions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Competition Editions */
+        get: operations["competitions_organiser_api_list_competition_editions"];
+        put?: never;
+        /** Create Competition Edition */
+        post: operations["competitions_organiser_api_create_competition_edition"];
         delete?: never;
         options?: never;
         head?: never;
@@ -725,6 +760,23 @@ export interface paths {
         patch: operations["competitions_organiser_api_update_organiser_edition"];
         trace?: never;
     };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Competition Edition */
+        patch: operations["competitions_organiser_api_update_competition_edition"];
+        trace?: never;
+    };
     "/v1/competitions/organiser/brookside/{year}/workspace/": {
         parameters: {
             query?: never;
@@ -734,6 +786,23 @@ export interface paths {
         };
         /** Get Organiser Workspace */
         get: operations["competitions_organiser_api_get_organiser_workspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/workspace/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Competition Workspace */
+        get: operations["competitions_organiser_api_get_competition_workspace"];
         put?: never;
         post?: never;
         delete?: never;
@@ -759,6 +828,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/ratings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upsert Competition Rating */
+        put: operations["competitions_organiser_api_upsert_competition_rating"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/competitions/organiser/brookside/{year}/ratings/apply-suggestions/": {
         parameters: {
             query?: never;
@@ -770,6 +856,23 @@ export interface paths {
         put?: never;
         /** Bulk Apply Rating Suggestions */
         post: operations["competitions_organiser_api_bulk_apply_rating_suggestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/ratings/apply-suggestions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bulk Apply Competition Rating Suggestions */
+        post: operations["competitions_organiser_api_bulk_apply_competition_rating_suggestions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -793,6 +896,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/ratings/{rating_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Competition Rating */
+        delete: operations["competitions_organiser_api_delete_competition_rating"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/competitions/organiser/brookside/{year}/entries/csv-preview/": {
         parameters: {
             query?: never;
@@ -804,6 +924,23 @@ export interface paths {
         put?: never;
         /** Csv Preview Endpoint */
         post: operations["competitions_organiser_api_csv_preview_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/entries/csv-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Competition Csv Preview Endpoint */
+        post: operations["competitions_organiser_api_competition_csv_preview_endpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -827,6 +964,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/entries/csv-commit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Competition Csv Commit Endpoint */
+        post: operations["competitions_organiser_api_competition_csv_commit_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/competitions/organiser/brookside/{year}/entries/": {
         parameters: {
             query?: never;
@@ -838,6 +992,23 @@ export interface paths {
         put?: never;
         /** Add Manual Entry Endpoint */
         post: operations["competitions_organiser_api_add_manual_entry_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/entries/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Competition Manual Entry Endpoint */
+        post: operations["competitions_organiser_api_add_competition_manual_entry_endpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -930,6 +1101,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/matches/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Competition Draw Matches For Organiser */
+        get: operations["competitions_organiser_api_list_competition_draw_matches_for_organiser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/competitions/organiser/rounds/{round_id}/": {
         parameters: {
             query?: never;
@@ -964,6 +1152,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/plate-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Competition Plate Preview Endpoint */
+        get: operations["competitions_organiser_api_competition_plate_preview_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/generate-plate/": {
         parameters: {
             query?: never;
@@ -975,6 +1180,23 @@ export interface paths {
         put?: never;
         /** Generate Plate Endpoint */
         post: operations["competitions_organiser_api_generate_plate_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/generate-plate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Competition Generate Plate Endpoint */
+        post: operations["competitions_organiser_api_competition_generate_plate_endpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -998,6 +1220,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/pair-random/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Competition Pair Draw Randomly Endpoint */
+        post: operations["competitions_organiser_api_competition_pair_draw_randomly_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/pair-manual/": {
         parameters: {
             query?: never;
@@ -1009,6 +1248,23 @@ export interface paths {
         put?: never;
         /** Pair Draw Manually Endpoint */
         post: operations["competitions_organiser_api_pair_draw_manually_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/pair-manual/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Competition Pair Draw Manually Endpoint */
+        post: operations["competitions_organiser_api_competition_pair_draw_manually_endpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1032,6 +1288,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/entrants/{entrant_id}/unpair/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Competition Unpair Draw Entrant Endpoint */
+        post: operations["competitions_organiser_api_competition_unpair_draw_entrant_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/generate-bracket/": {
         parameters: {
             query?: never;
@@ -1043,6 +1316,23 @@ export interface paths {
         put?: never;
         /** Generate Draw Bracket Endpoint */
         post: operations["competitions_organiser_api_generate_draw_bracket_endpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/generate-bracket/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Competition Generate Draw Bracket Endpoint */
+        post: operations["competitions_organiser_api_competition_generate_draw_bracket_endpoint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2441,6 +2731,11 @@ export interface components {
             competition_slug: string;
             /** Competition Name */
             competition_name: string;
+            /**
+             * Competition Type
+             * @default handicap
+             */
+            competition_type: string;
             /** Year */
             year: number;
             /** Slug */
@@ -2466,6 +2761,7 @@ export interface components {
              * @default
              */
             notes: string;
+            rules_config?: components["schemas"]["EditionRulesConfigSchema"] | null;
         };
         /** CompetitionOut */
         CompetitionOut: {
@@ -2492,6 +2788,38 @@ export interface components {
             has_active_edition: boolean;
             /** Active Editions */
             active_editions: components["schemas"]["CompetitionEditionSummaryOut"][];
+        };
+        /** EditionRulesConfigSchema */
+        EditionRulesConfigSchema: {
+            /**
+             * Third Set Format
+             * @default full_set_tb7
+             * @enum {string}
+             */
+            third_set_format: "full_set_tb7" | "match_tb10" | "match_tb10_optional";
+            /** Late Round From */
+            late_round_from?: ("qf" | "sf" | "final") | null;
+            /**
+             * Deuce Rule
+             * @default advantage
+             * @enum {string}
+             */
+            deuce_rule: "advantage" | "sudden_death";
+            /**
+             * Default Surface
+             * @default
+             */
+            default_surface: string;
+            /**
+             * Balls Policy
+             * @default
+             */
+            balls_policy: string;
+            /**
+             * Match Guidance
+             * @default
+             */
+            match_guidance: string;
         };
         /** CompetitorSearchOptionOut */
         CompetitorSearchOptionOut: {
@@ -3163,6 +3491,11 @@ export interface components {
             can_delete: boolean;
             /** Lock Reason */
             lock_reason?: string | null;
+            /**
+             * Third Set Format
+             * @default full_set_tb7
+             */
+            third_set_format: string;
         };
         /** CompetitionPlayableMatchOut */
         CompetitionPlayableMatchOut: {
@@ -3211,6 +3544,11 @@ export interface components {
              */
             opponent_grade: string;
             handicap?: components["schemas"]["HandicapCalcOut"] | null;
+            /**
+             * Third Set Format
+             * @default full_set_tb7
+             */
+            third_set_format: string;
         };
         /** CompetitionResultEntryOut */
         CompetitionResultEntryOut: {
@@ -3419,6 +3757,7 @@ export interface components {
              * @default
              */
             notes: string;
+            rules_config?: components["schemas"]["EditionRulesConfigSchema"] | null;
             /** Is Authenticated View */
             is_authenticated_view: boolean;
             /** Draws */
@@ -3576,6 +3915,11 @@ export interface components {
             } | null;
             /** Played At */
             played_at?: string | null;
+            /**
+             * Third Set Format
+             * @default
+             */
+            third_set_format: string;
         };
         /** RoundOut */
         RoundOut: {
@@ -3654,6 +3998,27 @@ export interface components {
              */
             notes: string;
         };
+        /** OrganiserCompetitionOptionOut */
+        OrganiserCompetitionOptionOut: {
+            /** Id */
+            id: number;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Competition Type */
+            competition_type: string;
+            /**
+             * Accent Color
+             * @default
+             */
+            accent_color: string;
+        };
+        /** OrganiserCompetitionsListOut */
+        OrganiserCompetitionsListOut: {
+            /** Competitions */
+            competitions: components["schemas"]["OrganiserCompetitionOptionOut"][];
+        };
         /** OrganiserEditionHealthOut */
         OrganiserEditionHealthOut: {
             /** Id */
@@ -3662,6 +4027,11 @@ export interface components {
             competition_slug: string;
             /** Competition Name */
             competition_name: string;
+            /**
+             * Competition Type
+             * @default handicap
+             */
+            competition_type: string;
             /** Year */
             year: number;
             /** Slug */
@@ -3685,6 +4055,7 @@ export interface components {
              * @default
              */
             notes: string;
+            rules_config?: components["schemas"]["EditionRulesConfigSchema"] | null;
             /** Ratings Count */
             ratings_count: number;
             /** Draws Count */
@@ -3702,6 +4073,11 @@ export interface components {
             competition_slug: string;
             /** Competition Name */
             competition_name: string;
+            /**
+             * Competition Type
+             * @default handicap
+             */
+            competition_type: string;
             /** Editions */
             editions: components["schemas"]["OrganiserEditionHealthOut"][];
             /** Rulesets */
@@ -3752,6 +4128,12 @@ export interface components {
             notes: string;
             /** Competition Slug */
             competition_slug?: string | null;
+            rules_config?: components["schemas"]["EditionRulesConfigSchema"] | null;
+            /**
+             * Copy Rules From Previous
+             * @default true
+             */
+            copy_rules_from_previous: boolean;
         };
         /** OrganiserEditionUpdateIn */
         OrganiserEditionUpdateIn: {
@@ -3771,6 +4153,7 @@ export interface components {
             handicap_ruleset_id?: number | null;
             /** Notes */
             notes?: string | null;
+            rules_config?: components["schemas"]["EditionRulesConfigSchema"] | null;
         };
         /** OrganiserCompetitorOut */
         OrganiserCompetitorOut: {
@@ -4193,6 +4576,17 @@ export interface components {
             /** Reasons */
             reasons: string[];
         };
+        /** OrganiserCsvDoublesEventPairingOut */
+        OrganiserCsvDoublesEventPairingOut: {
+            /** Event Key */
+            event_key: string;
+            /** Event Label */
+            event_label: string;
+            /** Suggested Pairs */
+            suggested_pairs: components["schemas"]["OrganiserCsvSuggestedPairOut"][];
+            /** Unpaired */
+            unpaired: components["schemas"]["OrganiserCsvUnpairedEntrantOut"][];
+        };
         /** OrganiserCsvMemberPreviewOut */
         OrganiserCsvMemberPreviewOut: {
             /** Raw Name */
@@ -4247,6 +4641,11 @@ export interface components {
             events_detected: {
                 [key: string]: number;
             };
+            /**
+             * Doubles Pairings
+             * @default []
+             */
+            doubles_pairings: components["schemas"]["OrganiserCsvDoublesEventPairingOut"][];
         };
         /** OrganiserCsvRowPreviewOut */
         OrganiserCsvRowPreviewOut: {
@@ -4267,6 +4666,11 @@ export interface components {
              * @default
              */
             event_label: string;
+            /**
+             * Member Id
+             * @default
+             */
+            member_id: string;
             /** Raw Display */
             raw_display: string;
             /** Members */
@@ -4320,10 +4724,66 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** OrganiserCsvSuggestedPairOut */
+        OrganiserCsvSuggestedPairOut: {
+            /** Pair Id */
+            pair_id: string;
+            /** Row Index A */
+            row_index_a: number;
+            /** Name A */
+            name_a: string;
+            /**
+             * Comment A
+             * @default
+             */
+            comment_a: string;
+            /** Row Index B */
+            row_index_b: number;
+            /** Name B */
+            name_b: string;
+            /**
+             * Comment B
+             * @default
+             */
+            comment_b: string;
+            /** Confidence */
+            confidence: string;
+            /**
+             * Default Accepted
+             * @default true
+             */
+            default_accepted: boolean;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** OrganiserCsvUnpairedEntrantOut */
+        OrganiserCsvUnpairedEntrantOut: {
+            /** Row Index */
+            row_index: number;
+            /** Name */
+            name: string;
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
+            /** Status */
+            status: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
         /** OrganiserCsvMappingIn */
         OrganiserCsvMappingIn: {
             /** Event Col */
             event_col?: string | null;
+            /** Member Id Col */
+            member_id_col?: string | null;
             /** Name Col */
             name_col?: string | null;
             /** First Name Col */
@@ -4599,6 +5059,8 @@ export interface components {
              * @default
              */
             effective_grade: string;
+            /** Seed */
+            seed?: number | null;
             /**
              * Walkovers Awarded
              * @default 0
@@ -6046,6 +6508,26 @@ export interface operations {
             };
         };
     };
+    competitions_organiser_api_list_organiser_competitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserCompetitionsListOut"];
+                };
+            };
+        };
+    };
     competitions_organiser_api_list_organiser_editions: {
         parameters: {
             query?: {
@@ -6073,6 +6555,56 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserEditionCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    competitions_organiser_api_list_competition_editions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserEditionsListOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_create_competition_edition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -6124,6 +6656,35 @@ export interface operations {
             };
         };
     };
+    competitions_organiser_api_update_competition_edition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserEditionUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     competitions_organiser_api_get_organiser_workspace: {
         parameters: {
             query?: {
@@ -6148,6 +6709,29 @@ export interface operations {
             };
         };
     };
+    competitions_organiser_api_get_competition_workspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserWorkspaceOut"];
+                };
+            };
+        };
+    };
     competitions_organiser_api_upsert_organiser_rating: {
         parameters: {
             query?: {
@@ -6155,6 +6739,33 @@ export interface operations {
             };
             header?: never;
             path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserRatingUpsertIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserRatingUpsertOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_upsert_competition_rating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
                 year: number;
             };
             cookie?: never;
@@ -6204,6 +6815,33 @@ export interface operations {
             };
         };
     };
+    competitions_organiser_api_bulk_apply_competition_rating_suggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserBulkApplyIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserBulkApplyOut"];
+                };
+            };
+        };
+    };
     competitions_organiser_api_delete_organiser_rating: {
         parameters: {
             query?: {
@@ -6231,6 +6869,32 @@ export interface operations {
             };
         };
     };
+    competitions_organiser_api_delete_competition_rating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+                year: number;
+                rating_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     competitions_organiser_api_csv_preview_endpoint: {
         parameters: {
             query?: {
@@ -6238,6 +6902,33 @@ export interface operations {
             };
             header?: never;
             path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserCsvPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserCsvPreviewOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_competition_csv_preview_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
                 year: number;
             };
             cookie?: never;
@@ -6287,6 +6978,33 @@ export interface operations {
             };
         };
     };
+    competitions_organiser_api_competition_csv_commit_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserCsvCommitIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserCsvCommitOut"];
+                };
+            };
+        };
+    };
     competitions_organiser_api_add_manual_entry_endpoint: {
         parameters: {
             query?: {
@@ -6294,6 +7012,33 @@ export interface operations {
             };
             header?: never;
             path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserManualEntryIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserManualEntryOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_add_competition_manual_entry_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
                 year: number;
             };
             cookie?: never;
@@ -6461,6 +7206,30 @@ export interface operations {
             };
         };
     };
+    competitions_organiser_api_list_competition_draw_matches_for_organiser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserDrawMatchesOut"];
+                };
+            };
+        };
+    };
     competitions_organiser_api_update_organiser_round: {
         parameters: {
             query?: never;
@@ -6512,6 +7281,30 @@ export interface operations {
             };
         };
     };
+    competitions_organiser_api_competition_plate_preview_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserPlatePreviewOut"];
+                };
+            };
+        };
+    };
     competitions_organiser_api_generate_plate_endpoint: {
         parameters: {
             query?: {
@@ -6519,6 +7312,34 @@ export interface operations {
             };
             header?: never;
             path: {
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserGeneratePlateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserGeneratePlateOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_competition_generate_plate_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
                 year: number;
                 draw_slug: string;
             };
@@ -6570,6 +7391,34 @@ export interface operations {
             };
         };
     };
+    competitions_organiser_api_competition_pair_draw_randomly_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserRandomPairIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserPairDrawOut"];
+                };
+            };
+        };
+    };
     competitions_organiser_api_pair_draw_manually_endpoint: {
         parameters: {
             query?: {
@@ -6577,6 +7426,34 @@ export interface operations {
             };
             header?: never;
             path: {
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserManualPairIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserDrawEntrantOptionOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_competition_pair_draw_manually_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
                 year: number;
                 draw_slug: string;
             };
@@ -6625,6 +7502,31 @@ export interface operations {
             };
         };
     };
+    competitions_organiser_api_competition_unpair_draw_entrant_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+                year: number;
+                draw_slug: string;
+                entrant_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserUnpairOut"];
+                };
+            };
+        };
+    };
     competitions_organiser_api_generate_draw_bracket_endpoint: {
         parameters: {
             query?: {
@@ -6632,6 +7534,34 @@ export interface operations {
             };
             header?: never;
             path: {
+                year: number;
+                draw_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserGenerateBracketIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserGenerateBracketOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_competition_generate_draw_bracket_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
                 year: number;
                 draw_slug: string;
             };

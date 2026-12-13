@@ -14,10 +14,22 @@ class CompetitorRefOut(Schema):
     ladder_player_slug: str | None = None
 
 
+class EditionRulesConfigSchema(Schema):
+    third_set_format: Literal[
+        "full_set_tb7", "match_tb10", "match_tb10_optional"
+    ] = "full_set_tb7"
+    late_round_from: Literal["qf", "sf", "final"] | None = None
+    deuce_rule: Literal["advantage", "sudden_death"] = "advantage"
+    default_surface: str = ""
+    balls_policy: str = ""
+    match_guidance: str = ""
+
+
 class CompetitionEditionSummaryOut(Schema):
     id: int
     competition_slug: str
     competition_name: str
+    competition_type: str = "handicap"
     year: int
     slug: str
     name: str
@@ -29,6 +41,7 @@ class CompetitionEditionSummaryOut(Schema):
     has_handicap_ruleset: bool
     handicap_ruleset_id: int | None = None
     notes: str = ""
+    rules_config: EditionRulesConfigSchema | None = None
 
 
 class CompetitionOut(Schema):
@@ -109,6 +122,7 @@ class EditionDetailOut(Schema):
     has_handicap_ruleset: bool
     handicap_ruleset_id: int | None = None
     notes: str = ""
+    rules_config: EditionRulesConfigSchema | None = None
     is_authenticated_view: bool
     draws: list[DrawSummaryOut]
     roll_of_honour: list[RollOfHonourEntryOut]
@@ -168,6 +182,7 @@ class MatchOut(Schema):
     raw_score: str = ""
     handicap_snapshot: dict[str, Any] | None = None
     played_at: datetime.date | None = None
+    third_set_format: str = ""
 
 
 class DrawDetailMetaOut(Schema):
@@ -563,10 +578,23 @@ class OrganiserRuleSetOptionOut(Schema):
     notes: str = ""
 
 
+class OrganiserCompetitionOptionOut(Schema):
+    id: int
+    slug: str
+    name: str
+    competition_type: str
+    accent_color: str = ""
+
+
+class OrganiserCompetitionsListOut(Schema):
+    competitions: list[OrganiserCompetitionOptionOut]
+
+
 class OrganiserEditionHealthOut(Schema):
     id: int
     competition_slug: str
     competition_name: str
+    competition_type: str = "handicap"
     year: int
     slug: str
     name: str
@@ -577,6 +605,7 @@ class OrganiserEditionHealthOut(Schema):
     is_public: bool
     handicap_ruleset_id: int | None = None
     notes: str = ""
+    rules_config: EditionRulesConfigSchema | None = None
     ratings_count: int
     draws_count: int
     tbc_entrants_count: int
@@ -587,6 +616,7 @@ class OrganiserEditionHealthOut(Schema):
 class OrganiserEditionsListOut(Schema):
     competition_slug: str
     competition_name: str
+    competition_type: str = "handicap"
     editions: list[OrganiserEditionHealthOut]
     rulesets: list[OrganiserRuleSetOptionOut]
 
@@ -602,6 +632,8 @@ class OrganiserEditionCreateIn(Schema):
     handicap_ruleset_id: int | None = None
     notes: str = ""
     competition_slug: str | None = None
+    rules_config: EditionRulesConfigSchema | None = None
+    copy_rules_from_previous: bool = True
 
 
 class OrganiserEditionUpdateIn(Schema):
@@ -613,6 +645,7 @@ class OrganiserEditionUpdateIn(Schema):
     finals_date: datetime.date | None = None
     handicap_ruleset_id: int | None = None
     notes: str | None = None
+    rules_config: EditionRulesConfigSchema | None = None
 
 
 class OrganiserCompetitorOut(Schema):
@@ -799,6 +832,7 @@ class OrganiserBulkApplyOut(Schema):
 
 class OrganiserCsvMappingIn(Schema):
     event_col: str | None = None
+    member_id_col: str | None = None
     name_col: str | None = None
     first_name_col: str | None = None
     last_name_col: str | None = None
@@ -843,6 +877,7 @@ class OrganiserCsvRowPreviewOut(Schema):
     person_key: str = ""
     event_key: str = ""
     event_label: str = ""
+    member_id: str = ""
     raw_display: str
     members: list[OrganiserCsvMemberPreviewOut]
     already_in_draw: bool
@@ -859,6 +894,34 @@ class OrganiserCsvRowPreviewOut(Schema):
     warnings: list[str]
 
 
+class OrganiserCsvSuggestedPairOut(Schema):
+    pair_id: str
+    row_index_a: int
+    name_a: str
+    comment_a: str = ""
+    row_index_b: int
+    name_b: str
+    comment_b: str = ""
+    confidence: str
+    default_accepted: bool = True
+    reason: str = ""
+
+
+class OrganiserCsvUnpairedEntrantOut(Schema):
+    row_index: int
+    name: str
+    comment: str = ""
+    status: str
+    reason: str = ""
+
+
+class OrganiserCsvDoublesEventPairingOut(Schema):
+    event_key: str
+    event_label: str
+    suggested_pairs: list[OrganiserCsvSuggestedPairOut]
+    unpaired: list[OrganiserCsvUnpairedEntrantOut]
+
+
 class OrganiserCsvPreviewOut(Schema):
     event_key: str
     headers: list[str]
@@ -870,6 +933,7 @@ class OrganiserCsvPreviewOut(Schema):
     duplicates: int
     filtered_out_rows: int = 0
     events_detected: dict[str, int] = {}
+    doubles_pairings: list[OrganiserCsvDoublesEventPairingOut] = []
 
 
 class OrganiserCsvMemberCommitIn(Schema):
@@ -983,6 +1047,7 @@ class OrganiserEntrantActionOut(Schema):
     entrant_id: int | None = None
     display_label: str = ""
     effective_grade: str = ""
+    seed: int | None = None
     walkovers_awarded: int = 0
     propagated_match_ids: list[int] = []
 
@@ -1165,6 +1230,7 @@ class CompetitionPlayableMatchOut(Schema):
     my_grade: str = ""
     opponent_grade: str = ""
     handicap: HandicapCalcOut | None = None
+    third_set_format: str = "full_set_tb7"
 
 
 class CompetitionDrawStatusOut(Schema):
@@ -1204,6 +1270,7 @@ class CompetitionEnteredMatchOut(Schema):
     can_edit: bool
     can_delete: bool
     lock_reason: str | None = None
+    third_set_format: str = "full_set_tb7"
 
 
 class CompetitionResultEntryOut(Schema):

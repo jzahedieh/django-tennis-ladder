@@ -16,6 +16,7 @@ import { apiClient, extractApiError } from "../../src/api/client";
 import { useAuth } from "../../src/auth/AuthContext";
 import { useCompetitions } from "../../src/competitions/CompetitionContext";
 import { BrooksideRulesSection } from "../../src/components/competitions/BrooksideRulesSection";
+import { ChampionshipRulesSection } from "../../src/components/competitions/ChampionshipRulesSection";
 import { CompetitionDrawsSection } from "../../src/components/competitions/CompetitionDrawsSection";
 import { CompetitionEnterResultScreen } from "../../src/components/competitions/CompetitionEnterResultScreen";
 import { CompetitionOverviewSection } from "../../src/components/competitions/CompetitionOverviewSection";
@@ -266,15 +267,17 @@ function CompetitionEditionHubScreen() {
   );
 
   const edition = editionQuery.data ?? null;
-  const showRulesTab = Boolean(edition?.has_handicap_ruleset);
+  const showRulesTab = Boolean(
+    edition?.has_handicap_ruleset || edition?.rules_config
+  );
 
-  // Guard against staying on "rules" tab when switching to a non-handicap edition/competition
+  // Guard against staying on "rules" tab when switching to an edition with no rules/handicap view
   useEffect(() => {
-    if (edition && !edition.has_handicap_ruleset && activeTab === "rules") {
+    if (edition && !showRulesTab && activeTab === "rules") {
       setActiveTab("overview");
       replaceUrl(selectedYear, "overview", null);
     }
-  }, [edition, activeTab, selectedYear, replaceUrl]);
+  }, [edition, showRulesTab, activeTab, selectedYear, replaceUrl]);
 
   const handleSelectTab = (tab: HubTab) => {
     setActiveTab(tab);
@@ -376,7 +379,14 @@ function CompetitionEditionHubScreen() {
                 { id: "overview", label: "Overview" },
                 { id: "draws", label: "Draws" },
                 ...(showRulesTab
-                  ? [{ id: "rules" as const, label: "Ratings & Rules" }]
+                  ? [
+                      {
+                        id: "rules" as const,
+                        label: edition?.has_handicap_ruleset
+                          ? "Ratings & Rules"
+                          : "Rules & Format",
+                      },
+                    ]
                   : []),
               ] as const
             ).map((t) => {
@@ -447,7 +457,7 @@ function CompetitionEditionHubScreen() {
           onDrawChange={handleDrawChange}
           onJumpToFormula={handleJumpToFormula}
         />
-      ) : (
+      ) : edition.has_handicap_ruleset ? (
         <BrooksideRulesSection
           edition={edition}
           theme={theme}
@@ -456,6 +466,8 @@ function CompetitionEditionHubScreen() {
           highlightRowKey={highlightRowKey}
           deepLinkNonce={deepLinkNonce}
         />
+      ) : (
+        <ChampionshipRulesSection edition={edition} theme={theme} />
       )}
 
       {/* Year Picker Modal */}

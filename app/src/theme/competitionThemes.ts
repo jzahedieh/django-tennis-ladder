@@ -45,13 +45,13 @@ export const BROOKSIDE_THEME: CompetitionTheme = {
 export const SUMMER_THEME: CompetitionTheme = {
   id: "summer-club-champs",
   name: "Summer Championships",
-  primary: "#184A2C",
-  accent: "#184A2C",
-  accentSoft: "#E6F4EC",
-  badgeText: "#143D24",
+  primary: "#47704C",
+  accent: "#47704C",
+  accentSoft: "#EDF4EE",
+  badgeText: "#2F4F33",
   winGreen: "#217844",
-  headerBg: "#184A2C",
-  headerBorder: "#10351F",
+  headerBg: "#47704C",
+  headerBorder: "#355639",
   headerText: "#FFFFFF",
   isDarkHeader: true,
 };
@@ -67,7 +67,7 @@ export function getCompetitionTheme(
   if (s.includes("brookside") || t === "handicap") {
     return BROOKSIDE_THEME;
   }
-  if (s.includes("summer") || t === "championship") {
+  if (s.includes("summer") || s.includes("championship") || t === "championship") {
     return SUMMER_THEME;
   }
   if (!s) {
@@ -157,7 +157,7 @@ export function formatOutcomePill(
     case "bye":
       return { label: "Bye", variant: "neutral" };
     case "unplayed":
-      return { label: "Scheduled", variant: "blue" };
+      return null;
     default:
       return null;
   }

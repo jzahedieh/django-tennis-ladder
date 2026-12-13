@@ -35,7 +35,8 @@ interface CompetitionContextValue {
   openSwitcher: () => void;
   closeSwitcher: () => void;
   bannerDismissed: boolean;
-  dismissBanner: () => void;
+  isBannerDismissed: (editionId: number) => boolean;
+  dismissBanner: (editionId?: number) => void;
 }
 
 const CompetitionContext = createContext<CompetitionContextValue | null>(null);
@@ -47,7 +48,7 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
   const { user } = useAuth();
   const pathname = usePathname() || "/";
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const [dismissedIds, setDismissedIds] = useState<number[]>([]);
   const [persistedSlug, setPersistedSlug] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -90,19 +91,22 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
   const myCompetitorId = myCompetitorProfile?.competitor?.id ?? null;
   const myCompetitorSlug = myCompetitorProfile?.competitor?.slug || null;
 
-  const isOrganiserBrooksidePath = pathname.startsWith("/organiser/brookside");
-
   const urlCompetitionSlug = useMemo(() => {
     const match = /^\/competitions\/([^/?#]+)/.exec(pathname);
     if (match) return decodeURIComponent(match[1]);
-    if (isOrganiserBrooksidePath) {
-      return (
-        competitions.find((c) => c.competition_type === "handicap")?.slug ??
-        "brookside"
-      );
+    const orgMatch = /^\/organiser\/([^/?#]+)/.exec(pathname);
+    if (orgMatch) {
+      const seg = decodeURIComponent(orgMatch[1]);
+      if (seg === "brookside") {
+        return (
+          competitions.find((c) => c.competition_type === "handicap")?.slug ??
+          "brookside"
+        );
+      }
+      return seg;
     }
     return null;
-  }, [pathname, isOrganiserBrooksidePath, competitions]);
+  }, [pathname, competitions]);
 
   useEffect(() => {
     if (urlCompetitionSlug) {
@@ -129,24 +133,33 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
     );
   }, [currentCompetition, currentCompetitionSlug]);
 
-  const activeKey = useMemo(
-    () =>
-      activeEditions
-        .map((e) => e.id)
-        .sort((a, b) => a - b)
-        .join(","),
-    [activeEditions]
+  const isBannerDismissed = useCallback(
+    (editionId: number) => dismissedIds.includes(editionId),
+    [dismissedIds]
   );
 
-  const bannerDismissed = Boolean(activeKey && dismissedKey === activeKey);
+  const bannerDismissed = useMemo(
+    () =>
+      activeEditions.length > 0 &&
+      activeEditions.every((e) => dismissedIds.includes(e.id)),
+    [activeEditions, dismissedIds]
+  );
 
   const openSwitcher = useCallback(() => setSwitcherOpen(true), []);
   const closeSwitcher = useCallback(() => setSwitcherOpen(false), []);
-  const dismissBanner = useCallback(() => {
-    if (activeKey) {
-      setDismissedKey(activeKey);
-    }
-  }, [activeKey]);
+  const dismissBanner = useCallback(
+    (editionId?: number) => {
+      if (editionId !== undefined) {
+        setDismissedIds((prev) =>
+          prev.includes(editionId) ? prev : [...prev, editionId]
+        );
+      } else {
+        const allIds = activeEditions.map((e) => e.id);
+        setDismissedIds((prev) => Array.from(new Set([...prev, ...allIds])));
+      }
+    },
+    [activeEditions]
+  );
 
   return (
     <CompetitionContext.Provider
@@ -164,6 +177,7 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
         openSwitcher,
         closeSwitcher,
         bannerDismissed,
+        isBannerDismissed,
         dismissBanner,
       }}
     >

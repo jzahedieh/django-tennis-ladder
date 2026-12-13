@@ -28,6 +28,9 @@ import type {
   RoundOut,
 } from "../../api/types";
 import {
+  formatMatchRulesLine,
+} from "../../competitions/competitionRules";
+import {
   ORGANISER_MATCH_OUTCOMES,
   type OrganiserMatchOutcome,
   buildClearMatchPayload,
@@ -371,6 +374,13 @@ export function MatchDetailSheet({
   if (!match) return null;
 
   const hc = snapshot ?? handicapQuery.data ?? null;
+  const matchRulesLine =
+    !edition.has_handicap_ruleset && edition.rules_config
+      ? formatMatchRulesLine(match.third_set_format, edition.rules_config)
+      : null;
+  const usesMatchTb10 =
+    match.third_set_format === "match_tb10" ||
+    match.third_set_format === "match_tb10_optional";
   const aWon = Boolean(match.winner_id && match.entrant_a_id === match.winner_id);
   const bWon = Boolean(match.winner_id && match.entrant_b_id === match.winner_id);
   const formattedSets = formatSetScores(match.sets);
@@ -602,6 +612,29 @@ export function MatchDetailSheet({
                     <Badge label={outcomePill.label} variant={outcomePill.variant} />
                   ) : null}
                 </View>
+
+                {matchRulesLine ? (
+                  <View
+                    style={[
+                      styles.matchRulesStrip,
+                      {
+                        backgroundColor: theme.accentSoft,
+                        borderColor: `${theme.accent}33`,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name="tennisball-outline"
+                      size={14}
+                      color={theme.badgeText}
+                    />
+                    <Text
+                      style={[styles.matchRulesText, { color: theme.badgeText }]}
+                    >
+                      {matchRulesLine}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
 
               {/* Inline Organiser Result Entry */}
@@ -748,6 +781,8 @@ export function MatchDetailSheet({
                           placeholder={
                             outcomeType === "retired"
                               ? "e.g. 6-4 2-1 (optional)"
+                              : usesMatchTb10
+                              ? "e.g. 6-4 3-6 10-7"
                               : "e.g. 6-4 6-3"
                           }
                           placeholderTextColor={colors.textMuted}
@@ -755,7 +790,11 @@ export function MatchDetailSheet({
                         />
                         {outcomeType === "completed" ? (
                           <Text style={styles.fieldHint}>
-                            Winner&apos;s score first (e.g. 6-4 6-3 or 6-4 3-6 2-0)
+                            {usesMatchTb10
+                              ? "Winner's score first (e.g. 6-4 6-3 or 6-4 3-6 10-7)"
+                              : edition.has_handicap_ruleset
+                              ? "Winner's score first (e.g. 6-4 6-3 or 6-4 3-6 2-0)"
+                              : "Winner's score first (e.g. 6-4 6-3 or 6-4 3-6 6-4)"}
                           </Text>
                         ) : null}
                       </View>
@@ -1188,6 +1227,22 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.textMuted,
     marginTop: 2,
+  },
+  matchRulesStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    marginTop: 2,
+  },
+  matchRulesText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 16,
   },
   handicapCard: {
     borderRadius: radii.lg,

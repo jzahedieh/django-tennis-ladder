@@ -7,18 +7,29 @@ import type {
   OrganiserDrawMetaOut,
   OrganiserMatchQueueItemOut,
 } from "../../api/types";
-import { BROOKSIDE_THEME } from "../../theme/competitionThemes";
+import {
+  BROOKSIDE_THEME,
+  type CompetitionTheme,
+} from "../../theme/competitionThemes";
 import { colors, radii, spacing } from "../../theme/tokens";
 import { Badge, Card, EmptyState, LoadingState } from "../ui";
 
 type MatchFilter = "all_pending" | "unrecorded" | "missing_score" | "browse_draw";
 
 export function MatchesSheetPanel({
+  competitionSlug = "brookside",
+  competitionName = "Brookside",
+  hasHandicap = true,
+  theme = BROOKSIDE_THEME,
   year,
   matchesQueue,
   draws,
   onWorkspaceChanged,
 }: {
+  competitionSlug?: string;
+  competitionName?: string;
+  hasHandicap?: boolean;
+  theme?: CompetitionTheme;
   year: number;
   matchesQueue: OrganiserMatchQueueItemOut[];
   draws: OrganiserDrawMetaOut[];
@@ -65,12 +76,20 @@ export function MatchesSheetPanel({
   };
 
   const drawMatchesQuery = useQuery({
-    queryKey: ["organiser-matches-sheet", year, selectedDrawSlug],
+    queryKey: ["organiser-matches-sheet", competitionSlug, year, selectedDrawSlug],
     enabled: Boolean(matchFilter === "browse_draw" && selectedDrawSlug),
     queryFn: async () => {
       const { data, error } = await apiClient.GET(
-        "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/matches/",
-        { params: { path: { year, draw_slug: selectedDrawSlug } } }
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/matches/",
+        {
+          params: {
+            path: {
+              competition_slug: competitionSlug,
+              year,
+              draw_slug: selectedDrawSlug,
+            },
+          },
+        }
       );
       if (error || !data) {
         throw new Error(extractApiError(error, "Could not load draw matches."));
@@ -205,8 +224,8 @@ export function MatchesSheetPanel({
                 style={[
                   styles.filterPill,
                   active && {
-                    backgroundColor: BROOKSIDE_THEME.primary,
-                    borderColor: BROOKSIDE_THEME.primary,
+                    backgroundColor: theme.primary,
+                    borderColor: theme.primary,
                   },
                 ]}
               >
@@ -269,7 +288,7 @@ export function MatchesSheetPanel({
         <View style={{ padding: spacing.lg }}>
           <EmptyState
             title="No Matches to Fill In"
-            message={`No pending matches in this filter for Brookside ${year}. Use "Browse Draw" to view or edit decided matches.`}
+            message={`No pending matches in this filter for ${competitionName} ${year}. Use "Browse Draw" to view or edit decided matches.`}
           />
         </View>
       ) : Platform.OS === "web" ? (
@@ -340,7 +359,9 @@ export function MatchesSheetPanel({
                       }}
                     >
                       {m.entrant_a_label}
-                      {m.entrant_a_grade ? ` (${m.entrant_a_grade})` : ""}
+                      {hasHandicap && m.entrant_a_grade
+                        ? ` (${m.entrant_a_grade})`
+                        : ""}
                     </td>
                     <td
                       style={{
@@ -358,7 +379,9 @@ export function MatchesSheetPanel({
                       }}
                     >
                       {m.entrant_b_label}
-                      {m.entrant_b_grade ? ` (${m.entrant_b_grade})` : ""}
+                      {hasHandicap && m.entrant_b_grade
+                        ? ` (${m.entrant_b_grade})`
+                        : ""}
                     </td>
                     <td style={tdStyle}>
                       {isBye ? (

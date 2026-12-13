@@ -22,6 +22,7 @@ from competitions.services.handicap_engine import (
     suggest_mixed_rating,
 )
 from competitions.services.notifications import notify_draws_published
+from competitions.services.rules import edition_uses_handicap
 
 
 def _assert_no_draw_matches(draw: Draw) -> None:
@@ -37,8 +38,12 @@ def serialize_draw_entrant(
     *,
     genders: dict[int, str],
     single_grades: dict[tuple[str, int], str],
+    uses_handicap: bool | None = None,
 ) -> dict:
     from competitions.privacy import format_entrant_label, format_member_name
+
+    if uses_handicap is None:
+        uses_handicap = edition_uses_handicap(ent.draw.edition)
 
     members_out = []
     for m in sorted(ent.members.all(), key=lambda x: (x.slot, x.id or 0)):
@@ -46,7 +51,7 @@ def serialize_draw_entrant(
         comp = m.competitor
         g = genders.get(cid, "") if cid else ""
         indiv_grade = ""
-        if cid and g in {"men", "women"}:
+        if uses_handicap and cid and g in {"men", "women"}:
             indiv_grade = single_grades.get((g, cid), TBC_GRADE)
         members_out.append(
             {
@@ -137,10 +142,11 @@ def _unpair_single_entrant(draw: Draw, entrant: DrawEntrant) -> tuple[int, int]:
         m1.slot = 1
         m1.save(update_fields=["slot"])
 
+    uses_hc = edition_uses_handicap(draw.edition)
     ent2 = DrawEntrant.objects.create(
         draw=draw,
         raw_label=(c2.full_display_name if c2 else m2.raw_name)[:255],
-        effective_grade=TBC_GRADE,
+        effective_grade=TBC_GRADE if uses_hc else "",
     )
     m2.entrant = ent2
     m2.slot = 1
@@ -148,14 +154,14 @@ def _unpair_single_entrant(draw: Draw, entrant: DrawEntrant) -> tuple[int, int]:
 
     entrant._prefetched_objects_cache = {}
     entrant.raw_label = (c1.full_display_name if c1 else m1.raw_name)[:255]
-    entrant.effective_grade = TBC_GRADE
+    entrant.effective_grade = TBC_GRADE if uses_hc else ""
     entrant.seed = None
     entrant.save(update_fields=["raw_label", "effective_grade", "seed"])
     entrant.recompute_pair_key(save=True)
     ent2.recompute_pair_key(save=True)
 
     # Clean up auto-created un-overridden TBC Mixed rating when resetting/unpairing
-    if draw.gender_category == Draw.GenderCategory.MIXED and c1 and c2:
+    if uses_hc and draw.gender_category == Draw.GenderCategory.MIXED and c1 and c2:
         low_id, high_id = sorted((c1.id, c2.id))
         EditionRating.objects.filter(
             edition=draw.edition,
@@ -219,13 +225,14 @@ def _pair_two_entrants(
     ent_b.delete()
 
     mixed_created = False
-    if draw.gender_category == Draw.GenderCategory.MIXED:
-        _, mixed_created = _ensure_mixed_rating_for_pair(draw, comp_a, comp_b, genders)
+    if edition_uses_handicap(draw.edition):
+        if draw.gender_category == Draw.GenderCategory.MIXED:
+            _, mixed_created = _ensure_mixed_rating_for_pair(draw, comp_a, comp_b, genders)
 
-    sync_draw_entrant_grades_for_edition(
-        draw.edition,
-        competitor_ids={comp_a.id, comp_b.id},
-    )
+        sync_draw_entrant_grades_for_edition(
+            draw.edition,
+            competitor_ids={comp_a.id, comp_b.id},
+        )
     return ent_a, mixed_created
 
 
@@ -407,6 +414,113 @@ def _bye_match_slot_order(num_matches: int) -> list[int]:
     return order
 
 
+def _standard_seed_line_order(draw_size: int) -> list[int]:
+    """
+    Return `pos_by_rank` (0-indexed list of length `draw_size`) where `pos_by_rank[r - 1]`
+    is the 0-indexed Round 1 line for canonical seed rank `r` (1..draw_size).
+    """
+    ranks = [1]
+    while len(ranks) < draw_size:
+        next_size = len(ranks) * 2
+        folded: list[int] = []
+        for idx, r in enumerate(ranks):
+            comp = next_size + 1 - r
+            if idx % 2 == 0:
+                folded.extend((r, comp))
+            else:
+                folded.extend((comp, r))
+        ranks = folded
+    pos_by_rank = [0] * draw_size
+    for line_idx, rank in enumerate(ranks):
+        pos_by_rank[rank - 1] = line_idx
+    return pos_by_rank
+
+
+def _build_seeded_r1_pairs(
+    ready: list[DrawEntrant],
+    *,
+    draw_size: int,
+    byes_count: int,
+    bye_entrant: DrawEntrant | None,
+    rng: random.Random,
+) -> list[tuple[DrawEntrant, DrawEntrant, bool]]:
+    """
+    Place seeded entrants according to standard ITF/LTA knockout anchors
+    (1 top, 2 bottom, 3-4 opposite semi-final halves, 5-8 quarters, 9-16 eighths...),
+    allocate Round 1 BYEs to top seeds first, and fill remaining slots randomly.
+    """
+    seeded_ready = sorted(
+        [e for e in ready if e.seed is not None and e.seed >= 1],
+        key=lambda e: (e.seed, e.id or 0),
+    )
+    unseeded_ready = [e for e in ready if e.seed is None or e.seed < 1]
+
+    pos_by_rank = _standard_seed_line_order(draw_size)
+    lines: list[DrawEntrant | None] = [None] * draw_size
+
+    half_size = draw_size // 2
+    anchor_order: list[int] = [pos_by_rank[0]]
+    if half_size >= 2:
+        anchor_order.append(pos_by_rank[1])
+    start = 2
+    while start < half_size:
+        end = min(start * 2, half_size)
+        group = [pos_by_rank[i] for i in range(start, end)]
+        rng.shuffle(group)
+        anchor_order.extend(group)
+        start = end
+
+    primary_seeds = seeded_ready[:half_size]
+    overflow_seeds = seeded_ready[half_size:]
+
+    placed_seed_lines: list[int] = []
+    for ent, line_idx in zip(primary_seeds, anchor_order):
+        lines[line_idx] = ent
+        placed_seed_lines.append(line_idx)
+
+    # Allocate BYEs: top seeds first, then balanced remaining canonical R1 matches
+    byes_remaining = byes_count
+    if byes_remaining > 0 and bye_entrant is not None:
+        for s_line in placed_seed_lines:
+            if byes_remaining <= 0:
+                break
+            opp_line = s_line ^ 1
+            if lines[opp_line] is None:
+                lines[opp_line] = bye_entrant
+                byes_remaining -= 1
+
+        if byes_remaining > 0:
+            for rank_idx in range(half_size):
+                if byes_remaining <= 0:
+                    break
+                anchor = pos_by_rank[rank_idx]
+                opp = anchor ^ 1
+                if lines[anchor] is bye_entrant or lines[opp] is bye_entrant:
+                    continue
+                if lines[opp] is None:
+                    lines[opp] = bye_entrant
+                    byes_remaining -= 1
+
+    # Fill remaining non-BYE slots with overflow seeds (if any) + shuffled unseeded entrants
+    rng.shuffle(unseeded_ready)
+    open_indices = [idx for idx, slot_val in enumerate(lines) if slot_val is None]
+    if overflow_seeds:
+        rng.shuffle(open_indices)
+    remaining_entrants = overflow_seeds + unseeded_ready
+    for line_idx, ent in zip(open_indices, remaining_entrants):
+        lines[line_idx] = ent
+
+    num_r1_matches = draw_size // 2
+    r1_pairs: list[tuple[DrawEntrant, DrawEntrant, bool]] = []
+    for idx in range(num_r1_matches):
+        e_a = lines[2 * idx]
+        e_b = lines[2 * idx + 1]
+        assert e_a is not None and e_b is not None
+        is_bye_m = bool(e_a.is_bye or e_b.is_bye)
+        r1_pairs.append((e_a, e_b, is_bye_m))
+    return r1_pairs
+
+
 def _knockout_round_name(rounds_remaining_after_this: int, round_number: int) -> str:
     if rounds_remaining_after_this == 0:
         return "Final"
@@ -501,26 +615,36 @@ def generate_knockout_bracket(
             )
 
         rng = random.Random(seed)
-        shuffled = list(ready)
-        rng.shuffle(shuffled)
+        has_seeds = any(e.seed is not None and e.seed >= 1 for e in ready)
+        if has_seeds:
+            r1_pairs = _build_seeded_r1_pairs(
+                ready,
+                draw_size=draw_size,
+                byes_count=byes_count,
+                bye_entrant=bye_entrant,
+                rng=rng,
+            )
+        else:
+            shuffled = list(ready)
+            rng.shuffle(shuffled)
 
-        bye_positions = set(_bye_match_slot_order(num_r1_matches)[:byes_count])
+            bye_positions = set(_bye_match_slot_order(num_r1_matches)[:byes_count])
 
-        # First place 1 real entrant in every Round 1 match receiving a BYE,
-        # and 2 real entrants in every non-BYE Round 1 match.
-        iter_entrants = iter(shuffled)
-        r1_pairs: list[tuple[DrawEntrant, DrawEntrant, bool]] = []
-        for idx in range(num_r1_matches):
-            if idx in bye_positions and bye_entrant is not None:
-                real_e = next(iter_entrants)
-                if idx % 2 == 0:
-                    r1_pairs.append((real_e, bye_entrant, True))
+            # First place 1 real entrant in every Round 1 match receiving a BYE,
+            # and 2 real entrants in every non-BYE Round 1 match.
+            iter_entrants = iter(shuffled)
+            r1_pairs = []
+            for idx in range(num_r1_matches):
+                if idx in bye_positions and bye_entrant is not None:
+                    real_e = next(iter_entrants)
+                    if idx % 2 == 0:
+                        r1_pairs.append((real_e, bye_entrant, True))
+                    else:
+                        r1_pairs.append((bye_entrant, real_e, True))
                 else:
-                    r1_pairs.append((bye_entrant, real_e, True))
-            else:
-                e_a = next(iter_entrants)
-                e_b = next(iter_entrants)
-                r1_pairs.append((e_a, e_b, False))
+                    e_a = next(iter_entrants)
+                    e_b = next(iter_entrants)
+                    r1_pairs.append((e_a, e_b, False))
 
         rounds_created: list[Round] = []
         matches_by_round: list[list[TournamentMatch]] = []

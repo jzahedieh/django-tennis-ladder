@@ -1,7 +1,7 @@
 import datetime
 
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import Max, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja.errors import HttpError
@@ -26,6 +26,13 @@ from competitions.services.plate_builder import (
     DECIDED_OUTCOMES,
     compute_match_handicap_snapshot,
     preview_plate_candidates,
+)
+from competitions.services.rules import (
+    THIRD_SET_FULL_TB7,
+    THIRD_SET_MATCH_TB10,
+    THIRD_SET_MATCH_TB10_OPTIONAL,
+    resolve_match_third_set_format,
+    serialize_edition_rules_config,
 )
 
 SCORING_FORMAT_HANDICAP_WIN_BY_TWO = "handicap_win_by_two"
@@ -91,6 +98,7 @@ def _serialize_edition_summary(ed: CompetitionEdition) -> dict:
         "id": ed.id,
         "competition_slug": ed.competition.slug,
         "competition_name": ed.competition.name,
+        "competition_type": ed.competition.competition_type,
         "year": ed.year,
         "slug": ed.slug,
         "name": ed.name,
@@ -102,6 +110,7 @@ def _serialize_edition_summary(ed: CompetitionEdition) -> dict:
         "has_handicap_ruleset": ed.handicap_ruleset_id is not None,
         "handicap_ruleset_id": ed.handicap_ruleset_id,
         "notes": ed.notes or "",
+        "rules_config": serialize_edition_rules_config(ed),
     }
 
 
@@ -232,6 +241,24 @@ def _validate_win_by_two_set(g1: int, g2: int, tb: int | None) -> None:
         raise HttpError(
             400,
             f"Brookside third set ({g1}-{g2}) must be won by exactly 2 clear games (e.g. 2-0, 3-1, 6-4, 10-8).",
+        )
+
+
+def _validate_match_tb10_set(g1: int, g2: int, tb: int | None) -> None:
+    if tb is not None:
+        raise HttpError(
+            400,
+            "Do not enter a separate tiebreak score for a 10-point championship tie-break.",
+        )
+    if min(g1, g2) < 0 or max(g1, g2) > 99:
+        raise HttpError(400, "Championship tie-break points must be between 0 and 99.")
+    hi = max(g1, g2)
+    lo = min(g1, g2)
+    valid = (hi == 10 and lo <= 8) or (hi > 10 and hi - lo == 2)
+    if not valid:
+        raise HttpError(
+            400,
+            f"Championship tie-break score ({g1}-{g2}) must be first to 10, win by 2 (e.g. 10-7, 10-8, 12-10).",
         )
 
 
@@ -377,6 +404,19 @@ def _validate_and_normalize_submission(
         s3 = sets[2]
         if scoring_format == SCORING_FORMAT_HANDICAP_WIN_BY_TWO:
             _validate_win_by_two_set(s3.my_games, s3.opp_games, s3.tb)
+        elif scoring_format == THIRD_SET_MATCH_TB10:
+            _validate_match_tb10_set(s3.my_games, s3.opp_games, s3.tb)
+        elif scoring_format == THIRD_SET_MATCH_TB10_OPTIONAL:
+            try:
+                _validate_match_tb10_set(s3.my_games, s3.opp_games, s3.tb)
+            except HttpError:
+                try:
+                    _validate_standard_set(s3.my_games, s3.opp_games, s3.tb, 3)
+                except HttpError as exc:
+                    raise HttpError(
+                        400,
+                        f"Third set ({s3.my_games}-{s3.opp_games}) must be either a valid 10-point championship tie-break (e.g. 10-7, 12-10) or a standard set.",
+                    ) from exc
         else:
             _validate_standard_set(s3.my_games, s3.opp_games, s3.tb, 3)
 
@@ -609,7 +649,8 @@ class CompetitionResultService:
                     "matches",
                     queryset=TournamentMatch.objects.select_related(
                         "round",
-                        "draw",
+                        "draw__edition__competition",
+                        "draw__edition__handicap_ruleset",
                         "entrant_a__feeder_match__round",
                         "entrant_a__feeder_eligible_entrant",
                         "entrant_b__feeder_match__round",
@@ -653,6 +694,9 @@ class CompetitionResultService:
         for draw in draws:
             all_entrants = list(draw.entrants.all())
             all_matches = list(draw.matches.all())
+            total_rounds = (
+                max((r.round_number for r in draw.rounds.all()), default=0) or None
+            )
 
             user_entrants = []
             for ent in all_entrants:
@@ -753,6 +797,9 @@ class CompetitionResultService:
                                     "can_edit": lock_reason is None,
                                     "can_delete": lock_reason is None,
                                     "lock_reason": lock_reason,
+                                    "third_set_format": resolve_match_third_set_format(
+                                        m, total_rounds=total_rounds
+                                    ),
                                 }
                             )
                     elif (
@@ -803,6 +850,9 @@ class CompetitionResultService:
                                     "my_grade": user_ent.effective_grade or "",
                                     "opponent_grade": opp_ent.effective_grade or "",
                                     "handicap": hc,
+                                    "third_set_format": resolve_match_third_set_format(
+                                        m, total_rounds=total_rounds
+                                    ),
                                 }
                             )
                         elif waiting_match is None:
@@ -1112,10 +1162,15 @@ class CompetitionResultService:
                         "A result has already been recorded for this match.",
                     )
 
-            scoring_format = get_scoring_format(competition)
+            total_rounds = match_obj.draw.rounds.aggregate(
+                max_rn=Max("round_number")
+            )["max_rn"]
+            effective_third_set = resolve_match_third_set_format(
+                match_obj, total_rounds=total_rounds
+            )
             resolved_ab, outcome_type, sets_json, raw_score = (
                 _validate_and_normalize_submission(
-                    scoring_format=scoring_format,
+                    scoring_format=effective_third_set,
                     my_side=my_side,
                     outcome=body.outcome,
                     winner_side=body.winner_side,

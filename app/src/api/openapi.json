@@ -2091,6 +2091,33 @@
         ]
       }
     },
+    "/v1/competitions/organiser/competitions/": {
+      "get": {
+        "operationId": "competitions_organiser_api_list_organiser_competitions",
+        "summary": "List Organiser Competitions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserCompetitionsListOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
     "/v1/competitions/organiser/brookside/editions/": {
       "get": {
         "operationId": "competitions_organiser_api_list_organiser_editions",
@@ -2126,7 +2153,7 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
         ],
         "security": [
           {
@@ -2153,7 +2180,91 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserEditionCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/editions/": {
+      "get": {
+        "operationId": "competitions_organiser_api_list_competition_editions",
+        "summary": "List Competition Editions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserEditionsListOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "competitions_organiser_api_create_competition_edition",
+        "summary": "Create Competition Edition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -2218,7 +2329,65 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserEditionUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/": {
+      "patch": {
+        "operationId": "competitions_organiser_api_update_competition_edition",
+        "summary": "Update Competition Edition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -2281,7 +2450,53 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/workspace/": {
+      "get": {
+        "operationId": "competitions_organiser_api_get_competition_workspace",
+        "summary": "Get Competition Workspace",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserWorkspaceOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "security": [
           {
@@ -2334,7 +2549,63 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserRatingUpsertIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/ratings/": {
+      "put": {
+        "operationId": "competitions_organiser_api_upsert_competition_rating",
+        "summary": "Upsert Competition Rating",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserRatingUpsertOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -2397,7 +2668,63 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserBulkApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/ratings/apply-suggestions/": {
+      "post": {
+        "operationId": "competitions_organiser_api_bulk_apply_competition_rating_suggestions",
+        "summary": "Bulk Apply Competition Rating Suggestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserBulkApplyOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -2471,7 +2798,64 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/ratings/{rating_id}/": {
+      "delete": {
+        "operationId": "competitions_organiser_api_delete_competition_rating",
+        "summary": "Delete Competition Rating",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "rating_id",
+            "schema": {
+              "title": "Rating Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "security": [
           {
@@ -2524,7 +2908,63 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserCsvPreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/entries/csv-preview/": {
+      "post": {
+        "operationId": "competitions_organiser_api_competition_csv_preview_endpoint",
+        "summary": "Competition Csv Preview Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserCsvPreviewOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -2587,7 +3027,63 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserCsvCommitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/entries/csv-commit/": {
+      "post": {
+        "operationId": "competitions_organiser_api_competition_csv_commit_endpoint",
+        "summary": "Competition Csv Commit Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserCsvCommitOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -2650,7 +3146,63 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserManualEntryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/entries/": {
+      "post": {
+        "operationId": "competitions_organiser_api_add_competition_manual_entry_endpoint",
+        "summary": "Add Competition Manual Entry Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserManualEntryOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -2708,7 +3260,7 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
         ],
         "security": [
           {
@@ -2735,7 +3287,7 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -2782,7 +3334,7 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -2829,7 +3381,7 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -2874,7 +3426,7 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
         ],
         "security": [
           {
@@ -2936,7 +3488,62 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/matches/": {
+      "get": {
+        "operationId": "competitions_organiser_api_list_competition_draw_matches_for_organiser",
+        "summary": "List Competition Draw Matches For Organiser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserDrawMatchesOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "security": [
           {
@@ -2973,7 +3580,7 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -3045,7 +3652,62 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/plate-preview/": {
+      "get": {
+        "operationId": "competitions_organiser_api_competition_plate_preview_endpoint",
+        "summary": "Competition Plate Preview Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserPlatePreviewOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "security": [
           {
@@ -3107,7 +3769,72 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserGeneratePlateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/generate-plate/": {
+      "post": {
+        "operationId": "competitions_organiser_api_competition_generate_plate_endpoint",
+        "summary": "Competition Generate Plate Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserGeneratePlateOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -3179,7 +3906,72 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserRandomPairIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/pair-random/": {
+      "post": {
+        "operationId": "competitions_organiser_api_competition_pair_draw_randomly_endpoint",
+        "summary": "Competition Pair Draw Randomly Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserPairDrawOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -3251,7 +4043,72 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserManualPairIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/pair-manual/": {
+      "post": {
+        "operationId": "competitions_organiser_api_competition_pair_draw_manually_endpoint",
+        "summary": "Competition Pair Draw Manually Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserDrawEntrantOptionOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -3332,7 +4189,71 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/entrants/{entrant_id}/unpair/": {
+      "post": {
+        "operationId": "competitions_organiser_api_competition_unpair_draw_entrant_endpoint",
+        "summary": "Competition Unpair Draw Entrant Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "entrant_id",
+            "schema": {
+              "title": "Entrant Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserUnpairOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "security": [
           {
@@ -3394,7 +4315,72 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserGenerateBracketIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/generate-bracket/": {
+      "post": {
+        "operationId": "competitions_organiser_api_competition_generate_draw_bracket_endpoint",
+        "summary": "Competition Generate Draw Bracket Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "draw_slug",
+            "schema": {
+              "title": "Draw Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserGenerateBracketOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -3441,7 +4427,7 @@
           }
         },
         "tags": [
-          "Brookside Organiser"
+          "Competition Organiser"
         ],
         "requestBody": {
           "content": {
@@ -7172,6 +8158,11 @@
             "title": "Competition Name",
             "type": "string"
           },
+          "competition_type": {
+            "default": "handicap",
+            "title": "Competition Type",
+            "type": "string"
+          },
           "year": {
             "title": "Year",
             "type": "integer"
@@ -7247,6 +8238,16 @@
             "default": "",
             "title": "Notes",
             "type": "string"
+          },
+          "rules_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionRulesConfigSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7336,6 +8337,62 @@
           "active_editions"
         ],
         "title": "CompetitionsListOut",
+        "type": "object"
+      },
+      "EditionRulesConfigSchema": {
+        "properties": {
+          "third_set_format": {
+            "default": "full_set_tb7",
+            "enum": [
+              "full_set_tb7",
+              "match_tb10",
+              "match_tb10_optional"
+            ],
+            "title": "Third Set Format",
+            "type": "string"
+          },
+          "late_round_from": {
+            "anyOf": [
+              {
+                "enum": [
+                  "qf",
+                  "sf",
+                  "final"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Round From"
+          },
+          "deuce_rule": {
+            "default": "advantage",
+            "enum": [
+              "advantage",
+              "sudden_death"
+            ],
+            "title": "Deuce Rule",
+            "type": "string"
+          },
+          "default_surface": {
+            "default": "",
+            "title": "Default Surface",
+            "type": "string"
+          },
+          "balls_policy": {
+            "default": "",
+            "title": "Balls Policy",
+            "type": "string"
+          },
+          "match_guidance": {
+            "default": "",
+            "title": "Match Guidance",
+            "type": "string"
+          }
+        },
+        "title": "EditionRulesConfigSchema",
         "type": "object"
       },
       "CompetitorSearchOptionOut": {
@@ -9133,6 +10190,11 @@
               }
             ],
             "title": "Lock Reason"
+          },
+          "third_set_format": {
+            "default": "full_set_tb7",
+            "title": "Third Set Format",
+            "type": "string"
           }
         },
         "required": [
@@ -9263,6 +10325,11 @@
                 "type": "null"
               }
             ]
+          },
+          "third_set_format": {
+            "default": "full_set_tb7",
+            "title": "Third Set Format",
+            "type": "string"
           }
         },
         "required": [
@@ -9976,6 +11043,16 @@
             "title": "Notes",
             "type": "string"
           },
+          "rules_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionRulesConfigSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "is_authenticated_view": {
             "title": "Is Authenticated View",
             "type": "boolean"
@@ -10462,6 +11539,11 @@
               }
             ],
             "title": "Played At"
+          },
+          "third_set_format": {
+            "default": "",
+            "title": "Third Set Format",
+            "type": "string"
           }
         },
         "required": [
@@ -10710,6 +11792,55 @@
         "title": "RatingEntryOut",
         "type": "object"
       },
+      "OrganiserCompetitionOptionOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "competition_type": {
+            "title": "Competition Type",
+            "type": "string"
+          },
+          "accent_color": {
+            "default": "",
+            "title": "Accent Color",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "competition_type"
+        ],
+        "title": "OrganiserCompetitionOptionOut",
+        "type": "object"
+      },
+      "OrganiserCompetitionsListOut": {
+        "properties": {
+          "competitions": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCompetitionOptionOut"
+            },
+            "title": "Competitions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "competitions"
+        ],
+        "title": "OrganiserCompetitionsListOut",
+        "type": "object"
+      },
       "OrganiserEditionHealthOut": {
         "properties": {
           "id": {
@@ -10722,6 +11853,11 @@
           },
           "competition_name": {
             "title": "Competition Name",
+            "type": "string"
+          },
+          "competition_type": {
+            "default": "handicap",
+            "title": "Competition Type",
             "type": "string"
           },
           "year": {
@@ -10796,6 +11932,16 @@
             "title": "Notes",
             "type": "string"
           },
+          "rules_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionRulesConfigSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ratings_count": {
             "title": "Ratings Count",
             "type": "integer"
@@ -10843,6 +11989,11 @@
           },
           "competition_name": {
             "title": "Competition Name",
+            "type": "string"
+          },
+          "competition_type": {
+            "default": "handicap",
+            "title": "Competition Type",
             "type": "string"
           },
           "editions": {
@@ -10986,6 +12137,21 @@
               }
             ],
             "title": "Competition Slug"
+          },
+          "rules_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionRulesConfigSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "copy_rules_from_previous": {
+            "default": true,
+            "title": "Copy Rules From Previous",
+            "type": "boolean"
           }
         },
         "required": [
@@ -11086,6 +12252,16 @@
               }
             ],
             "title": "Notes"
+          },
+          "rules_config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionRulesConfigSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "OrganiserEditionUpdateIn",
@@ -12205,6 +13381,40 @@
         "title": "OrganiserCsvCandidateOut",
         "type": "object"
       },
+      "OrganiserCsvDoublesEventPairingOut": {
+        "properties": {
+          "event_key": {
+            "title": "Event Key",
+            "type": "string"
+          },
+          "event_label": {
+            "title": "Event Label",
+            "type": "string"
+          },
+          "suggested_pairs": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCsvSuggestedPairOut"
+            },
+            "title": "Suggested Pairs",
+            "type": "array"
+          },
+          "unpaired": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCsvUnpairedEntrantOut"
+            },
+            "title": "Unpaired",
+            "type": "array"
+          }
+        },
+        "required": [
+          "event_key",
+          "event_label",
+          "suggested_pairs",
+          "unpaired"
+        ],
+        "title": "OrganiserCsvDoublesEventPairingOut",
+        "type": "object"
+      },
       "OrganiserCsvMemberPreviewOut": {
         "properties": {
           "raw_name": {
@@ -12342,6 +13552,14 @@
             "default": {},
             "title": "Events Detected",
             "type": "object"
+          },
+          "doubles_pairings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCsvDoublesEventPairingOut"
+            },
+            "title": "Doubles Pairings",
+            "type": "array"
           }
         },
         "required": [
@@ -12376,6 +13594,11 @@
           "event_label": {
             "default": "",
             "title": "Event Label",
+            "type": "string"
+          },
+          "member_id": {
+            "default": "",
+            "title": "Member Id",
             "type": "string"
           },
           "raw_display": {
@@ -12473,6 +13696,97 @@
         "title": "OrganiserCsvRowPreviewOut",
         "type": "object"
       },
+      "OrganiserCsvSuggestedPairOut": {
+        "properties": {
+          "pair_id": {
+            "title": "Pair Id",
+            "type": "string"
+          },
+          "row_index_a": {
+            "title": "Row Index A",
+            "type": "integer"
+          },
+          "name_a": {
+            "title": "Name A",
+            "type": "string"
+          },
+          "comment_a": {
+            "default": "",
+            "title": "Comment A",
+            "type": "string"
+          },
+          "row_index_b": {
+            "title": "Row Index B",
+            "type": "integer"
+          },
+          "name_b": {
+            "title": "Name B",
+            "type": "string"
+          },
+          "comment_b": {
+            "default": "",
+            "title": "Comment B",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "string"
+          },
+          "default_accepted": {
+            "default": true,
+            "title": "Default Accepted",
+            "type": "boolean"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pair_id",
+          "row_index_a",
+          "name_a",
+          "row_index_b",
+          "name_b",
+          "confidence"
+        ],
+        "title": "OrganiserCsvSuggestedPairOut",
+        "type": "object"
+      },
+      "OrganiserCsvUnpairedEntrantOut": {
+        "properties": {
+          "row_index": {
+            "title": "Row Index",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "comment": {
+            "default": "",
+            "title": "Comment",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_index",
+          "name",
+          "status"
+        ],
+        "title": "OrganiserCsvUnpairedEntrantOut",
+        "type": "object"
+      },
       "OrganiserCsvMappingIn": {
         "properties": {
           "event_col": {
@@ -12485,6 +13799,17 @@
               }
             ],
             "title": "Event Col"
+          },
+          "member_id_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Id Col"
           },
           "name_col": {
             "anyOf": [
@@ -13155,6 +14480,17 @@
             "default": "",
             "title": "Effective Grade",
             "type": "string"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
           },
           "walkovers_awarded": {
             "default": 0,

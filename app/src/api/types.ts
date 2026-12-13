@@ -50,6 +50,7 @@ export type ClubRivalryStatOut = ApiSchema<"ClubRivalryStatOut">;
 
 export type CompetitorRefOut = ApiSchema<"CompetitorRefOut">;
 export type CompetitionEditionSummaryOut = ApiSchema<"CompetitionEditionSummaryOut">;
+export type EditionRulesConfigSchema = ApiSchema<"EditionRulesConfigSchema">;
 export type CompetitionOut = ApiSchema<"CompetitionOut">;
 export type CompetitionsListOut = ApiSchema<"CompetitionsListOut">;
 export type EntrantMemberOut = ApiSchema<"EntrantMemberOut">;
@@ -95,6 +96,8 @@ export type CompetitionSeedStatOut = ApiSchema<"CompetitionSeedStatOut">;
 export type CompetitionLeaderboardsOut = ApiSchema<"CompetitionLeaderboardsOut">;
 export type CompetitionStatsOut = ApiSchema<"CompetitionStatsOut">;
 
+export type OrganiserCompetitionOptionOut = ApiSchema<"OrganiserCompetitionOptionOut">;
+export type OrganiserCompetitionsListOut = ApiSchema<"OrganiserCompetitionsListOut">;
 export type OrganiserRuleSetOptionOut = ApiSchema<"OrganiserRuleSetOptionOut">;
 export type OrganiserEditionHealthOut = ApiSchema<"OrganiserEditionHealthOut">;
 export type OrganiserEditionsListOut = ApiSchema<"OrganiserEditionsListOut">;
@@ -119,6 +122,9 @@ export type OrganiserCsvPreviewIn = ApiSchema<"OrganiserCsvPreviewIn">;
 export type OrganiserCsvCandidateOut = ApiSchema<"OrganiserCsvCandidateOut">;
 export type OrganiserCsvMemberPreviewOut = ApiSchema<"OrganiserCsvMemberPreviewOut">;
 export type OrganiserCsvRowPreviewOut = ApiSchema<"OrganiserCsvRowPreviewOut">;
+export type OrganiserCsvSuggestedPairOut = ApiSchema<"OrganiserCsvSuggestedPairOut">;
+export type OrganiserCsvUnpairedEntrantOut = ApiSchema<"OrganiserCsvUnpairedEntrantOut">;
+export type OrganiserCsvDoublesEventPairingOut = ApiSchema<"OrganiserCsvDoublesEventPairingOut">;
 export type OrganiserCsvPreviewOut = ApiSchema<"OrganiserCsvPreviewOut">;
 export type OrganiserCsvMemberCommitIn = ApiSchema<"OrganiserCsvMemberCommitIn">;
 export type OrganiserCsvRowCommitIn = ApiSchema<"OrganiserCsvRowCommitIn">;

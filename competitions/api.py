@@ -71,6 +71,10 @@ from competitions.services.identities import (
 from competitions.services.notifications import notify_draws_published
 from competitions.services.profiles import build_competitor_profile_for_request
 from competitions.services.result_entry import CompetitionResultService
+from competitions.services.rules import (
+    resolve_match_third_set_format,
+    serialize_edition_rules_config,
+)
 from competitions.services.stats import CompetitionStatsService
 
 router = Router(auth=OptionalJWTAuth())
@@ -107,6 +111,7 @@ def _serialize_edition_summary(ed: CompetitionEdition) -> dict:
         "id": ed.id,
         "competition_slug": ed.competition.slug,
         "competition_name": ed.competition.name,
+        "competition_type": ed.competition.competition_type,
         "year": ed.year,
         "slug": ed.slug,
         "name": ed.name,
@@ -118,6 +123,7 @@ def _serialize_edition_summary(ed: CompetitionEdition) -> dict:
         "has_handicap_ruleset": ed.handicap_ruleset_id is not None,
         "handicap_ruleset_id": ed.handicap_ruleset_id,
         "notes": ed.notes or "",
+        "rules_config": serialize_edition_rules_config(ed),
     }
 
 
@@ -356,7 +362,7 @@ def admin_update_edition(
     return _serialize_edition_summary(edition)
 
 
-router.add_router("/organiser", organiser_router, tags=["Brookside Organiser"])
+router.add_router("/organiser", organiser_router, tags=["Competition Organiser"])
 
 
 @router.get("/{slug}/stats/", response=CompetitionStatsOut)
@@ -458,7 +464,7 @@ def set_competition_plate_opt_out(
     )
 
 
-@router.get("/{slug}/{year}/", response=EditionDetailOut)
+@router.get("/{slug}/{int:year}/", response=EditionDetailOut)
 def edition_detail(request, slug: str, year: int):
     edition = _get_visible_edition_or_404(request, slug, year)
     authenticated = is_authenticated_request(request)
@@ -533,13 +539,14 @@ def edition_detail(request, slug: str, year: int):
         "has_handicap_ruleset": edition.handicap_ruleset_id is not None,
         "handicap_ruleset_id": edition.handicap_ruleset_id,
         "notes": edition.notes or "",
+        "rules_config": serialize_edition_rules_config(edition),
         "is_authenticated_view": authenticated,
         "draws": draws_out,
         "roll_of_honour": roll_of_honour,
     }
 
 
-@router.get("/{slug}/{year}/draws/{draw_slug}/", response=DrawGraphOut)
+@router.get("/{slug}/{int:year}/draws/{draw_slug}/", response=DrawGraphOut)
 def draw_graph(request, slug: str, year: int, draw_slug: str):
     edition = _get_visible_edition_or_404(request, slug, year)
     authenticated = is_authenticated_request(request)
@@ -568,7 +575,11 @@ def draw_graph(request, slug: str, year: int, draw_slug: str):
             ),
             Prefetch(
                 "matches",
-                queryset=TournamentMatch.objects.select_related("round").order_by(
+                queryset=TournamentMatch.objects.select_related(
+                    "round",
+                    "draw__edition__competition",
+                    "draw__edition__handicap_ruleset",
+                ).order_by(
                     "round__round_number", "position_in_round"
                 ),
             ),
@@ -619,6 +630,9 @@ def draw_graph(request, slug: str, year: int, draw_slug: str):
             }
         )
 
+    total_rounds = (
+        max((r.round_number for r in draw.rounds.all()), default=0) or None
+    )
     matches_out = [
         {
             "id": m.id,
@@ -636,6 +650,9 @@ def draw_graph(request, slug: str, year: int, draw_slug: str):
             "raw_score": m.raw_score,
             "handicap_snapshot": m.handicap_snapshot_json,
             "played_at": m.played_at,
+            "third_set_format": resolve_match_third_set_format(
+                m, total_rounds=total_rounds
+            ),
         }
         for m in draw.matches.all()
     ]
@@ -665,7 +682,7 @@ def draw_graph(request, slug: str, year: int, draw_slug: str):
     }
 
 
-@router.get("/{slug}/{year}/ratings/", response=EditionRatingsOut)
+@router.get("/{slug}/{int:year}/ratings/", response=EditionRatingsOut)
 def edition_ratings(request, slug: str, year: int):
     edition = _get_visible_edition_or_404(request, slug, year)
     authenticated = is_authenticated_request(request)
@@ -749,7 +766,7 @@ def edition_ratings(request, slug: str, year: int):
     }
 
 
-@router.get("/{slug}/{year}/handicap-calc/", response=HandicapCalcOut)
+@router.get("/{slug}/{int:year}/handicap-calc/", response=HandicapCalcOut)
 def handicap_calculator(
     request,
     slug: str,

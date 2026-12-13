@@ -196,6 +196,8 @@ export function CompetitionDrawsSection({
       queryClient.invalidateQueries({ queryKey: ["competitor-profile"] }),
       queryClient.invalidateQueries({ queryKey: ["organiser-brookside-workspace"] }),
       queryClient.invalidateQueries({ queryKey: ["organiser-brookside-editions"] }),
+      queryClient.invalidateQueries({ queryKey: ["organiser-workspace"] }),
+      queryClient.invalidateQueries({ queryKey: ["organiser-editions"] }),
       queryClient.invalidateQueries({ queryKey: ["organiser-matches-sheet"] }),
       queryClient.invalidateQueries({ queryKey: ["organiser-plate-preview"] }),
     ]);

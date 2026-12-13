@@ -2,9 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  canAccessAnyCompetitionOrganiser,
   canAccessBrooksideOrganiser,
+  canAccessChampionshipOrganiser,
+  canAccessCompetitionOrganiser,
   canOrganiserEditCompetitionMatch,
+  canShowAnyCompetitionOrganiserWorkspace,
   canShowBrooksideOrganiserWorkspace,
+  canShowCompetitionOrganiserWorkspace,
 } from "../roles.ts";
 
 describe("canAccessBrooksideOrganiser", () => {
@@ -147,5 +152,71 @@ describe("canOrganiserEditCompetitionMatch", () => {
       ),
       false
     );
+  });
+});
+
+describe("championship_organiser & competition organiser role helpers", () => {
+  const champOrganiser = {
+    is_staff: false,
+    is_superuser: false,
+    roles: ["player", "championship_organiser"],
+  };
+  const brooksideOrganiser = {
+    is_staff: false,
+    is_superuser: false,
+    roles: ["player", "brookside_organiser"],
+  };
+  const staffUser = {
+    is_staff: true,
+    is_superuser: false,
+    roles: [],
+  };
+
+  it("isolates championship_organiser vs brookside_organiser per competition type", () => {
+    assert.equal(canAccessChampionshipOrganiser(champOrganiser), true);
+    assert.equal(canAccessBrooksideOrganiser(champOrganiser), false);
+    assert.equal(canAccessCompetitionOrganiser(champOrganiser, "championship"), true);
+    assert.equal(canAccessCompetitionOrganiser(champOrganiser, "handicap"), false);
+    assert.equal(canAccessCompetitionOrganiser(champOrganiser, "open"), false);
+
+    assert.equal(canAccessChampionshipOrganiser(brooksideOrganiser), false);
+    assert.equal(canAccessCompetitionOrganiser(brooksideOrganiser, "handicap"), true);
+    assert.equal(canAccessCompetitionOrganiser(brooksideOrganiser, "championship"), false);
+
+    assert.equal(canAccessAnyCompetitionOrganiser(champOrganiser), true);
+    assert.equal(canAccessAnyCompetitionOrganiser(brooksideOrganiser), true);
+    assert.equal(canAccessCompetitionOrganiser(staffUser, "championship"), true);
+    assert.equal(canAccessCompetitionOrganiser(staffUser, "handicap"), true);
+  });
+
+  it("shows management workspace strictly on desktop web and never on mobile", () => {
+    assert.equal(
+      canShowCompetitionOrganiserWorkspace(champOrganiser, "championship", "web", true),
+      true
+    );
+    assert.equal(
+      canShowCompetitionOrganiserWorkspace(champOrganiser, "handicap", "web", true),
+      false
+    );
+    assert.equal(
+      canShowCompetitionOrganiserWorkspace(champOrganiser, "championship", "web", false),
+      false
+    );
+    assert.equal(
+      canShowCompetitionOrganiserWorkspace(champOrganiser, "championship", "ios", false),
+      false
+    );
+    assert.equal(
+      canShowCompetitionOrganiserWorkspace(champOrganiser, "championship", "android", false),
+      false
+    );
+    assert.equal(canShowAnyCompetitionOrganiserWorkspace(champOrganiser, "ios", false), false);
+    assert.equal(canShowAnyCompetitionOrganiserWorkspace(champOrganiser, "web", true), true);
+  });
+
+  it("enables mobile/web inline match score entry for championship_organiser only on championship", () => {
+    assert.equal(canOrganiserEditCompetitionMatch(champOrganiser, "championship"), true);
+    assert.equal(canOrganiserEditCompetitionMatch(champOrganiser, "handicap"), false);
+    assert.equal(canOrganiserEditCompetitionMatch(champOrganiser, "open"), false);
   });
 });
