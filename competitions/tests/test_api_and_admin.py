@@ -435,7 +435,7 @@ class CompetitionsApiAndAdminTests(TestCase):
             name="Summer Championships",
             slug="summer-club-champs",
             competition_type=Competition.CompetitionType.CHAMPIONSHIP,
-            accent_color="#184a2c",
+            accent_color="#47704c",
         )
         ed = CompetitionEdition.objects.create(
             competition=comp,

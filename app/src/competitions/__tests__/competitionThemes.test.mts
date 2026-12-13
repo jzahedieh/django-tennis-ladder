@@ -24,9 +24,9 @@ describe("competitionThemes", () => {
     assert.equal(BROOKSIDE_THEME.isDarkHeader, true);
 
     assert.equal(SUMMER_THEME.name, "Summer Championships");
-    assert.equal(SUMMER_THEME.headerBg, "#184A2C");
-    assert.equal(SUMMER_THEME.accent, "#184A2C");
-    assert.equal(SUMMER_THEME.primary, "#184A2C");
+    assert.equal(SUMMER_THEME.headerBg, "#47704C");
+    assert.equal(SUMMER_THEME.accent, "#47704C");
+    assert.equal(SUMMER_THEME.primary, "#47704C");
     assert.equal(SUMMER_THEME.isDarkHeader, true);
   });
 
@@ -34,7 +34,7 @@ describe("competitionThemes", () => {
     assert.equal(getCompetitionTheme(null), LADDER_THEME);
     assert.equal(getCompetitionTheme(""), LADDER_THEME);
     assert.equal(getCompetitionTheme("brookside-handicap", "handicap", "#8f3a24"), BROOKSIDE_THEME);
-    assert.equal(getCompetitionTheme("summer-club-champs", "championship", "#184a2c"), SUMMER_THEME);
+    assert.equal(getCompetitionTheme("summer-club-champs", "championship", "#47704c"), SUMMER_THEME);
 
     const custom = getCompetitionTheme("winter-cup", "other", "#334155");
     assert.equal(custom.headerBg, "#334155");

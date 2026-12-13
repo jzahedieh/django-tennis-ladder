@@ -29,8 +29,13 @@ export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { isDesktop } = useResponsive();
-  const { activeEditions, hasActiveEdition, bannerDismissed, dismissBanner } =
-    useCompetitions();
+  const {
+    competitions,
+    activeEditions,
+    hasActiveEdition,
+    isBannerDismissed,
+    dismissBanner,
+  } = useCompetitions();
   const [h2hTarget, setH2HTarget] = useState<H2HTarget | null>(null);
   const [resultsLimit, setResultsLimit] = useState(15);
 
@@ -69,80 +74,90 @@ export default function HomeScreen() {
   const { season, stats, leaders, progress, recent_results, my_division } = data;
   const myMedal = podiumMedalMeta(my_division?.podium_place);
   const visibleResults = recent_results.slice(0, resultsLimit);
-  const activeEdition = hasActiveEdition && !bannerDismissed ? activeEditions[0] : null;
-  const activeCompTheme = activeEdition
-    ? getCompetitionTheme(activeEdition.competition_slug)
-    : null;
+  const visibleActiveEditions = hasActiveEdition
+    ? activeEditions.filter((ed) => !isBannerDismissed(ed.id))
+    : [];
 
   return (
     <PageScroll>
-      {/* Active Tournament Banner (shown only while a competition edition is active) */}
-      {activeEdition && activeCompTheme ? (
-        <Card
-          style={[
-            styles.activeCompBanner,
-            {
-              backgroundColor: activeCompTheme.accentSoft,
-              borderColor: activeCompTheme.accent,
-            },
-          ]}
-        >
-          <View style={styles.activeCompRow}>
-            <View style={{ flex: 1, minWidth: 180 }}>
-              <View style={styles.activeCompEyebrowRow}>
-                <View
-                  style={[
-                    styles.activeLiveDot,
-                    { backgroundColor: activeCompTheme.accent },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.activeCompEyebrow,
-                    { color: activeCompTheme.badgeText },
-                  ]}
-                >
-                  ACTIVE TOURNAMENT
+      {/* Active Tournament Banners (shown for every active competition edition) */}
+      {visibleActiveEditions.map((ed) => {
+        const compMeta = competitions.find((c) => c.slug === ed.competition_slug);
+        const activeCompTheme = getCompetitionTheme(
+          ed.competition_slug,
+          ed.competition_type,
+          compMeta?.accent_color
+        );
+        return (
+          <Card
+            key={ed.id}
+            style={[
+              styles.activeCompBanner,
+              {
+                backgroundColor: activeCompTheme.accentSoft,
+                borderColor: activeCompTheme.accent,
+              },
+            ]}
+          >
+            <View style={styles.activeCompRow}>
+              <View style={{ flex: 1, minWidth: 180 }}>
+                <View style={styles.activeCompEyebrowRow}>
+                  <View
+                    style={[
+                      styles.activeLiveDot,
+                      { backgroundColor: activeCompTheme.accent },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.activeCompEyebrow,
+                      { color: activeCompTheme.badgeText },
+                    ]}
+                  >
+                    {ed.is_public
+                      ? "ACTIVE TOURNAMENT"
+                      : "ACTIVE TOURNAMENT (DRAFT)"}
+                  </Text>
+                </View>
+                <Text style={styles.activeCompTitle}>
+                  {ed.name} is underway
+                </Text>
+                <Text style={styles.activeCompSub}>
+                  {ed.finals_date
+                    ? `Finals Day: ${formatDate(ed.finals_date)}`
+                    : formatDateRange(ed.start_date, ed.end_date) ||
+                      (ed.competition_type === "handicap"
+                        ? "View draws, fixtures & handicaps"
+                        : "View draws, fixtures & format")}
                 </Text>
               </View>
-              <Text style={styles.activeCompTitle}>
-                {activeEdition.name} is underway
-              </Text>
-              <Text style={styles.activeCompSub}>
-                {activeEdition.finals_date
-                  ? `Finals Day: ${formatDate(activeEdition.finals_date)}`
-                  : formatDateRange(
-                      activeEdition.start_date,
-                      activeEdition.end_date
-                    ) || "View draws, fixtures & handicaps"}
-              </Text>
+              <View style={styles.activeCompActions}>
+                <Pressable
+                  onPress={() =>
+                    router.push(
+                      `/competitions/${ed.competition_slug}/${ed.year}?tab=draws` as never
+                    )
+                  }
+                  style={[
+                    styles.activeCompBtn,
+                    { backgroundColor: activeCompTheme.accent },
+                  ]}
+                >
+                  <Text style={styles.activeCompBtnText}>Open Draws →</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => dismissBanner(ed.id)}
+                  hitSlop={10}
+                  style={styles.dismissBtn}
+                  accessibilityLabel={`Dismiss ${ed.name} banner`}
+                >
+                  <Ionicons name="close" size={18} color={colors.textSecondary} />
+                </Pressable>
+              </View>
             </View>
-            <View style={styles.activeCompActions}>
-              <Pressable
-                onPress={() =>
-                  router.push(
-                    `/competitions/${activeEdition.competition_slug}/${activeEdition.year}?tab=draws` as never
-                  )
-                }
-                style={[
-                  styles.activeCompBtn,
-                  { backgroundColor: activeCompTheme.accent },
-                ]}
-              >
-                <Text style={styles.activeCompBtnText}>Open Draws →</Text>
-              </Pressable>
-              <Pressable
-                onPress={dismissBanner}
-                hitSlop={10}
-                style={styles.dismissBtn}
-                accessibilityLabel="Dismiss tournament banner"
-              >
-                <Ionicons name="close" size={18} color={colors.textSecondary} />
-              </Pressable>
-            </View>
-          </View>
-        </Card>
-      ) : null}
+          </Card>
+        );
+      })}
 
       {/* My Division Hero when signed in and enrolled */}
       {my_division ? (

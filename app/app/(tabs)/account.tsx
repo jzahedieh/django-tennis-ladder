@@ -20,7 +20,11 @@ import { apiClient, extractApiError } from "../../src/api/client";
 import { getAdminUrl } from "../../src/api/config";
 import type { SubscriptionRef } from "../../src/api/types";
 import { useAuth } from "../../src/auth/AuthContext";
-import { canShowBrooksideOrganiserWorkspace } from "../../src/auth/roles";
+import {
+  canAccessBrooksideOrganiser,
+  canAccessCompetitionOrganiser,
+  canShowAnyCompetitionOrganiserWorkspace,
+} from "../../src/auth/roles";
 import { useCompetitions } from "../../src/competitions/CompetitionContext";
 import { AdminLinkButton } from "../../src/components/AdminLinkButton";
 import { WhatsAppLinkButton } from "../../src/components/WhatsAppLinkButton";
@@ -57,16 +61,26 @@ export default function AccountScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, isHydrating, logout, refreshUser } = useAuth();
-  const { myCompetitorId, myCompetitorSlug } = useCompetitions();
+  const { competitions, myCompetitorId, myCompetitorSlug } = useCompetitions();
   const myCompetitorKey =
     myCompetitorSlug ?? (myCompetitorId ? String(myCompetitorId) : null);
   const { isDesktop } = useResponsive();
   const adminUrl = getAdminUrl(user);
-  const showOrganiserWorkspace = canShowBrooksideOrganiserWorkspace(
+  const showOrganiserWorkspace = canShowAnyCompetitionOrganiserWorkspace(
     user,
     Platform.OS,
     isDesktop
   );
+  const firstManageableComp = competitions.find((c) =>
+    canAccessCompetitionOrganiser(user, c.competition_type)
+  );
+  const organiserTargetSlug = firstManageableComp
+    ? firstManageableComp.competition_type === "handicap"
+      ? "brookside"
+      : encodeURIComponent(firstManageableComp.slug)
+    : canAccessBrooksideOrganiser(user)
+    ? "brookside"
+    : "championships";
   const autofillKey = useAndroidAutofillKey();
   const newPasswordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
@@ -253,10 +267,10 @@ export default function AccountScreen() {
             ) : null}
             {showOrganiserWorkspace ? (
               <Button
-                label="Brookside Organiser"
+                label="Organiser Workspace"
                 variant="primary"
                 size="sm"
-                onPress={() => router.push("/organiser/brookside" as never)}
+                onPress={() => router.push(`/organiser/${organiserTargetSlug}` as never)}
               />
             ) : null}
             {adminUrl ? <AdminLinkButton url={adminUrl} /> : null}
