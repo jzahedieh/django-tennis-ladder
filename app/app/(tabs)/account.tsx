@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import * as Updates from "expo-updates";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AppState,
   Linking,
@@ -41,6 +41,7 @@ import {
   TERMS_ROUTE,
   openExternalUrl,
 } from "../../src/constants/legal";
+import { useAndroidAutofillKey } from "../../src/hooks/useAndroidAutofillKey";
 import {
   type NotificationState,
   disablePushNotificationsAsync,
@@ -56,6 +57,8 @@ export default function AccountScreen() {
   const queryClient = useQueryClient();
   const { user, isHydrating, logout, refreshUser } = useAuth();
   const adminUrl = getAdminUrl(user);
+  const autofillKey = useAndroidAutofillKey();
+  const newPasswordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const [email, setEmail] = useState("");
   const [oldPassword, setOldPassword] = useState("");
@@ -347,6 +350,10 @@ export default function AccountScreen() {
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          textContentType="emailAddress"
+          importantForAutofill="yes"
           keyboardType="email-address"
           placeholder="you@example.com"
           style={styles.input}
@@ -363,20 +370,32 @@ export default function AccountScreen() {
       {/* Password Change */}
       <Card>
         <SectionHeader title="Change Password" />
-        <TextInput
-          value={oldPassword}
-          onChangeText={setOldPassword}
-          secureTextEntry
-          placeholder="Current password"
-          style={styles.input}
-        />
-        <TextInput
-          value={newPassword}
-          onChangeText={setNewPassword}
-          secureTextEntry
-          placeholder="New password"
-          style={styles.input}
-        />
+        <View key={autofillKey} style={styles.passwordFieldsGroup}>
+          <TextInput
+            value={oldPassword}
+            onChangeText={setOldPassword}
+            secureTextEntry
+            autoComplete="current-password"
+            textContentType="password"
+            importantForAutofill="yes"
+            returnKeyType="next"
+            onSubmitEditing={() => newPasswordRef.current?.focus()}
+            placeholder="Current password"
+            style={styles.input}
+          />
+          <TextInput
+            ref={newPasswordRef}
+            value={newPassword}
+            onChangeText={setNewPassword}
+            secureTextEntry
+            autoComplete="new-password"
+            textContentType="newPassword"
+            importantForAutofill="yes"
+            returnKeyType="go"
+            placeholder="New password"
+            style={styles.input}
+          />
+        </View>
         <Button
           label="Update Password"
           variant="secondary"
@@ -910,6 +929,9 @@ const styles = StyleSheet.create({
     color: colors.text,
     backgroundColor: colors.surface,
     marginBottom: spacing.md,
+  },
+  passwordFieldsGroup: {
+    gap: 0,
   },
   updateStatus: {
     fontSize: 14,
