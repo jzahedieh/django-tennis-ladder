@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type {
   DrawSummaryOut,
@@ -9,9 +9,9 @@ import type {
   EntrantBriefOut,
 } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
-import { canAccessBrooksideOrganiser } from "../../auth/roles";
+import { canShowBrooksideOrganiserWorkspace } from "../../auth/roles";
 import { type CompetitionTheme, sortDraws } from "../../theme/competitionThemes";
-import { colors, radii, spacing } from "../../theme/tokens";
+import { colors, radii, spacing, useResponsive } from "../../theme/tokens";
 import { formatDate, formatDateRange } from "../../utils/dates";
 import { Badge, Button, Card, SectionHeader } from "../ui";
 
@@ -95,7 +95,12 @@ export function CompetitionOverviewSection({
 }) {
   const router = useRouter();
   const { user } = useAuth();
-  const isOrganiser = canAccessBrooksideOrganiser(user);
+  const { isDesktop } = useResponsive();
+  const showOrganiserWorkspace = canShowBrooksideOrganiserWorkspace(
+    user,
+    Platform.OS,
+    isDesktop
+  );
 
   const orderedDraws = useMemo(
     () => sortDraws(edition.draws),
@@ -315,7 +320,7 @@ export function CompetitionOverviewSection({
               onPress={onOpenRules}
             />
           ) : null}
-          {isOrganiser &&
+          {showOrganiserWorkspace &&
           (edition.competition_type === "handicap" ||
             edition.has_handicap_ruleset) ? (
             <Button

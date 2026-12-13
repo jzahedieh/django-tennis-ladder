@@ -44,10 +44,14 @@ export function DrawRoundsList({
   );
 
   const [selectedRound, setSelectedRound] = useState<number | "all">("all");
+  const roundsKey = useMemo(
+    () => rounds.map((r) => r.id).join(","),
+    [rounds]
+  );
 
   useEffect(() => {
     setSelectedRound("all");
-  }, [rounds]);
+  }, [roundsKey]);
 
   const entrantInvolvesUser = (entrant: DrawEntrantOut | undefined): boolean => {
     if (!entrant || !currentLadderPlayerId) return false;

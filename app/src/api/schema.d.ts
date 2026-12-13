@@ -3189,6 +3189,11 @@ export interface components {
             effective_grade: string;
             /** Is Bye */
             is_bye: boolean;
+            /**
+             * Is Pending Feeder
+             * @default false
+             */
+            is_pending_feeder: boolean;
             /** Display Label */
             display_label: string;
             /**

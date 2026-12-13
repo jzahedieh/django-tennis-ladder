@@ -348,7 +348,14 @@ class PlateAndScheduleTests(TestCase):
             f"/v1/competitions/brookside/2028/draws/{plate_draw.slug}/"
         )
         self.assertEqual(anon_resp.status_code, 200)
-        anon_labels = [e["display_label"] for e in anon_resp.json()["entrants"]]
+        anon_entrants = anon_resp.json()["entrants"]
+        anon_labels = [e["display_label"] for e in anon_entrants]
+        pending_feeders = [e for e in anon_entrants if e["is_pending_feeder"]]
+        self.assertEqual(len(pending_feeders), 3)
+        confirmed_entrants = [
+            e for e in anon_entrants if not e["is_pending_feeder"]
+        ]
+        self.assertTrue(all(not e["is_pending_feeder"] for e in confirmed_entrants))
         for raw_c in Competitor.objects.all():
             for lbl in anon_labels:
                 if raw_c.last_name and len(raw_c.last_name) > 2:

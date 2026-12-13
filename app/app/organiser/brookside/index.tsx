@@ -14,6 +14,7 @@ import {
 } from "react-native";
 
 import { apiClient, extractApiError } from "../../../src/api/client";
+import { getWebBaseUrl } from "../../../src/api/config";
 import { useAuth } from "../../../src/auth/AuthContext";
 import { canAccessBrooksideOrganiser } from "../../../src/auth/roles";
 import { DrawBuilderPanel } from "../../../src/components/organiser/DrawBuilderPanel";
@@ -30,6 +31,7 @@ import {
   LoadingState,
   PageScroll,
 } from "../../../src/components/ui";
+import { openExternalUrl } from "../../../src/constants/legal";
 import { BROOKSIDE_THEME } from "../../../src/theme/competitionThemes";
 import { colors, radii, spacing } from "../../../src/theme/tokens";
 
@@ -56,6 +58,45 @@ function paramStr(v: string | string[] | undefined): string | null {
 }
 
 export default function BrooksideOrganiserScreen() {
+  if (Platform.OS !== "web") {
+    return <OrganiserWebOnlyNotice />;
+  }
+  return <BrooksideOrganiserWebWorkspace />;
+}
+
+function OrganiserWebOnlyNotice() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ year?: string }>();
+  const yearParam = paramStr(params.year);
+  const year = yearParam && /^\d{4}$/.test(yearParam) ? yearParam : null;
+  const webUrl = `${getWebBaseUrl()}/organiser/brookside${
+    year ? `?year=${year}` : ""
+  }`;
+
+  return (
+    <PageScroll>
+      <EmptyState
+        title="Desktop Web Organiser Workspace"
+        message="Full Brookside tournament setup (CSV import, ratings spreadsheet, partner draws, and brackets) is available on the desktop website. On mobile, you can record or edit match results directly by tapping any match in Brookside Draws."
+        action={
+          <View style={styles.nativeFallbackActions}>
+            <Button
+              label="Open Brookside Draws"
+              onPress={() => router.replace("/competitions/brookside" as never)}
+            />
+            <Button
+              label="Open on Web ↗"
+              variant="outline"
+              onPress={() => openExternalUrl(webUrl)}
+            />
+          </View>
+        }
+      />
+    </PageScroll>
+  );
+}
+
+function BrooksideOrganiserWebWorkspace() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, isHydrating } = useAuth();
@@ -1199,6 +1240,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     color: colors.textSecondary,
+  },
+  nativeFallbackActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
   },
 });
 

@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiClient } from "../api/client";
 import { getAdminUrl } from "../api/config";
 import { useAuth } from "../auth/AuthContext";
-import { canAccessBrooksideOrganiser } from "../auth/roles";
+import { canShowBrooksideOrganiserWorkspace } from "../auth/roles";
 import { useCompetitions } from "../competitions/CompetitionContext";
 import {
   MAX_CONTENT_WIDTH,
@@ -38,7 +38,11 @@ export function DesktopNavBar() {
   const insets = useSafeAreaInsets();
   const { user, login, logout } = useAuth();
   const adminUrl = getAdminUrl(user);
-  const isOrganiser = canAccessBrooksideOrganiser(user);
+  const showOrganiserWorkspace = canShowBrooksideOrganiserWorkspace(
+    user,
+    Platform.OS,
+    true
+  );
   const {
     hasActiveEdition,
     activeTheme,
@@ -327,7 +331,7 @@ export function DesktopNavBar() {
                 ) : null}
               </View>
 
-              {isOrganiser &&
+              {showOrganiserWorkspace &&
               (currentCompetition?.competition_type === "handicap" ||
                 isOrganiserActive) ? (
                 <Pressable
@@ -504,7 +508,7 @@ export function DesktopNavBar() {
                       <Text style={styles.dropdownItemText}>My Profile</Text>
                     </Pressable>
                   ) : null}
-                  {isOrganiser ? (
+                  {showOrganiserWorkspace ? (
                     <Pressable
                       onPress={() => navigate("/organiser/brookside")}
                       style={({ pressed }) => [
