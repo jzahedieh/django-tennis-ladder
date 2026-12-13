@@ -625,11 +625,34 @@ export function DrawBuilderPanel({
             <Card style={styles.panelCard}>
               <View style={styles.headerRow}>
                 <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={styles.panelTitle}>
-                    {hasHandicap
-                      ? `Partner Draw — ${drawMeta.name}`
-                      : `Doubles Pairs — ${drawMeta.name}`}
-                  </Text>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <Text style={styles.panelTitle}>
+                      {hasHandicap
+                        ? `Partner Draw — ${drawMeta.name}`
+                        : `Doubles Pairs — ${drawMeta.name}`}
+                    </Text>
+                    {!hasHandicap ? (
+                      <Badge
+                        label={
+                          drawMeta.gender_category === "mixed"
+                            ? "Mixed Doubles (Man + Woman)"
+                            : drawMeta.gender_category === "women"
+                            ? "Same-Sex · Women's Doubles"
+                            : "Same-Sex · Men's Doubles"
+                        }
+                        variant={
+                          drawMeta.gender_category === "mixed" ? "blue" : "navy"
+                        }
+                      />
+                    ) : null}
+                  </View>
                   <Text style={styles.panelSub}>
                     {hasHandicap
                       ? "Brookside entrants sign up as individuals. Run a random partner draw (or tap two players to pair manually). For Mixed Doubles, pairing creates the Mixed pair rows so you can set or adjust their combined Mixed ratings."
@@ -647,7 +670,7 @@ export function DrawBuilderPanel({
                   label={`${unpairedEntrants.length} Unpaired Players`}
                   variant={unpairedEntrants.length > 0 ? "amber" : "neutral"}
                 />
-                {hasHandicap && drawMeta.gender_category === "mixed" ? (
+                {drawMeta.gender_category === "mixed" ? (
                   <>
                     <Badge
                       label={`${mixedPools.men.length} Unpaired Men`}

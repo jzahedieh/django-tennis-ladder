@@ -145,6 +145,7 @@ class PartnerMatcherUnitTests(TestCase):
                 "I don’t have a partner - can you match me with someone ? \nThanks"
             )
         )
+        self.assertTrue(is_seeking_partner_comment("I don\ufffdt have a partner"))
         self.assertFalse(is_seeking_partner_comment("Please pair me with Savva Khomenko"))
         self.assertFalse(
             is_seeking_partner_comment("Can I please with Oleg Khomenko please")
@@ -322,8 +323,12 @@ class ClubSolutionsSummerCsvPartnerTests(TestCase):
             frozenset({"Paul Coldwell", "Christopher Howe"}),
         )
         self.assertFalse(md_conflicts[0]["default_accepted"])
+        self.assertIn("Men's Doubles", md_conflicts[0]["reason"])
+        self.assertIn("Mixed Doubles", md_conflicts[0]["reason"])
+        self.assertIn("Jane Sumner", md_conflicts[0]["reason"])
         self.assertEqual([u["name"] for u in md["unpaired"]], ["Richard Tusting"])
         self.assertEqual(md["unpaired"][0]["status"], "no_comment")
+        self.assertIn("Men's Doubles", md["unpaired"][0]["reason"])
 
         # --- Mixed Doubles ---
         mx = by_ev["mixed_doubles"]
@@ -346,12 +351,19 @@ class ClubSolutionsSummerCsvPartnerTests(TestCase):
             frozenset({"Paul Coldwell", "Sue Ellam"}),
         }
         self.assertEqual(mx_accepted, expected_mx_accepted)
-        mx_unpaired_status = {u["name"]: u["status"] for u in mx["unpaired"]}
+        mx_unpaired_by_name = {u["name"]: u for u in mx["unpaired"]}
+        mx_unpaired_status = {k: v["status"] for k, v in mx_unpaired_by_name.items()}
         self.assertEqual(mx_unpaired_status["Adam Pozner"], "seeking_partner")
         self.assertEqual(mx_unpaired_status["vince pope"], "seeking_partner")
+        self.assertIn("Mixed Doubles", mx_unpaired_by_name["Adam Pozner"]["reason"])
+        self.assertIn("Mixed Doubles", mx_unpaired_by_name["vince pope"]["reason"])
         self.assertEqual(mx_unpaired_status["Charlotte arnopp"], "partner_already_paired")
+        self.assertIn("Women's Doubles", mx_unpaired_by_name["Charlotte arnopp"]["reason"])
+        self.assertIn("Kevin Balon", mx_unpaired_by_name["Charlotte arnopp"]["reason"])
         self.assertEqual(mx_unpaired_status["Kate Stevens"], "partner_not_entered")
-        self.assertEqual(mx_unpaired_status["Elise Landor"], "partner_not_entered")
+        self.assertEqual(mx_unpaired_status["Elise Landor"], "partner_in_other_event")
+        self.assertIn("Women's Doubles", mx_unpaired_by_name["Elise Landor"]["reason"])
+        self.assertIn("Caroline Jane Coffin", mx_unpaired_by_name["Elise Landor"]["reason"])
         self.assertEqual(mx_unpaired_status["akis patsalides"], "no_comment")
 
         # --- Women's Doubles ---
@@ -481,6 +493,7 @@ class ClubSolutionsSummerCsvPartnerTests(TestCase):
             frozenset({re_md["suggested_pairs"][0]["name_a"], re_md["suggested_pairs"][0]["name_b"]}),
             frozenset({"Paul Coldwell", "Christopher Howe"}),
         )
+        self.assertIn("Mixed Doubles", re_md["suggested_pairs"][0]["reason"])
         self.assertEqual([u["name"] for u in re_md["unpaired"]], ["Richard Tusting"])
 
         # Brookside handicap preview must remain untouched (doubles_pairings == [])

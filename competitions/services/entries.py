@@ -37,7 +37,7 @@ from competitions.services.notifications import (
     capture_match_notification_context,
     notify_tournament_match_decided,
 )
-from competitions.services.partner_matcher import match_doubles_partners_from_comments
+from competitions.services.partner_matcher import match_all_doubles_events_from_comments
 from competitions.services.rules import edition_uses_handicap
 from ladder.models import League, Player as LadderPlayer, Season
 
@@ -971,30 +971,43 @@ def preview_csv_entries(
 
     doubles_pairings: list[dict] = []
     if not uses_hc:
+        def _to_matcher_row(r: dict) -> dict:
+            return {
+                "row_index": r["row_index"],
+                "raw_name": r["members"][0]["raw_name"],
+                "matched_display_name": r["members"][0].get("matched_display_name"),
+                "competitor_id": r["members"][0].get("competitor_id"),
+                "ladder_player_id": r["members"][0].get("ladder_player_id"),
+                "member_id": r.get("member_id", ""),
+                "comment": r.get("notes", ""),
+            }
+
+        active_events: list[tuple[str, str, list[dict]]] = []
+        context_events: list[tuple[str, str, list[dict]]] = []
         for ev_k in ("mens_doubles", "womens_doubles", "mixed_doubles"):
-            ev_rows = [
-                {
-                    "row_index": r["row_index"],
-                    "raw_name": r["members"][0]["raw_name"],
-                    "matched_display_name": r["members"][0].get("matched_display_name"),
-                    "competitor_id": r["members"][0].get("competitor_id"),
-                    "ladder_player_id": r["members"][0].get("ladder_player_id"),
-                    "member_id": r.get("member_id", ""),
-                    "comment": r.get("notes", ""),
-                }
+            ev_label = CANONICAL_EVENTS[ev_k]["name"]
+            all_ev_rows = [
+                _to_matcher_row(r)
+                for r in rows_out
+                if r["event_key"] == ev_k and len(r["members"]) == 1
+            ]
+            active_ev_rows = [
+                _to_matcher_row(r)
                 for r in rows_out
                 if r["event_key"] == ev_k
                 and not r["already_in_draw"]
                 and len(r["members"]) == 1
             ]
-            if ev_rows:
-                doubles_pairings.append(
-                    match_doubles_partners_from_comments(
-                        event_key=ev_k,
-                        event_label=CANONICAL_EVENTS[ev_k]["name"],
-                        rows=ev_rows,
-                    )
-                )
+            if all_ev_rows:
+                context_events.append((ev_k, ev_label, all_ev_rows))
+            if active_ev_rows:
+                active_events.append((ev_k, ev_label, active_ev_rows))
+
+        if active_events:
+            doubles_pairings = match_all_doubles_events_from_comments(
+                active_events=active_events,
+                context_events=context_events,
+            )
 
     return {
         "event_key": event_key,

@@ -95,6 +95,68 @@ type ManualPreviewPair = {
   rowIndexB: number;
 };
 
+type DoublesEventMeta = {
+  label: string;
+  kindLabel: string;
+  accent: string;
+  headerBg: string;
+  border: string;
+  pillBg: string;
+  pillFg: string;
+};
+
+const DOUBLES_EVENT_META: Record<string, DoublesEventMeta> = {
+  mens_doubles: {
+    label: "Men's Doubles",
+    kindLabel: "Same-Sex · Men's",
+    accent: "#1D4ED8",
+    headerBg: "#EFF6FF",
+    border: "#BFDBFE",
+    pillBg: "#DBEAFE",
+    pillFg: "#1E40AF",
+  },
+  womens_doubles: {
+    label: "Women's Doubles",
+    kindLabel: "Same-Sex · Women's",
+    accent: "#BE185D",
+    headerBg: "#FDF2F8",
+    border: "#FBCFE8",
+    pillBg: "#FCE7F3",
+    pillFg: "#9D174D",
+  },
+  mixed_doubles: {
+    label: "Mixed Doubles",
+    kindLabel: "Mixed · Man + Woman",
+    accent: "#6D28D9",
+    headerBg: "#F5F3FF",
+    border: "#DDD6FE",
+    pillBg: "#EDE9FE",
+    pillFg: "#5B21B6",
+  },
+};
+
+function getDoublesEventMeta(eventKey: string, fallbackLabel: string): DoublesEventMeta {
+  return (
+    DOUBLES_EVENT_META[eventKey] ?? {
+      label: fallbackLabel,
+      kindLabel: "Doubles",
+      accent: "#334155",
+      headerBg: "#F8FAFC",
+      border: "#CBD5E1",
+      pillBg: "#E2E8F0",
+      pillFg: "#1E293B",
+    }
+  );
+}
+
+function decodeCsvBytes(buf: ArrayBuffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buf);
+  } catch {
+    return new TextDecoder("windows-1252").decode(buf);
+  }
+}
+
 function confidenceBadgeStyle(confidence: string): {
   label: string;
   bg: string;
@@ -120,6 +182,10 @@ function unpairedStatusMeta(status: string): {
   switch (status) {
     case "seeking_partner":
       return { label: "Seeking Partner", bg: "#DBEAFE", fg: "#1E40AF" };
+    case "confirm_pair":
+      return { label: "Confirm Above", bg: "#FEF3C7", fg: "#92400E" };
+    case "partner_in_other_event":
+      return { label: "Other Event", bg: "#FEF3C7", fg: "#92400E" };
     case "partner_not_entered":
       return { label: "Not Entered", bg: "#FEE2E2", fg: "#991B1B" };
     case "partner_already_paired":
@@ -133,10 +199,17 @@ function unpairedStatusMeta(status: string): {
   }
 }
 
+function genderChipMeta(gender: string): { label: string; bg: string; fg: string } {
+  if (gender === "men") return { label: "M", bg: "#DBEAFE", fg: "#1E40AF" };
+  if (gender === "women") return { label: "W", bg: "#FCE7F3", fg: "#9D174D" };
+  return { label: "?", bg: "#FEF3C7", fg: "#92400E" };
+}
+
 function DoublesCommentPairingsReview({
   pairings,
   previewRows,
   rowSelections,
+  personGenders,
   skippedRows,
   acceptedPairIds,
   manualPreviewPairs,
@@ -147,6 +220,7 @@ function DoublesCommentPairingsReview({
   pairings: OrganiserCsvDoublesEventPairingOut[];
   previewRows: OrganiserCsvRowPreviewOut[];
   rowSelections: Record<string, ResolvedMemberChoice>;
+  personGenders: Record<string, string>;
   skippedRows: Record<number, boolean>;
   acceptedPairIds: Record<string, boolean>;
   manualPreviewPairs: Record<string, ManualPreviewPair[]>;
@@ -154,6 +228,21 @@ function DoublesCommentPairingsReview({
   onAddManualPair: (evKey: string, rowIndexA: number, rowIndexB: number) => void;
   onRemoveManualPair: (evKey: string, pairId: string) => void;
 }) {
+  const [activeEventFilter, setActiveEventFilter] = useState<string>("all");
+
+  useEffect(() => {
+    setActiveEventFilter("all");
+  }, [pairings]);
+
+  useEffect(() => {
+    if (
+      activeEventFilter !== "all" &&
+      !pairings.some((p) => p.event_key === activeEventFilter)
+    ) {
+      setActiveEventFilter("all");
+    }
+  }, [activeEventFilter, pairings]);
+
   const rowByIdx = useMemo(
     () => new Map(previewRows.map((r) => [r.row_index, r])),
     [previewRows]
@@ -163,336 +252,345 @@ function DoublesCommentPairingsReview({
     const r = rowByIdx.get(rowIndex);
     if (!r) return fallback;
     const gKey = r.person_key || `row:${r.row_index}`;
-    return rowSelections[gKey]?.label || r.members[0]?.matched_display_name || r.raw_display || fallback;
+    return (
+      rowSelections[gKey]?.label ||
+      r.members[0]?.matched_display_name ||
+      r.raw_display ||
+      fallback
+    );
   };
+
+  const genderForRow = (rowIndex: number): string => {
+    const r = rowByIdx.get(rowIndex);
+    if (!r) return "";
+    const gKey = r.person_key || `row:${r.row_index}`;
+    return personGenders[gKey] || r.inferred_gender || "";
+  };
+
+  const eventCards = useMemo(() => {
+    return pairings.map((ev) => {
+      const evMeta = getDoublesEventMeta(ev.event_key, ev.event_label);
+      const manualList = manualPreviewPairs[ev.event_key] ?? [];
+      const manualConsumed = new Set<number>();
+      const activeManualPairs: ManualPreviewPair[] = [];
+      for (const mp of manualList) {
+        if (
+          skippedRows[mp.rowIndexA] ||
+          skippedRows[mp.rowIndexB] ||
+          manualConsumed.has(mp.rowIndexA) ||
+          manualConsumed.has(mp.rowIndexB)
+        ) {
+          continue;
+        }
+        manualConsumed.add(mp.rowIndexA);
+        manualConsumed.add(mp.rowIndexB);
+        activeManualPairs.push(mp);
+      }
+
+      const activeAutoConsumed = new Set<number>();
+      let readyPairsCount = activeManualPairs.length;
+      let conflictReviewCount = 0;
+
+      for (const sp of ev.suggested_pairs) {
+        const isSkipped =
+          Boolean(skippedRows[sp.row_index_a]) ||
+          Boolean(skippedRows[sp.row_index_b]);
+        const conflictsWithManual =
+          manualConsumed.has(sp.row_index_a) ||
+          manualConsumed.has(sp.row_index_b);
+        const accepted =
+          !isSkipped &&
+          !conflictsWithManual &&
+          Boolean(acceptedPairIds[sp.pair_id]);
+        if (accepted) {
+          readyPairsCount += 1;
+          activeAutoConsumed.add(sp.row_index_a);
+          activeAutoConsumed.add(sp.row_index_b);
+        } else if (
+          sp.confidence === "conflict" &&
+          !isSkipped &&
+          !conflictsWithManual
+        ) {
+          conflictReviewCount += 1;
+        }
+      }
+
+      const allConsumed = new Set<number>([
+        ...activeAutoConsumed,
+        ...manualConsumed,
+      ]);
+
+      const remainingUnpaired: Array<{
+        row_index: number;
+        name: string;
+        comment: string;
+        status: string;
+        reason: string;
+      }> = [];
+      const seenUnpairedIdx = new Set<number>();
+
+      for (const sp of ev.suggested_pairs) {
+        for (const [idx, nm, cmt, otherIdx, otherFallback] of [
+          [
+            sp.row_index_a,
+            sp.name_a,
+            sp.comment_a,
+            sp.row_index_b,
+            sp.name_b,
+          ] as const,
+          [
+            sp.row_index_b,
+            sp.name_b,
+            sp.comment_b,
+            sp.row_index_a,
+            sp.name_a,
+          ] as const,
+        ]) {
+          if (
+            !skippedRows[idx] &&
+            !allConsumed.has(idx) &&
+            !seenUnpairedIdx.has(idx)
+          ) {
+            seenUnpairedIdx.add(idx);
+            const otherName = displayNameForRow(otherIdx, otherFallback);
+            remainingUnpaired.push({
+              row_index: idx,
+              name: displayNameForRow(idx, nm),
+              comment: cmt,
+              status:
+                sp.confidence === "conflict" ? "confirm_pair" : "unchecked",
+              reason:
+                sp.confidence === "conflict"
+                  ? `Suggested with ${otherName} in ${ev.event_label} — tick Pair above to confirm, or pick another partner here`
+                  : `Unpaired from ${ev.event_label} suggestion — pair manually here or import solo`,
+            });
+          }
+        }
+      }
+
+      for (const u of ev.unpaired) {
+        if (
+          !skippedRows[u.row_index] &&
+          !allConsumed.has(u.row_index) &&
+          !seenUnpairedIdx.has(u.row_index)
+        ) {
+          seenUnpairedIdx.add(u.row_index);
+          remainingUnpaired.push({
+            ...u,
+            name: displayNameForRow(u.row_index, u.name),
+          });
+        }
+      }
+
+      return {
+        ev,
+        evMeta,
+        manualConsumed,
+        activeManualPairs,
+        readyPairsCount,
+        conflictReviewCount,
+        remainingUnpaired,
+      };
+    });
+  }, [
+    pairings,
+    manualPreviewPairs,
+    skippedRows,
+    acceptedPairIds,
+    rowByIdx,
+    rowSelections,
+  ]);
+
+  const visibleCards =
+    activeEventFilter === "all"
+      ? eventCards
+      : eventCards.filter((c) => c.ev.event_key === activeEventFilter);
+
+  const totals = eventCards.reduce(
+    (acc, c) => ({
+      pairs: acc.pairs + c.readyPairsCount,
+      review: acc.review + c.conflictReviewCount,
+      solo: acc.solo + c.remainingUnpaired.length,
+    }),
+    { pairs: 0, review: 0, solo: 0 }
+  );
 
   return (
     <View style={styles.pairingSection}>
       <View style={styles.pairingHeaderBlock}>
         <Text style={styles.pairingSectionTitle}>
-          Doubles Partnerships (from Comments)
+          Doubles Partnerships by Event (Same-Sex &amp; Mixed)
         </Text>
         <Text style={styles.pairingSectionSub}>
-          Auto-matched from CSV Comment &amp; Member ID. Uncheck any suggested
-          pair to leave players solo, check flagged conflicts to confirm, or
-          manually pair solo entrants below before committing.
+          Each doubles draw is matched separately from CSV Comment &amp; Member
+          ID. Men&apos;s and Women&apos;s Doubles are Same-Sex; Mixed Doubles
+          is Man + Woman. Unpaired/seeking-partner players stay listed under the
+          competition they entered so you can pair them here or import solo.
         </Text>
       </View>
 
-      {pairings.map((ev) => {
-        const manualList = manualPreviewPairs[ev.event_key] ?? [];
-        const manualConsumed = new Set<number>();
-        const activeManualPairs: ManualPreviewPair[] = [];
-        for (const mp of manualList) {
-          if (
-            skippedRows[mp.rowIndexA] ||
-            skippedRows[mp.rowIndexB] ||
-            manualConsumed.has(mp.rowIndexA) ||
-            manualConsumed.has(mp.rowIndexB)
-          ) {
-            continue;
-          }
-          manualConsumed.add(mp.rowIndexA);
-          manualConsumed.add(mp.rowIndexB);
-          activeManualPairs.push(mp);
-        }
+      {/* Event Filter / Summary Pill Bar */}
+      <View style={styles.eventFilterBar}>
+        <Pressable
+          onPress={() => setActiveEventFilter("all")}
+          style={[
+            styles.eventFilterPill,
+            activeEventFilter === "all" && styles.eventFilterPillAllActive,
+          ]}
+        >
+          <Text
+            style={[
+              styles.eventFilterTitle,
+              activeEventFilter === "all" && styles.eventFilterTitleAllActive,
+            ]}
+          >
+            All Doubles ({pairings.length})
+          </Text>
+          <Text
+            style={[
+              styles.eventFilterSub,
+              activeEventFilter === "all" && styles.eventFilterSubAllActive,
+            ]}
+          >
+            {totals.pairs} pairs · {totals.review} review · {totals.solo} solo
+          </Text>
+        </Pressable>
 
-        const activeAutoConsumed = new Set<number>();
-        let readyPairsCount = activeManualPairs.length;
-        let conflictReviewCount = 0;
-
-        for (const sp of ev.suggested_pairs) {
-          const isSkipped =
-            Boolean(skippedRows[sp.row_index_a]) ||
-            Boolean(skippedRows[sp.row_index_b]);
-          const conflictsWithManual =
-            manualConsumed.has(sp.row_index_a) ||
-            manualConsumed.has(sp.row_index_b);
-          const accepted =
-            !isSkipped &&
-            !conflictsWithManual &&
-            Boolean(acceptedPairIds[sp.pair_id]);
-          if (accepted) {
-            readyPairsCount += 1;
-            activeAutoConsumed.add(sp.row_index_a);
-            activeAutoConsumed.add(sp.row_index_b);
-          } else if (
-            sp.confidence === "conflict" &&
-            !isSkipped &&
-            !conflictsWithManual
-          ) {
-            conflictReviewCount += 1;
-          }
-        }
-
-        const allConsumed = new Set<number>([
-          ...activeAutoConsumed,
-          ...manualConsumed,
-        ]);
-
-        const remainingUnpaired: Array<{
-          row_index: number;
-          name: string;
-          comment: string;
-          status: string;
-          reason: string;
-        }> = [];
-        const seenUnpairedIdx = new Set<number>();
-
-        for (const sp of ev.suggested_pairs) {
-          for (const [idx, nm, cmt] of [
-            [sp.row_index_a, sp.name_a, sp.comment_a] as const,
-            [sp.row_index_b, sp.name_b, sp.comment_b] as const,
-          ]) {
-            if (
-              !skippedRows[idx] &&
-              !allConsumed.has(idx) &&
-              !seenUnpairedIdx.has(idx)
-            ) {
-              seenUnpairedIdx.add(idx);
-              remainingUnpaired.push({
-                row_index: idx,
-                name: displayNameForRow(idx, nm),
-                comment: cmt,
-                status: sp.confidence === "conflict" ? "partner_not_entered" : "unchecked",
-                reason:
-                  sp.confidence === "conflict"
-                    ? sp.reason
-                    : "Unpaired from suggestion — ready to pair manually or import solo",
-              });
-            }
-          }
-        }
-
-        for (const u of ev.unpaired) {
-          if (
-            !skippedRows[u.row_index] &&
-            !allConsumed.has(u.row_index) &&
-            !seenUnpairedIdx.has(u.row_index)
-          ) {
-            seenUnpairedIdx.add(u.row_index);
-            remainingUnpaired.push({
-              ...u,
-              name: displayNameForRow(u.row_index, u.name),
-            });
-          }
-        }
-
-        const pairRowsCount = ev.suggested_pairs.length + activeManualPairs.length;
-
-        return (
-          <View key={ev.event_key} style={styles.pairingEventCard}>
-            <View style={styles.pairingEventHeader}>
-              <Text style={styles.pairingEventTitle}>{ev.event_label}</Text>
-              <View style={styles.kpiRow}>
-                <Badge
-                  label={`${readyPairsCount} Pair${readyPairsCount === 1 ? "" : "s"} Ready`}
-                  variant={readyPairsCount > 0 ? "green" : "neutral"}
-                />
-                {conflictReviewCount > 0 ? (
-                  <Badge
-                    label={`${conflictReviewCount} Review`}
-                    variant="amber"
-                  />
-                ) : null}
-                <Badge
-                  label={`${remainingUnpaired.length} Solo`}
-                  variant={remainingUnpaired.length > 0 ? "blue" : "neutral"}
-                />
-              </View>
-            </View>
-
-            {pairRowsCount > 0 && Platform.OS === "web" ? (
-              <div
-                style={{
-                  overflowX: "auto",
-                  width: "100%",
-                  border: "1px solid #E2E8F0",
-                  borderRadius: 6,
-                }}
-              >
-                <table style={importTableStyle}>
-                  <thead>
-                    <tr
-                      style={{
-                        backgroundColor: "#F1F5F9",
-                        borderBottom: "2px solid #CBD5E1",
-                      }}
-                    >
-                      <th style={{ ...importThStyle, width: 48, textAlign: "center" }}>
-                        Pair
-                      </th>
-                      <th style={importThStyle}>Player 1</th>
-                      <th style={importThStyle}>Player 2</th>
-                      <th style={{ ...importThStyle, width: 92 }}>Match</th>
-                      <th style={importThStyle}>Details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ev.suggested_pairs.map((sp, sIdx) => {
-                      const isSkipped =
-                        Boolean(skippedRows[sp.row_index_a]) ||
-                        Boolean(skippedRows[sp.row_index_b]);
-                      const conflictsManual =
-                        manualConsumed.has(sp.row_index_a) ||
-                        manualConsumed.has(sp.row_index_b);
-                      const checked =
-                        !isSkipped &&
-                        !conflictsManual &&
-                        Boolean(acceptedPairIds[sp.pair_id]);
-                      const badge = isSkipped
-                        ? { label: "Skipped", bg: "#F1F5F9", fg: "#64748B" }
-                        : conflictsManual
-                        ? { label: "Manual", bg: "#E2E8F0", fg: "#475569" }
-                        : confidenceBadgeStyle(sp.confidence);
-                      return (
-                        <tr
-                          key={sp.pair_id}
-                          style={{
-                            backgroundColor:
-                              sIdx % 2 === 1 ? "#F8FAFC" : "#FFFFFF",
-                            borderBottom: "1px solid #E2E8F0",
-                            opacity: isSkipped || conflictsManual ? 0.5 : 1,
-                          }}
-                        >
-                          <td style={{ ...importTdStyle, textAlign: "center" }}>
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              disabled={isSkipped || conflictsManual}
-                              onChange={(e) =>
-                                onToggleAcceptedPair(sp.pair_id, e.target.checked)
-                              }
-                            />
-                          </td>
-                          <td style={importTdStyle}>
-                            <div style={{ fontWeight: 700, color: "#0F172A" }}>
-                              {displayNameForRow(sp.row_index_a, sp.name_a)}
-                            </div>
-                            {sp.comment_a ? (
-                              <div style={{ fontSize: 11, color: "#64748B" }}>
-                                “{sp.comment_a}”
-                              </div>
-                            ) : null}
-                          </td>
-                          <td style={importTdStyle}>
-                            <div style={{ fontWeight: 700, color: "#0F172A" }}>
-                              {displayNameForRow(sp.row_index_b, sp.name_b)}
-                            </div>
-                            {sp.comment_b ? (
-                              <div style={{ fontSize: 11, color: "#64748B" }}>
-                                “{sp.comment_b}”
-                              </div>
-                            ) : null}
-                          </td>
-                          <td style={importTdStyle}>
-                            <span
-                              style={{
-                                display: "inline-block",
-                                padding: "2px 7px",
-                                borderRadius: 4,
-                                fontSize: 11,
-                                fontWeight: 800,
-                                backgroundColor: badge.bg,
-                                color: badge.fg,
-                                whiteSpace: "nowrap",
-                              }}
-                            >
-                              {badge.label}
-                            </span>
-                          </td>
-                          <td style={{ ...importTdStyle, fontSize: 11, color: "#475569" }}>
-                            {sp.reason}
-                          </td>
-                        </tr>
-                      );
-                    })}
-
-                    {activeManualPairs.map((mp, mIdx) => {
-                      const rA = rowByIdx.get(mp.rowIndexA);
-                      const rB = rowByIdx.get(mp.rowIndexB);
-                      const badge = confidenceBadgeStyle("manual");
-                      return (
-                        <tr
-                          key={mp.id}
-                          style={{
-                            backgroundColor:
-                              (ev.suggested_pairs.length + mIdx) % 2 === 1
-                                ? "#F8FAFC"
-                                : "#FFFFFF",
-                            borderBottom: "1px solid #E2E8F0",
-                          }}
-                        >
-                          <td style={{ ...importTdStyle, textAlign: "center" }}>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onRemoveManualPair(ev.event_key, mp.id)
-                              }
-                              style={tinyLinkBtnStyle}
-                            >
-                              Unpair
-                            </button>
-                          </td>
-                          <td style={importTdStyle}>
-                            <div style={{ fontWeight: 700, color: "#0F172A" }}>
-                              {displayNameForRow(
-                                mp.rowIndexA,
-                                rA?.raw_display ?? `#${mp.rowIndexA}`
-                              )}
-                            </div>
-                            {rA?.notes ? (
-                              <div style={{ fontSize: 11, color: "#64748B" }}>
-                                “{rA.notes}”
-                              </div>
-                            ) : null}
-                          </td>
-                          <td style={importTdStyle}>
-                            <div style={{ fontWeight: 700, color: "#0F172A" }}>
-                              {displayNameForRow(
-                                mp.rowIndexB,
-                                rB?.raw_display ?? `#${mp.rowIndexB}`
-                              )}
-                            </div>
-                            {rB?.notes ? (
-                              <div style={{ fontSize: 11, color: "#64748B" }}>
-                                “{rB.notes}”
-                              </div>
-                            ) : null}
-                          </td>
-                          <td style={importTdStyle}>
-                            <span
-                              style={{
-                                display: "inline-block",
-                                padding: "2px 7px",
-                                borderRadius: 4,
-                                fontSize: 11,
-                                fontWeight: 800,
-                                backgroundColor: badge.bg,
-                                color: badge.fg,
-                                whiteSpace: "nowrap",
-                              }}
-                            >
-                              {badge.label}
-                            </span>
-                          </td>
-                          <td style={{ ...importTdStyle, fontSize: 11, color: "#475569" }}>
-                            Paired manually in preview
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
-
-            {remainingUnpaired.length > 0 && Platform.OS === "web" ? (
-              <View style={styles.unpairedBox}>
-                <Text style={styles.unpairedBoxTitle}>
-                  Unpaired / Solo Fallback ({remainingUnpaired.length}) — pair
-                  two below or import as solo entrants:
+        {eventCards.map(({ ev, evMeta, readyPairsCount, conflictReviewCount, remainingUnpaired }) => {
+          const active = activeEventFilter === ev.event_key;
+          return (
+            <Pressable
+              key={ev.event_key}
+              onPress={() => setActiveEventFilter(ev.event_key)}
+              style={[
+                styles.eventFilterPill,
+                {
+                  borderColor: active ? evMeta.accent : evMeta.border,
+                  backgroundColor: active ? evMeta.headerBg : colors.surface,
+                  borderLeftWidth: 3,
+                  borderLeftColor: evMeta.accent,
+                },
+              ]}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Text
+                  style={[
+                    styles.eventFilterTitle,
+                    { color: active ? evMeta.pillFg : colors.text },
+                  ]}
+                >
+                  {ev.event_label}
                 </Text>
+                <View
+                  style={[
+                    styles.kindMiniChip,
+                    { backgroundColor: evMeta.pillBg },
+                  ]}
+                >
+                  <Text
+                    style={[styles.kindMiniChipText, { color: evMeta.pillFg }]}
+                  >
+                    {evMeta.kindLabel}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.eventFilterSub}>
+                {readyPairsCount} pairs
+                {conflictReviewCount > 0 ? ` · ${conflictReviewCount} review` : ""}
+                {` · ${remainingUnpaired.length} solo`}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {visibleCards.map(
+        ({
+          ev,
+          evMeta,
+          manualConsumed,
+          activeManualPairs,
+          readyPairsCount,
+          conflictReviewCount,
+          remainingUnpaired,
+        }) => {
+          const pairRowsCount =
+            ev.suggested_pairs.length + activeManualPairs.length;
+
+          return (
+            <View
+              key={ev.event_key}
+              style={[
+                styles.pairingEventCard,
+                {
+                  borderColor: evMeta.border,
+                  borderLeftWidth: 4,
+                  borderLeftColor: evMeta.accent,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.pairingEventHeader,
+                  {
+                    backgroundColor: evMeta.headerBg,
+                    borderColor: evMeta.border,
+                  },
+                ]}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <Text
+                    style={[styles.pairingEventTitle, { color: evMeta.pillFg }]}
+                  >
+                    {ev.event_label}
+                  </Text>
+                  <View
+                    style={[
+                      styles.kindBadgePill,
+                      {
+                        backgroundColor: evMeta.pillBg,
+                        borderColor: evMeta.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.kindBadgePillText,
+                        { color: evMeta.pillFg },
+                      ]}
+                    >
+                      {evMeta.kindLabel}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.kpiRow}>
+                  <Badge
+                    label={`${readyPairsCount} Pair${
+                      readyPairsCount === 1 ? "" : "s"
+                    } Ready`}
+                    variant={readyPairsCount > 0 ? "green" : "neutral"}
+                  />
+                  {conflictReviewCount > 0 ? (
+                    <Badge
+                      label={`${conflictReviewCount} Review`}
+                      variant="amber"
+                    />
+                  ) : null}
+                  <Badge
+                    label={`${remainingUnpaired.length} Solo in ${ev.event_label}`}
+                    variant={remainingUnpaired.length > 0 ? "blue" : "neutral"}
+                  />
+                </View>
+              </View>
+
+              {pairRowsCount > 0 && Platform.OS === "web" ? (
                 <div
                   style={{
                     overflowX: "auto",
@@ -505,51 +603,84 @@ function DoublesCommentPairingsReview({
                     <thead>
                       <tr
                         style={{
-                          backgroundColor: "#F8FAFC",
-                          borderBottom: "1px solid #CBD5E1",
+                          backgroundColor: "#F1F5F9",
+                          borderBottom: "2px solid #CBD5E1",
                         }}
                       >
-                        <th style={importThStyle}>Player</th>
-                        <th style={importThStyle}>Comment</th>
-                        <th style={{ ...importThStyle, width: 122 }}>Status</th>
-                        <th style={importThStyle}>Reason</th>
-                        <th style={{ ...importThStyle, width: 185 }}>
-                          Pair Manually
+                        <th
+                          style={{
+                            ...importThStyle,
+                            width: 48,
+                            textAlign: "center",
+                          }}
+                        >
+                          Pair
                         </th>
+                        <th style={importThStyle}>Player 1</th>
+                        <th style={importThStyle}>Player 2</th>
+                        <th style={{ ...importThStyle, width: 92 }}>Match</th>
+                        <th style={importThStyle}>Details</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {remainingUnpaired.map((u, idx) => {
-                        const meta = unpairedStatusMeta(u.status);
-                        const others = remainingUnpaired.filter(
-                          (o) => o.row_index !== u.row_index
-                        );
+                      {ev.suggested_pairs.map((sp, sIdx) => {
+                        const isSkipped =
+                          Boolean(skippedRows[sp.row_index_a]) ||
+                          Boolean(skippedRows[sp.row_index_b]);
+                        const conflictsManual =
+                          manualConsumed.has(sp.row_index_a) ||
+                          manualConsumed.has(sp.row_index_b);
+                        const checked =
+                          !isSkipped &&
+                          !conflictsManual &&
+                          Boolean(acceptedPairIds[sp.pair_id]);
+                        const badge = isSkipped
+                          ? { label: "Skipped", bg: "#F1F5F9", fg: "#64748B" }
+                          : conflictsManual
+                          ? { label: "Manual", bg: "#E2E8F0", fg: "#475569" }
+                          : confidenceBadgeStyle(sp.confidence);
                         return (
                           <tr
-                            key={u.row_index}
+                            key={sp.pair_id}
                             style={{
                               backgroundColor:
-                                idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF",
+                                sIdx % 2 === 1 ? "#F8FAFC" : "#FFFFFF",
                               borderBottom: "1px solid #E2E8F0",
+                              opacity: isSkipped || conflictsManual ? 0.5 : 1,
                             }}
                           >
-                            <td
-                              style={{
-                                ...importTdStyle,
-                                fontWeight: 700,
-                                color: "#0F172A",
-                              }}
-                            >
-                              {u.name}
+                            <td style={{ ...importTdStyle, textAlign: "center" }}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={isSkipped || conflictsManual}
+                                onChange={(e) =>
+                                  onToggleAcceptedPair(
+                                    sp.pair_id,
+                                    e.target.checked
+                                  )
+                                }
+                              />
                             </td>
-                            <td
-                              style={{
-                                ...importTdStyle,
-                                fontSize: 11,
-                                color: "#475569",
-                              }}
-                            >
-                              {u.comment || "—"}
+                            <td style={importTdStyle}>
+                              <div style={{ fontWeight: 700, color: "#0F172A" }}>
+                                {displayNameForRow(sp.row_index_a, sp.name_a)}
+                              </div>
+                              {sp.comment_a ? (
+                                <div style={{ fontSize: 11, color: "#64748B" }}>
+                                  “{sp.comment_a}”
+                                </div>
+                              ) : null}
+                            </td>
+                            <td style={importTdStyle}>
+                              <div style={{ fontWeight: 700, color: "#0F172A" }}>
+                                {displayNameForRow(sp.row_index_b, sp.name_b)}
+                              </div>
+                              {sp.comment_b ? (
+                                <div style={{ fontSize: 11, color: "#64748B" }}>
+                                  “{sp.comment_b}”
+                                </div>
+                              ) : null}
                             </td>
                             <td style={importTdStyle}>
                               <span
@@ -559,12 +690,12 @@ function DoublesCommentPairingsReview({
                                   borderRadius: 4,
                                   fontSize: 11,
                                   fontWeight: 800,
-                                  backgroundColor: meta.bg,
-                                  color: meta.fg,
+                                  backgroundColor: badge.bg,
+                                  color: badge.fg,
                                   whiteSpace: "nowrap",
                                 }}
                               >
-                                {meta.label}
+                                {badge.label}
                               </span>
                             </td>
                             <td
@@ -574,49 +705,88 @@ function DoublesCommentPairingsReview({
                                 color: "#475569",
                               }}
                             >
-                              {u.reason}
+                              {sp.reason}
+                            </td>
+                          </tr>
+                        );
+                      })}
+
+                      {activeManualPairs.map((mp, mIdx) => {
+                        const rA = rowByIdx.get(mp.rowIndexA);
+                        const rB = rowByIdx.get(mp.rowIndexB);
+                        const badge = confidenceBadgeStyle("manual");
+                        return (
+                          <tr
+                            key={mp.id}
+                            style={{
+                              backgroundColor:
+                                (ev.suggested_pairs.length + mIdx) % 2 === 1
+                                  ? "#F8FAFC"
+                                  : "#FFFFFF",
+                              borderBottom: "1px solid #E2E8F0",
+                            }}
+                          >
+                            <td style={{ ...importTdStyle, textAlign: "center" }}>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onRemoveManualPair(ev.event_key, mp.id)
+                                }
+                                style={tinyLinkBtnStyle}
+                              >
+                                Unpair
+                              </button>
                             </td>
                             <td style={importTdStyle}>
-                              {others.length > 0 ? (
-                                <select
-                                  value=""
-                                  onChange={(e) => {
-                                    const val = Number(e.target.value);
-                                    if (val) {
-                                      onAddManualPair(
-                                        ev.event_key,
-                                        u.row_index,
-                                        val
-                                      );
-                                    }
-                                  }}
-                                  style={{
-                                    boxSizing: "border-box",
-                                    width: "100%",
-                                    fontSize: 11,
-                                    fontWeight: 700,
-                                    padding: "3px 5px",
-                                    borderRadius: 4,
-                                    border: "1px solid #CBD5E1",
-                                    backgroundColor: "#FFFFFF",
-                                    color: "#0F172A",
-                                  }}
-                                >
-                                  <option value="">Pair with…</option>
-                                  {others.map((o) => (
-                                    <option
-                                      key={o.row_index}
-                                      value={String(o.row_index)}
-                                    >
-                                      {o.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : (
-                                <span style={{ fontSize: 11, color: "#94A3B8" }}>
-                                  Import solo
-                                </span>
-                              )}
+                              <div style={{ fontWeight: 700, color: "#0F172A" }}>
+                                {displayNameForRow(
+                                  mp.rowIndexA,
+                                  rA?.raw_display ?? `#${mp.rowIndexA}`
+                                )}
+                              </div>
+                              {rA?.notes ? (
+                                <div style={{ fontSize: 11, color: "#64748B" }}>
+                                  “{rA.notes}”
+                                </div>
+                              ) : null}
+                            </td>
+                            <td style={importTdStyle}>
+                              <div style={{ fontWeight: 700, color: "#0F172A" }}>
+                                {displayNameForRow(
+                                  mp.rowIndexB,
+                                  rB?.raw_display ?? `#${mp.rowIndexB}`
+                                )}
+                              </div>
+                              {rB?.notes ? (
+                                <div style={{ fontSize: 11, color: "#64748B" }}>
+                                  “{rB.notes}”
+                                </div>
+                              ) : null}
+                            </td>
+                            <td style={importTdStyle}>
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  padding: "2px 7px",
+                                  borderRadius: 4,
+                                  fontSize: 11,
+                                  fontWeight: 800,
+                                  backgroundColor: badge.bg,
+                                  color: badge.fg,
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {badge.label}
+                              </span>
+                            </td>
+                            <td
+                              style={{
+                                ...importTdStyle,
+                                fontSize: 11,
+                                color: "#475569",
+                              }}
+                            >
+                              Paired manually in {ev.event_label} preview
                             </td>
                           </tr>
                         );
@@ -624,11 +794,271 @@ function DoublesCommentPairingsReview({
                     </tbody>
                   </table>
                 </div>
-              </View>
-            ) : null}
-          </View>
-        );
-      })}
+              ) : null}
+
+              {remainingUnpaired.length > 0 && Platform.OS === "web" ? (
+                <View style={styles.unpairedBox}>
+                  <View
+                    style={[
+                      styles.unpairedHeaderBar,
+                      {
+                        backgroundColor: evMeta.headerBg,
+                        borderColor: evMeta.border,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <View
+                        style={[
+                          styles.kindBadgePill,
+                          {
+                            backgroundColor: evMeta.pillBg,
+                            borderColor: evMeta.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.kindBadgePillText,
+                            { color: evMeta.pillFg },
+                          ]}
+                        >
+                          {ev.event_label}
+                        </Text>
+                      </View>
+                      <Text style={styles.unpairedBoxTitle}>
+                        Unpaired / Seeking Partner in {ev.event_label} (
+                        {remainingUnpaired.length})
+                      </Text>
+                    </View>
+                    <Text style={styles.unpairedBoxSub}>
+                      {evMeta.kindLabel} · Pair two players below for{" "}
+                      {ev.event_label}, or import as solo entrants to partner up
+                      later in Draw Builder.
+                    </Text>
+                  </View>
+
+                  <div
+                    style={{
+                      overflowX: "auto",
+                      width: "100%",
+                      border: `1px solid ${evMeta.border}`,
+                      borderRadius: 6,
+                    }}
+                  >
+                    <table style={importTableStyle}>
+                      <thead>
+                        <tr
+                          style={{
+                            backgroundColor: "#F8FAFC",
+                            borderBottom: "1px solid #CBD5E1",
+                          }}
+                        >
+                          <th style={importThStyle}>Player</th>
+                          <th style={{ ...importThStyle, width: 132 }}>
+                            Competition
+                          </th>
+                          <th style={importThStyle}>Comment</th>
+                          <th style={{ ...importThStyle, width: 122 }}>
+                            Status
+                          </th>
+                          <th style={importThStyle}>Reason</th>
+                          <th style={{ ...importThStyle, width: 205 }}>
+                            Pair Manually
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {remainingUnpaired.map((u, idx) => {
+                          const meta = unpairedStatusMeta(u.status);
+                          const isMixed = ev.event_key === "mixed_doubles";
+                          const uGender = genderForRow(u.row_index);
+                          const uChip = genderChipMeta(uGender);
+                          const rawOthers = remainingUnpaired.filter(
+                            (o) => o.row_index !== u.row_index
+                          );
+                          const others = isMixed
+                            ? [...rawOthers].sort((a, b) => {
+                                const ga = genderForRow(a.row_index);
+                                const gb = genderForRow(b.row_index);
+                                const rank = (g: string) => {
+                                  if (uGender && g && g !== uGender) return 0;
+                                  if (!g || !uGender) return 1;
+                                  return 2;
+                                };
+                                return rank(ga) - rank(gb);
+                              })
+                            : rawOthers;
+                          return (
+                            <tr
+                              key={u.row_index}
+                              style={{
+                                backgroundColor:
+                                  idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF",
+                                borderBottom: "1px solid #E2E8F0",
+                              }}
+                            >
+                              <td
+                                style={{
+                                  ...importTdStyle,
+                                  fontWeight: 700,
+                                  color: "#0F172A",
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 6,
+                                    flexWrap: "wrap",
+                                  }}
+                                >
+                                  <span>{u.name}</span>
+                                  {isMixed ? (
+                                    <span
+                                      style={{
+                                        display: "inline-block",
+                                        padding: "1px 5px",
+                                        borderRadius: 4,
+                                        fontSize: 10,
+                                        fontWeight: 800,
+                                        backgroundColor: uChip.bg,
+                                        color: uChip.fg,
+                                      }}
+                                    >
+                                      {uChip.label}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </td>
+                              <td style={importTdStyle}>
+                                <span
+                                  style={{
+                                    display: "inline-block",
+                                    padding: "2px 7px",
+                                    borderRadius: 4,
+                                    fontSize: 11,
+                                    fontWeight: 800,
+                                    backgroundColor: evMeta.pillBg,
+                                    color: evMeta.pillFg,
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {ev.event_label}
+                                </span>
+                              </td>
+                              <td
+                                style={{
+                                  ...importTdStyle,
+                                  fontSize: 11,
+                                  color: "#475569",
+                                }}
+                              >
+                                {u.comment || "—"}
+                              </td>
+                              <td style={importTdStyle}>
+                                <span
+                                  style={{
+                                    display: "inline-block",
+                                    padding: "2px 7px",
+                                    borderRadius: 4,
+                                    fontSize: 11,
+                                    fontWeight: 800,
+                                    backgroundColor: meta.bg,
+                                    color: meta.fg,
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {meta.label}
+                                </span>
+                              </td>
+                              <td
+                                style={{
+                                  ...importTdStyle,
+                                  fontSize: 11,
+                                  color: "#475569",
+                                }}
+                              >
+                                {u.reason}
+                              </td>
+                              <td style={importTdStyle}>
+                                {others.length > 0 ? (
+                                  <select
+                                    value=""
+                                    onChange={(e) => {
+                                      const val = Number(e.target.value);
+                                      if (val) {
+                                        onAddManualPair(
+                                          ev.event_key,
+                                          u.row_index,
+                                          val
+                                        );
+                                      }
+                                    }}
+                                    style={{
+                                      boxSizing: "border-box",
+                                      width: "100%",
+                                      fontSize: 11,
+                                      fontWeight: 700,
+                                      padding: "3px 5px",
+                                      borderRadius: 4,
+                                      border: "1px solid #CBD5E1",
+                                      backgroundColor: "#FFFFFF",
+                                      color: "#0F172A",
+                                    }}
+                                  >
+                                    <option value="">
+                                      {`Pair in ${ev.event_label}…`}
+                                    </option>
+                                    {others.map((o) => {
+                                      const og = isMixed
+                                        ? genderForRow(o.row_index)
+                                        : "";
+                                      const ogSuffix = isMixed
+                                        ? og === "men"
+                                          ? " (M)"
+                                          : og === "women"
+                                          ? " (W)"
+                                          : " (?)"
+                                        : "";
+                                      return (
+                                        <option
+                                          key={o.row_index}
+                                          value={String(o.row_index)}
+                                        >
+                                          {o.name}
+                                          {ogSuffix}
+                                        </option>
+                                      );
+                                    })}
+                                  </select>
+                                ) : (
+                                  <span
+                                    style={{ fontSize: 11, color: "#94A3B8" }}
+                                  >
+                                    Import solo
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </View>
+              ) : null}
+            </View>
+          );
+        }
+      )}
     </View>
   );
 }
@@ -1214,10 +1644,13 @@ export function EntriesImportPanel({
     const files = Array.from(fileList);
     try {
       const texts = await Promise.all(
-        files.map(async (f) => ({
-          name: f.name,
-          text: (await f.text()).replace(/^\uFEFF/, ""),
-        }))
+        files.map(async (f) => {
+          const buf = await f.arrayBuffer();
+          return {
+            name: f.name,
+            text: decodeCsvBytes(buf).replace(/^\uFEFF/, ""),
+          };
+        })
       );
       const firstText = texts[0]?.text ?? "";
       const firstNl = firstText.indexOf("\n");
@@ -1252,39 +1685,82 @@ export function EntriesImportPanel({
 
   const lateEvDef = EVENTS.find((e) => e.key === lateEventKey) ?? EVENTS[0];
 
-  const committedPairsCount = useMemo(() => {
-    if (hasHandicap || !preview?.doubles_pairings?.length) return 0;
-    const consumed = new Set<number>();
-    let cnt = 0;
-    for (const evP of preview.doubles_pairings) {
-      for (const sp of evP.suggested_pairs) {
-        if (
-          acceptedPairIds[sp.pair_id] &&
-          !skippedRows[sp.row_index_a] &&
-          !skippedRows[sp.row_index_b] &&
-          !consumed.has(sp.row_index_a) &&
-          !consumed.has(sp.row_index_b)
-        ) {
-          consumed.add(sp.row_index_a);
-          consumed.add(sp.row_index_b);
-          cnt += 1;
+  const { committedPairsCount, unpairedSolosTotal, unpairedSolosByEvent } =
+    useMemo(() => {
+      if (hasHandicap || !preview?.doubles_pairings?.length) {
+        return {
+          committedPairsCount: 0,
+          unpairedSolosTotal: 0,
+          unpairedSolosByEvent: [] as Array<{
+            eventKey: string;
+            eventLabel: string;
+            count: number;
+          }>,
+        };
+      }
+      const consumed = new Set<number>();
+      let cnt = 0;
+      const soloList: Array<{
+        eventKey: string;
+        eventLabel: string;
+        count: number;
+      }> = [];
+      let soloTotal = 0;
+
+      for (const evP of preview.doubles_pairings) {
+        const evConsumed = new Set<number>();
+        for (const sp of evP.suggested_pairs) {
+          if (
+            acceptedPairIds[sp.pair_id] &&
+            !skippedRows[sp.row_index_a] &&
+            !skippedRows[sp.row_index_b] &&
+            !consumed.has(sp.row_index_a) &&
+            !consumed.has(sp.row_index_b)
+          ) {
+            consumed.add(sp.row_index_a);
+            consumed.add(sp.row_index_b);
+            evConsumed.add(sp.row_index_a);
+            evConsumed.add(sp.row_index_b);
+            cnt += 1;
+          }
+        }
+        for (const mp of manualPreviewPairs[evP.event_key] ?? []) {
+          if (
+            !skippedRows[mp.rowIndexA] &&
+            !skippedRows[mp.rowIndexB] &&
+            !consumed.has(mp.rowIndexA) &&
+            !consumed.has(mp.rowIndexB)
+          ) {
+            consumed.add(mp.rowIndexA);
+            consumed.add(mp.rowIndexB);
+            evConsumed.add(mp.rowIndexA);
+            evConsumed.add(mp.rowIndexB);
+            cnt += 1;
+          }
+        }
+        const evSolos = preview.rows.filter(
+          (r) =>
+            r.event_key === evP.event_key &&
+            !r.already_in_draw &&
+            !skippedRows[r.row_index] &&
+            r.members.length === 1 &&
+            !evConsumed.has(r.row_index)
+        ).length;
+        if (evSolos > 0) {
+          soloTotal += evSolos;
+          soloList.push({
+            eventKey: evP.event_key,
+            eventLabel: evP.event_label,
+            count: evSolos,
+          });
         }
       }
-      for (const mp of manualPreviewPairs[evP.event_key] ?? []) {
-        if (
-          !skippedRows[mp.rowIndexA] &&
-          !skippedRows[mp.rowIndexB] &&
-          !consumed.has(mp.rowIndexA) &&
-          !consumed.has(mp.rowIndexB)
-        ) {
-          consumed.add(mp.rowIndexA);
-          consumed.add(mp.rowIndexB);
-          cnt += 1;
-        }
-      }
-    }
-    return cnt;
-  }, [hasHandicap, preview, acceptedPairIds, manualPreviewPairs, skippedRows]);
+      return {
+        committedPairsCount: cnt,
+        unpairedSolosTotal: soloTotal,
+        unpairedSolosByEvent: soloList,
+      };
+    }, [hasHandicap, preview, acceptedPairIds, manualPreviewPairs, skippedRows]);
 
   const canCommitCsv =
     preview !== null &&
@@ -1999,6 +2475,7 @@ export function EntriesImportPanel({
                   pairings={preview.doubles_pairings}
                   previewRows={preview.rows}
                   rowSelections={rowSelections}
+                  personGenders={personGenders}
                   skippedRows={skippedRows}
                   acceptedPairIds={acceptedPairIds}
                   manualPreviewPairs={manualPreviewPairs}
@@ -2056,10 +2533,19 @@ export function EntriesImportPanel({
                   <Text style={styles.commitHint}>
                     {unresolvedCommitCount > 0
                       ? `${unresolvedCommitCount} included row(s) still need identity resolution.`
-                      : !hasHandicap && committedPairsCount > 0
-                      ? `All included rows resolved (${committedPairsCount} doubles pair${
+                      : !hasHandicap &&
+                        (committedPairsCount > 0 || unpairedSolosTotal > 0)
+                      ? `All included rows resolved — ${committedPairsCount} doubles pair${
                           committedPairsCount === 1 ? "" : "s"
-                        } will be created automatically).`
+                        } ready${
+                          unpairedSolosTotal > 0
+                            ? `; ${unpairedSolosTotal} solo entrant${
+                                unpairedSolosTotal === 1 ? "" : "s"
+                              } awaiting partner (${unpairedSolosByEvent
+                                .map((s) => `${s.count} ${s.eventLabel}`)
+                                .join(", ")})`
+                            : ""
+                        }.`
                       : "All included rows are resolved and ready to commit."}
                   </Text>
                 </View>
@@ -2264,12 +2750,28 @@ export function EntriesImportPanel({
                     .map((ent) => (
                       <View key={ent.id} style={styles.entrantManageRow}>
                         <View style={{ flex: 1, gap: 4 }}>
-                          <Text style={styles.previewRowTitle}>
-                            {ent.display_label}
-                            {hasHandicap && ent.effective_grade
-                              ? ` · Grade ${ent.effective_grade}`
-                              : ""}
-                          </Text>
+                          <View
+                            style={{
+                              flexDirection: "row",
+                              flexWrap: "wrap",
+                              alignItems: "center",
+                              gap: 6,
+                            }}
+                          >
+                            <Text style={styles.previewRowTitle}>
+                              {ent.display_label}
+                              {hasHandicap && ent.effective_grade
+                                ? ` · Grade ${ent.effective_grade}`
+                                : ""}
+                            </Text>
+                            {drawEntrantsQuery.data?.draw.is_doubles &&
+                            !ent.members.some((m) => m.slot === 2) ? (
+                              <Badge
+                                label={`Solo — Needs Partner in ${drawEntrantsQuery.data.draw.name}`}
+                                variant="amber"
+                              />
+                            ) : null}
+                          </View>
                           <View style={styles.pillRow}>
                             {ent.members.map((m) => (
                               <Pressable
@@ -2929,7 +3431,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radii.md,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.surface,
     padding: spacing.sm + 2,
     gap: spacing.sm,
   },
@@ -2939,19 +3441,88 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.sm,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radii.sm,
+    borderWidth: 1,
   },
   pairingEventTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "800",
     color: colors.text,
+  },
+  eventFilterBar: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs + 2,
+  },
+  eventFilterPill: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 2,
+    gap: 2,
+  },
+  eventFilterPillAllActive: {
+    backgroundColor: colors.navy,
+    borderColor: colors.navy,
+  },
+  eventFilterTitle: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  eventFilterTitleAllActive: {
+    color: "#FFFFFF",
+  },
+  eventFilterSub: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.textMuted,
+  },
+  eventFilterSubAllActive: {
+    color: "#CBD5E1",
+  },
+  kindMiniChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  kindMiniChipText: {
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  kindBadgePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+  },
+  kindBadgePillText: {
+    fontSize: 11,
+    fontWeight: "800",
   },
   unpairedBox: {
     gap: 6,
     paddingTop: 4,
   },
+  unpairedHeaderBar: {
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs + 2,
+    gap: 2,
+  },
   unpairedBoxTitle: {
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: "800",
+    color: colors.text,
+  },
+  unpairedBoxSub: {
+    fontSize: 11,
+    fontWeight: "600",
     color: colors.textSecondary,
   },
 });

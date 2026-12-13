@@ -30,7 +30,7 @@ _SEEKING_EXACT = frozenset(
 
 _SEEKING_PHRASE_RE = re.compile(
     r"(?:"
-    r"\bdon'?t have a partner\b|"
+    r"\bdon['\u2019\ufffd]?t have a partner\b|"
     r"\bdo not have a partner\b|"
     r"\bno partner\b|"
     r"\bwithout a partner\b|"
@@ -384,6 +384,92 @@ def _score_candidate(
     return best_score, via_single_token
 
 
+def _display_row_name(r: dict) -> str:
+    return str(r.get("matched_display_name") or r.get("raw_name") or "").strip()
+
+
+def _person_keys(r: dict) -> set[tuple]:
+    keys: set[tuple] = set()
+    if r.get("competitor_id"):
+        keys.add(("c", r["competitor_id"]))
+    if r.get("ladder_player_id"):
+        keys.add(("lp", r["ladder_player_id"]))
+    norm_m = normalize_name(r.get("matched_display_name") or "")
+    norm_r = normalize_name(r.get("raw_name") or "")
+    if norm_m:
+        keys.add(("n", norm_m))
+    if norm_r:
+        keys.add(("n", norm_r))
+    return keys
+
+
+def _same_person_rows(a: dict, b: dict) -> bool:
+    if a["row_index"] == b["row_index"]:
+        return True
+    if a.get("competitor_id") and a.get("competitor_id") == b.get("competitor_id"):
+        return True
+    if a.get("ladder_player_id") and a.get("ladder_player_id") == b.get("ladder_player_id"):
+        return True
+    return False
+
+
+def _resolve_target_in_event(
+    *,
+    source_row: dict,
+    comment: str,
+    candidate_rows: list[dict],
+    profiles_by_row: dict[int, list[_NameProfile]],
+    exclude_person_keys: set[tuple] | None = None,
+) -> tuple[int | None, bool, float]:
+    """
+    Resolve a single comment to an unambiguous target row inside one event.
+    Returns (best_row_index | None, is_ambiguous, best_score).
+    """
+    self_names = tuple(
+        n
+        for n in (
+            source_row.get("raw_name") or "",
+            source_row.get("matched_display_name") or "",
+        )
+        if n
+    )
+    segments = clean_partner_comment_segments(comment, self_names=self_names)
+    comment_ids = extract_member_ids_from_comment(comment)
+    full_norm = normalize_name(_PARENS_RE.sub(" ", _norm_quotes(comment)))
+
+    scored: list[tuple[float, bool, int]] = []
+    for other in candidate_rows:
+        if _same_person_rows(source_row, other):
+            continue
+        if exclude_person_keys and (_person_keys(other) & exclude_person_keys):
+            continue
+        sc, via_single = _score_candidate(
+            comment=comment,
+            comment_ids=comment_ids,
+            segments=segments,
+            full_norm_comment=full_norm,
+            target_row=other,
+            target_profiles=profiles_by_row[other["row_index"]],
+        )
+        if sc >= 0.80:
+            scored.append((sc, via_single, other["row_index"]))
+
+    if not scored:
+        return None, False, 0.0
+
+    scored.sort(key=lambda item: (-item[0], item[2]))
+    best_sc, best_via_single, best_idx = scored[0]
+    second_sc = scored[1][0] if len(scored) > 1 else None
+
+    # Refuse to auto-pick when multiple entrants tie closely, especially for single-token comments
+    if second_sc is not None and (best_sc - second_sc) < 0.05:
+        return None, True, 0.0
+    if best_via_single and len([s for s in scored if s[1]]) > 1:
+        return None, True, 0.0
+
+    return best_idx, False, best_sc
+
+
 def match_doubles_partners_from_comments(
     *,
     event_key: str,
@@ -407,18 +493,6 @@ def match_doubles_partners_from_comments(
     }
     row_by_idx: dict[int, dict] = {r["row_index"]: r for r in rows}
 
-    def _same_person(a: dict, b: dict) -> bool:
-        if a["row_index"] == b["row_index"]:
-            return True
-        if a.get("competitor_id") and a.get("competitor_id") == b.get("competitor_id"):
-            return True
-        if a.get("ladder_player_id") and a.get("ladder_player_id") == b.get("ladder_player_id"):
-            return True
-        return False
-
-    def _display_name(r: dict) -> str:
-        return str(r.get("matched_display_name") or r.get("raw_name") or "").strip()
-
     # Target resolution per row
     target_by_row: dict[int, int | None] = {}
     ambiguous_by_row: set[int] = set()
@@ -435,47 +509,17 @@ def match_doubles_partners_from_comments(
             seeking_by_row.add(idx)
             continue
 
-        self_names = tuple(
-            n for n in (r.get("raw_name") or "", r.get("matched_display_name") or "") if n
+        best_idx, is_ambiguous, _ = _resolve_target_in_event(
+            source_row=r,
+            comment=comment,
+            candidate_rows=rows,
+            profiles_by_row=profiles_by_row,
         )
-        segments = clean_partner_comment_segments(comment, self_names=self_names)
-        comment_ids = extract_member_ids_from_comment(comment)
-        full_norm = normalize_name(_PARENS_RE.sub(" ", _norm_quotes(comment)))
-
-        scored: list[tuple[float, bool, int]] = []
-        for other in rows:
-            if _same_person(r, other):
-                continue
-            sc, via_single = _score_candidate(
-                comment=comment,
-                comment_ids=comment_ids,
-                segments=segments,
-                full_norm_comment=full_norm,
-                target_row=other,
-                target_profiles=profiles_by_row[other["row_index"]],
-            )
-            if sc >= 0.80:
-                scored.append((sc, via_single, other["row_index"]))
-
-        if not scored:
-            target_by_row[idx] = None
-            continue
-
-        scored.sort(key=lambda item: (-item[0], item[2]))
-        best_sc, best_via_single, best_idx = scored[0]
-        second_sc = scored[1][0] if len(scored) > 1 else None
-
-        # Refuse to auto-pick when multiple entrants tie closely, especially for single-token comments
-        if second_sc is not None and (best_sc - second_sc) < 0.05:
+        if is_ambiguous:
             target_by_row[idx] = None
             ambiguous_by_row.add(idx)
-            continue
-        if best_via_single and len([s for s in scored if s[1]]) > 1:
-            target_by_row[idx] = None
-            ambiguous_by_row.add(idx)
-            continue
-
-        target_by_row[idx] = best_idx
+        else:
+            target_by_row[idx] = best_idx
 
     paired_rows: set[int] = set()
     paired_with: dict[int, int] = {}
@@ -492,10 +536,10 @@ def match_doubles_partners_from_comments(
             {
                 "pair_id": f"{event_key}:{idx_a}:{idx_b}",
                 "row_index_a": idx_a,
-                "name_a": _display_name(ra),
+                "name_a": _display_row_name(ra),
                 "comment_a": str(ra.get("comment") or "").strip(),
                 "row_index_b": idx_b,
-                "name_b": _display_name(rb),
+                "name_b": _display_row_name(rb),
                 "comment_b": str(rb.get("comment") or "").strip(),
                 "confidence": confidence,
                 "default_accepted": default_accepted,
@@ -545,7 +589,7 @@ def match_doubles_partners_from_comments(
                 idx_b,
                 confidence="one_way",
                 default_accepted=True,
-                reason=f"{_display_name(r)} named {_display_name(rb)} ({_display_name(rb)} left comment blank)",
+                reason=f"{_display_row_name(r)} named {_display_row_name(rb)} ({_display_row_name(rb)} left comment blank)",
             )
 
     # Pass 3: Soft conflicts (A -> B, unique claimant, B wrote something unmatched/seeking)
@@ -569,8 +613,8 @@ def match_doubles_partners_from_comments(
                 confidence="conflict",
                 default_accepted=False,
                 reason=(
-                    f'{_display_name(r)} named {_display_name(rb)}, '
-                    f'but {_display_name(rb)} wrote "{comment_b}" — confirm to pair'
+                    f'{_display_row_name(r)} named {_display_row_name(rb)}, '
+                    f'but {_display_row_name(rb)} wrote "{comment_b}" — confirm to pair'
                 ),
             )
 
@@ -594,19 +638,19 @@ def match_doubles_partners_from_comments(
 
         if idx in multi_target_receivers:
             claimant_names = ", ".join(
-                _display_name(row_by_idx[s]) for s in multi_target_receivers[idx]
+                _display_row_name(row_by_idx[s]) for s in multi_target_receivers[idx]
             )
             status = "ambiguous"
             reason = f"Named by multiple players ({claimant_names})"
         elif idx in multi_target_sources and tgt is not None:
             status = "ambiguous"
             reason = (
-                f"Multiple players named {_display_name(row_by_idx[tgt])} — "
+                f"Multiple players named {_display_row_name(row_by_idx[tgt])} — "
                 "choose pairing manually"
             )
         elif tgt is not None and tgt in paired_with:
-            tgt_name = _display_name(row_by_idx[tgt])
-            partner_name = _display_name(row_by_idx[paired_with[tgt]])
+            tgt_name = _display_row_name(row_by_idx[tgt])
+            partner_name = _display_row_name(row_by_idx[paired_with[tgt]])
             status = "partner_already_paired"
             reason = f"Named {tgt_name} (already paired with {partner_name})"
         elif idx in seeking_by_row or is_seeking_partner_comment(comment):
@@ -625,7 +669,7 @@ def match_doubles_partners_from_comments(
         unpaired.append(
             {
                 "row_index": idx,
-                "name": _display_name(r),
+                "name": _display_row_name(r),
                 "comment": comment,
                 "status": status,
                 "reason": reason,
@@ -638,3 +682,236 @@ def match_doubles_partners_from_comments(
         "suggested_pairs": suggested_pairs,
         "unpaired": unpaired,
     }
+
+
+def _build_cross_event_context(
+    events: list[tuple[str, str, list[dict]]],
+    precomputed: dict[str, dict] | None = None,
+) -> dict[str, dict]:
+    """Index rows, name profiles, and resolved pairings per doubles event for cross-event explanation."""
+    ctx: dict[str, dict] = {}
+    for ev_key, ev_label, ev_rows in events:
+        if not ev_rows:
+            continue
+        res = (
+            precomputed[ev_key]
+            if precomputed and ev_key in precomputed
+            else match_doubles_partners_from_comments(
+                event_key=ev_key,
+                event_label=ev_label,
+                rows=ev_rows,
+            )
+        )
+        row_by_idx = {r["row_index"]: r for r in ev_rows}
+        profiles_by_row = {r["row_index"]: _build_entrant_profiles(r) for r in ev_rows}
+        paired_by_person_key: dict[tuple, dict] = {}
+        for sp in res["suggested_pairs"]:
+            if sp["confidence"] not in {"mutual", "one_way"}:
+                continue
+            ra = row_by_idx.get(sp["row_index_a"])
+            rb = row_by_idx.get(sp["row_index_b"])
+            if not ra or not rb:
+                continue
+            keys_a = _person_keys(ra)
+            keys_b = _person_keys(rb)
+            for k in keys_a:
+                paired_by_person_key[k] = {
+                    "partner_keys": keys_b,
+                    "partner_name": sp["name_b"],
+                }
+            for k in keys_b:
+                paired_by_person_key[k] = {
+                    "partner_keys": keys_a,
+                    "partner_name": sp["name_a"],
+                }
+        ctx[ev_key] = {
+            "event_key": ev_key,
+            "event_label": ev_label,
+            "rows": ev_rows,
+            "row_by_idx": row_by_idx,
+            "profiles_by_row": profiles_by_row,
+            "paired_by_person_key": paired_by_person_key,
+        }
+    return ctx
+
+
+def _find_comment_match_in_other_events(
+    *,
+    source_row: dict,
+    comment: str,
+    current_event_key: str,
+    context_index: dict[str, dict],
+) -> tuple[str, str, str, bool] | None:
+    """
+    Look for a clear match for `comment` among entrants of OTHER doubles events.
+    Returns (other_event_key, other_event_label, target_name, is_paired_together) or None.
+    """
+    if not comment or is_seeking_partner_comment(comment):
+        return None
+    source_keys = _person_keys(source_row)
+    candidates: list[tuple[int, float, str, str, str, bool]] = []
+    for other_ev_key, other_data in context_index.items():
+        if other_ev_key == current_event_key:
+            continue
+        best_idx, is_ambiguous, best_sc = _resolve_target_in_event(
+            source_row=source_row,
+            comment=comment,
+            candidate_rows=other_data["rows"],
+            profiles_by_row=other_data["profiles_by_row"],
+            exclude_person_keys=source_keys,
+        )
+        if is_ambiguous or best_idx is None:
+            continue
+        matched_row = other_data["row_by_idx"][best_idx]
+        target_name = _display_row_name(matched_row)
+        target_keys = _person_keys(matched_row)
+        paired_by_key = other_data["paired_by_person_key"]
+        is_paired_together = any(
+            k in paired_by_key and bool(paired_by_key[k]["partner_keys"] & target_keys)
+            for k in source_keys
+        )
+        candidates.append(
+            (
+                1 if is_paired_together else 0,
+                best_sc,
+                other_ev_key,
+                other_data["event_label"],
+                target_name,
+                is_paired_together,
+            )
+        )
+    if not candidates:
+        return None
+    candidates.sort(key=lambda c: (-c[0], -c[1], c[2]))
+    _, _, other_ev_key, other_ev_label, target_name, is_paired_together = candidates[0]
+    return other_ev_key, other_ev_label, target_name, is_paired_together
+
+
+def match_all_doubles_events_from_comments(
+    *,
+    active_events: list[tuple[str, str, list[dict]]],
+    context_events: list[tuple[str, str, list[dict]]] | None = None,
+) -> list[dict]:
+    """
+    Run single-event partner matching for each event in `active_events`, then enrich
+    conflicts and unpaired explanations using full `context_events` across all doubles draws
+    and explicit competition labels.
+    """
+    results_in_order: list[dict] = []
+    results_by_key: dict[str, dict] = {}
+    active_rows_by_key: dict[str, dict[int, dict]] = {}
+
+    for ev_key, ev_label, ev_rows in active_events:
+        if not ev_rows:
+            continue
+        res = match_doubles_partners_from_comments(
+            event_key=ev_key,
+            event_label=ev_label,
+            rows=ev_rows,
+        )
+        results_in_order.append(res)
+        results_by_key[ev_key] = res
+        active_rows_by_key[ev_key] = {r["row_index"]: r for r in ev_rows}
+
+    if not results_in_order:
+        return []
+
+    context_index = _build_cross_event_context(
+        context_events if context_events is not None else active_events,
+        precomputed=results_by_key if context_events is None else None,
+    )
+
+    for res in results_in_order:
+        ev_key = res["event_key"]
+        ev_label = res["event_label"]
+        row_by_idx = active_rows_by_key[ev_key]
+
+        for sp in res["suggested_pairs"]:
+            if sp["confidence"] != "conflict":
+                continue
+            row_b = row_by_idx.get(sp["row_index_b"])
+            comment_b = sp["comment_b"]
+            cross = (
+                _find_comment_match_in_other_events(
+                    source_row=row_b,
+                    comment=comment_b,
+                    current_event_key=ev_key,
+                    context_index=context_index,
+                )
+                if row_b and comment_b
+                else None
+            )
+            if cross is not None:
+                _, other_ev_label, _, is_paired_together = cross
+                if is_paired_together:
+                    sp["reason"] = (
+                        f'{sp["name_a"]} named {sp["name_b"]} in {ev_label}. '
+                        f'{sp["name_b"]} wrote "{comment_b}", who is their {other_ev_label} partner '
+                        f'(not entered in {ev_label}) — likely entered under the wrong event; confirm to pair.'
+                    )
+                else:
+                    sp["reason"] = (
+                        f'{sp["name_a"]} named {sp["name_b"]} in {ev_label}. '
+                        f'{sp["name_b"]} wrote "{comment_b}" (entered in {other_ev_label}, '
+                        f'not {ev_label}) — confirm to pair.'
+                    )
+            else:
+                sp["reason"] = (
+                    f'{sp["name_a"]} named {sp["name_b"]} in {ev_label}, '
+                    f'but {sp["name_b"]} wrote "{comment_b}" — confirm to pair'
+                )
+
+        for u in res["unpaired"]:
+            status = u["status"]
+            row_u = row_by_idx.get(u["row_index"])
+            comment = u["comment"]
+            if status == "seeking_partner":
+                u["reason"] = f"Asked to be matched with a partner in {ev_label}"
+            elif status == "no_comment":
+                u["reason"] = f"No partner listed for {ev_label}"
+            elif status == "partner_not_entered" and row_u and comment:
+                cross = _find_comment_match_in_other_events(
+                    source_row=row_u,
+                    comment=comment,
+                    current_event_key=ev_key,
+                    context_index=context_index,
+                )
+                if cross is not None:
+                    _, other_ev_label, target_name, is_paired_together = cross
+                    u["status"] = "partner_in_other_event"
+                    if is_paired_together:
+                        u["reason"] = (
+                            f'Comment "{comment}" matches their {other_ev_label} partner '
+                            f"{target_name} (not entered in {ev_label})"
+                        )
+                    else:
+                        u["reason"] = (
+                            f'Comment "{comment}" matches {target_name} in {other_ev_label} '
+                            f"(not entered in {ev_label})"
+                        )
+            elif status == "partner_already_paired" and row_u and comment:
+                cross = _find_comment_match_in_other_events(
+                    source_row=row_u,
+                    comment=comment,
+                    current_event_key=ev_key,
+                    context_index=context_index,
+                )
+                base_reason = u["reason"]
+                if cross is not None and cross[3]:
+                    _, other_ev_label, target_name, _ = cross
+                    if base_reason.endswith(")"):
+                        u["reason"] = (
+                            f"{base_reason[:-1]} in {ev_label} — "
+                            f"{target_name} is their {other_ev_label} partner)"
+                        )
+                    else:
+                        u["reason"] = (
+                            f"{base_reason} in {ev_label} — "
+                            f"{target_name} is their {other_ev_label} partner"
+                        )
+                elif base_reason.endswith(")"):
+                    u["reason"] = f"{base_reason[:-1]} in {ev_label})"
+                else:
+                    u["reason"] = f"{base_reason} in {ev_label}"
+
+    return results_in_order
