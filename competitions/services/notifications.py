@@ -19,8 +19,9 @@ _LIVE_EDITION_STATUSES = {
 }
 
 _PRIORITY_POTENTIAL_OPPONENT = 1
-_PRIORITY_PLATE_UPDATE = 2
-_PRIORITY_NEXT_OPPONENT = 3
+_PRIORITY_MATCH_RESULT = 2
+_PRIORITY_PLATE_UPDATE = 3
+_PRIORITY_NEXT_OPPONENT = 4
 
 
 def _is_notifiable_edition(edition: CompetitionEdition) -> bool:
@@ -275,7 +276,8 @@ def notify_tournament_match_decided(
     pending_plate_entrant_ids: set[int] | None = None,
 ) -> int:
     """
-    Notify waiting next-round opponents, potential future opponents in sibling
+    Notify match participants (opponent and doubles partner, excluding actor),
+    waiting next-round opponents, potential future opponents in sibling
     subtrees, and affected Plate draw entrants when a tournament match winner
     is newly recorded or changed.
     """
@@ -454,13 +456,44 @@ def notify_tournament_match_decided(
         match_obj, match_obj.winner, loser
     )
     winner_uids = _resolve_user_ids_for_entrants([match_obj.winner])
+    is_winner_change = prev_winner_id is not None
+
+    participant_entrants = [
+        ent
+        for ent in (match_obj.entrant_a, match_obj.entrant_b)
+        if _is_confirmed_entrant(ent)
+    ]
+    participant_uids = _resolve_user_ids_for_entrants(participant_entrants)
+    participant_href = (
+        f"/competitions/{comp_slug}/enter"
+        if edition.status == CompetitionEdition.Status.ACTIVE
+        else draw_href
+    )
+    _queue(
+        participant_uids,
+        _PRIORITY_MATCH_RESULT,
+        {
+            "title": (
+                f"{draw.name} — Result Updated"
+                if is_winner_change
+                else f"{draw.name} — Result Recorded"
+            ),
+            "body": f"{summary_phrase}.",
+            "data": {
+                "href": participant_href,
+                "type": "tournament_match_result",
+                "draw_id": draw.id,
+                "match_id": match_obj.id,
+            },
+        },
+    )
 
     _notify_downstream_from_match(
         target_draw=draw,
         start_match_id=match_obj.id,
         advancing_entrant=match_obj.winner,
         summary_phrase=summary_phrase,
-        is_winner_change=(prev_winner_id is not None),
+        is_winner_change=is_winner_change,
         excluded_uids=winner_uids,
         draw_href=draw_href,
     )

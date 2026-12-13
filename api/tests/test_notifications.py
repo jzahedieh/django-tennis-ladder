@@ -1147,7 +1147,8 @@ class TournamentMatchCompletedNotificationTests(TestCase):
     def test_potential_opponent_confirmed_opponent_deeper_subtree_and_edits(self):
         _, draw, entrants, (qf1, qf2, qf3, qf4, sf1, sf2, final) = self._build_8_bracket(2040)
 
-        # 1. QF1 decided (P1 beats P2) while QF2 (P3 vs P4) is undecided -> P3 & P4 get Potential Opponent
+        # 1. QF1 decided (P1 beats P2) while QF2 (P3 vs P4) is undecided ->
+        #    P1 & P2 get Result Recorded; P3 & P4 get Potential Opponent
         resp1, msgs1 = self._patch_match(
             qf1.id, winner_id=entrants[1].id, raw_score="6-2 6-3"
         )
@@ -1155,23 +1156,41 @@ class TournamentMatchCompletedNotificationTests(TestCase):
         by_tok1 = {m["to"]: m for m in msgs1}
         self.assertEqual(
             set(by_tok1.keys()),
-            {"ExponentPushToken[tm_p3]", "ExponentPushToken[tm_p4]"},
+            {
+                "ExponentPushToken[tm_p1]",
+                "ExponentPushToken[tm_p2]",
+                "ExponentPushToken[tm_p3]",
+                "ExponentPushToken[tm_p4]",
+            },
         )
+        self.assertEqual(by_tok1["ExponentPushToken[tm_p1]"]["title"], "Men's Singles — Result Recorded")
+        self.assertEqual(by_tok1["ExponentPushToken[tm_p2]"]["title"], "Men's Singles — Result Recorded")
+        self.assertEqual(by_tok1["ExponentPushToken[tm_p2]"]["data"]["type"], "tournament_match_result")
+        self.assertEqual(by_tok1["ExponentPushToken[tm_p2]"]["data"]["href"], "/competitions/brookside-cup/enter")
+        self.assertIn("Player1 Test1 beat Player2 Test2 (6-2 6-3) in Quarter-Finals", by_tok1["ExponentPushToken[tm_p2]"]["body"])
         self.assertEqual(by_tok1["ExponentPushToken[tm_p3]"]["title"], "Men's Singles — Potential Opponent")
         self.assertIn("Player1 Test1 beat Player2 Test2 (6-2 6-3) in Quarter-Finals", by_tok1["ExponentPushToken[tm_p3]"]["body"])
         self.assertIn("Semi-Finals", by_tok1["ExponentPushToken[tm_p3]"]["body"])
 
-        # 2. SF1 decided? First let's decide QF2 (P3 beats P4) -> P1 (already waiting in SF1) gets Next Opponent Ready
+        # 2. Decide QF2 (P3 beats P4) -> P1 (already waiting in SF1) gets Next Opponent Ready,
+        #    and P3 & P4 get Result Recorded
         resp2, msgs2 = self._patch_match(
             qf2.id, winner_id=entrants[3].id, raw_score="7-5 6-4"
         )
         self.assertEqual(resp2.status_code, 200)
+        by_tok2 = {m["to"]: m for m in msgs2}
         self.assertEqual(
-            {m["to"] for m in msgs2},
-            {"ExponentPushToken[tm_p1]"},
+            set(by_tok2.keys()),
+            {
+                "ExponentPushToken[tm_p1]",
+                "ExponentPushToken[tm_p3]",
+                "ExponentPushToken[tm_p4]",
+            },
         )
-        self.assertEqual(msgs2[0]["title"], "Men's Singles — Next Opponent Ready")
-        self.assertIn("will play you in Semi-Finals", msgs2[0]["body"])
+        self.assertEqual(by_tok2["ExponentPushToken[tm_p1]"]["title"], "Men's Singles — Next Opponent Ready")
+        self.assertIn("will play you in Semi-Finals", by_tok2["ExponentPushToken[tm_p1]"]["body"])
+        self.assertEqual(by_tok2["ExponentPushToken[tm_p3]"]["title"], "Men's Singles — Result Recorded")
+        self.assertEqual(by_tok2["ExponentPushToken[tm_p4]"]["title"], "Men's Singles — Result Recorded")
 
         # 3. Editing QF2 score typo WITHOUT changing winner -> no duplicate notification
         _, msgs_typo = self._patch_match(
@@ -1179,16 +1198,25 @@ class TournamentMatchCompletedNotificationTests(TestCase):
         )
         self.assertEqual(msgs_typo, [])
 
-        # 4. Changing QF2 winner to P4 -> P1 gets Next Opponent Updated
+        # 4. Changing QF2 winner to P4 -> P1 gets Next Opponent Updated, P3 & P4 get Result Updated
         _, msgs_flip = self._patch_match(
             qf2.id, winner_id=entrants[4].id, raw_score="6-4 6-4"
         )
-        self.assertEqual({m["to"] for m in msgs_flip}, {"ExponentPushToken[tm_p1]"})
-        self.assertEqual(msgs_flip[0]["title"], "Men's Singles — Next Opponent Updated")
+        by_tok_flip = {m["to"]: m for m in msgs_flip}
+        self.assertEqual(
+            set(by_tok_flip.keys()),
+            {
+                "ExponentPushToken[tm_p1]",
+                "ExponentPushToken[tm_p3]",
+                "ExponentPushToken[tm_p4]",
+            },
+        )
+        self.assertEqual(by_tok_flip["ExponentPushToken[tm_p1]"]["title"], "Men's Singles — Next Opponent Updated")
+        self.assertEqual(by_tok_flip["ExponentPushToken[tm_p3]"]["title"], "Men's Singles — Result Updated")
+        self.assertEqual(by_tok_flip["ExponentPushToken[tm_p4]"]["title"], "Men's Singles — Result Updated")
 
-        # 5. Now decide SF1 (P1 beats P4) while QF3 (P5 vs P6) and QF4 (P7 vs P8) are undecided,
-        # OR first decide QF3 (P5 beats P6) quietly, then test deeper undecided subtree when SF1 finishes!
-        # Wait: if QF3 finishes first, P7 & P8 get Potential Opponent in SF2. Let's check deeper subtree from SF1!
+        # 5. Decide QF3 quietly, then finish SF1 (P1 beats P4) -> P1 & P4 get Result Recorded,
+        #    while alive entrants in SF2 subtree (P5, P7, P8) get Potential Opponent
         qf3.winner = entrants[5]
         qf3.outcome_type = TournamentMatch.OutcomeType.COMPLETED
         qf3.save()
@@ -1198,32 +1226,53 @@ class TournamentMatchCompletedNotificationTests(TestCase):
         _, msgs_sf1 = self._patch_match(
             sf1.id, winner_id=entrants[1].id, raw_score="6-1 6-2"
         )
+        by_tok_sf1 = {m["to"]: m for m in msgs_sf1}
         # In SF2 subtree: P5 is alive (won QF3), P6 is ELIMINATED, P7 & P8 are alive in QF4
         self.assertEqual(
-            {m["to"] for m in msgs_sf1},
+            set(by_tok_sf1.keys()),
             {
+                "ExponentPushToken[tm_p1]",
+                "ExponentPushToken[tm_p4]",
                 "ExponentPushToken[tm_p5]",
                 "ExponentPushToken[tm_p7]",
                 "ExponentPushToken[tm_p8]",
             },
         )
-        self.assertEqual(msgs_sf1[0]["title"], "Men's Singles — Potential Opponent")
-        self.assertIn("potential opponent in Final", msgs_sf1[0]["body"])
+        self.assertEqual(by_tok_sf1["ExponentPushToken[tm_p1]"]["title"], "Men's Singles — Result Recorded")
+        self.assertEqual(by_tok_sf1["ExponentPushToken[tm_p4]"]["title"], "Men's Singles — Result Recorded")
+        self.assertEqual(by_tok_sf1["ExponentPushToken[tm_p5]"]["title"], "Men's Singles — Potential Opponent")
+        self.assertIn("potential opponent in Final", by_tok_sf1["ExponentPushToken[tm_p5]"]["body"])
 
         # 6. Complete QF4 -> P5 gets Next Opponent Ready in SF2
         self._patch_match(qf4.id, winner_id=entrants[7].id, raw_score="6-3 6-3")
-        # Complete SF2 -> P1 (waiting in Final) gets Next Opponent Ready
+        # Complete SF2 -> P1 (waiting in Final) gets Next Opponent Ready; P5 & P7 get Result Recorded
         _, msgs_sf2 = self._patch_match(
             sf2.id, winner_id=entrants[5].id, raw_score="6-4 6-4"
         )
-        self.assertEqual({m["to"] for m in msgs_sf2}, {"ExponentPushToken[tm_p1]"})
-        self.assertIn("will play you in Final", msgs_sf2[0]["body"])
+        by_tok_sf2 = {m["to"]: m for m in msgs_sf2}
+        self.assertEqual(
+            set(by_tok_sf2.keys()),
+            {
+                "ExponentPushToken[tm_p1]",
+                "ExponentPushToken[tm_p5]",
+                "ExponentPushToken[tm_p7]",
+            },
+        )
+        self.assertIn("will play you in Final", by_tok_sf2["ExponentPushToken[tm_p1]"]["body"])
+        self.assertEqual(by_tok_sf2["ExponentPushToken[tm_p5]"]["title"], "Men's Singles — Result Recorded")
+        self.assertEqual(by_tok_sf2["ExponentPushToken[tm_p7]"]["title"], "Men's Singles — Result Recorded")
 
-        # 7. Final match decided -> no next opponent notifications
+        # 7. Final match decided -> both finalists get Result Recorded (no downstream opponents)
         _, msgs_final = self._patch_match(
             final.id, winner_id=entrants[1].id, raw_score="6-2 6-2"
         )
-        self.assertEqual(msgs_final, [])
+        by_tok_final = {m["to"]: m for m in msgs_final}
+        self.assertEqual(
+            set(by_tok_final.keys()),
+            {"ExponentPushToken[tm_p1]", "ExponentPushToken[tm_p5]"},
+        )
+        self.assertEqual(by_tok_final["ExponentPushToken[tm_p1]"]["title"], "Men's Singles — Result Recorded")
+        self.assertEqual(by_tok_final["ExponentPushToken[tm_p5]"]["title"], "Men's Singles — Result Recorded")
 
     def test_doubles_match_notifies_both_waiting_partners(self):
         ed = CompetitionEdition.objects.create(
@@ -1252,17 +1301,28 @@ class TournamentMatchCompletedNotificationTests(TestCase):
             draw=draw, round=r1, position_in_round=1, source_key="r1-m1",
             entrant_a=pair_a, entrant_b=pair_b,
         )
-        final = TournamentMatch.objects.create(
+        TournamentMatch.objects.create(
             draw=draw, round=r2, position_in_round=1, source_key="r2-m1",
             source_match_a=sf, entrant_b=pair_c,
         )
 
         _, msgs = self._patch_match(sf.id, winner_id=pair_a.id, raw_score="6-3 6-4")
+        by_tok = {m["to"]: m for m in msgs}
         self.assertEqual(
-            {m["to"] for m in msgs},
-            {"ExponentPushToken[tm_p5]", "ExponentPushToken[tm_p6]"},
+            set(by_tok.keys()),
+            {
+                "ExponentPushToken[tm_p1]",
+                "ExponentPushToken[tm_p2]",
+                "ExponentPushToken[tm_p3]",
+                "ExponentPushToken[tm_p4]",
+                "ExponentPushToken[tm_p5]",
+                "ExponentPushToken[tm_p6]",
+            },
         )
-        self.assertIn("Next Opponent Ready", msgs[0]["title"])
+        for p_idx in range(1, 5):
+            self.assertEqual(by_tok[f"ExponentPushToken[tm_p{p_idx}]"]["title"], "Men's Doubles — Result Recorded")
+        self.assertIn("Next Opponent Ready", by_tok["ExponentPushToken[tm_p5]"]["title"])
+        self.assertIn("Next Opponent Ready", by_tok["ExponentPushToken[tm_p6]"]["title"])
 
     def test_draft_or_completed_edition_sends_no_match_notifications(self):
         _, _, entrants, (qf1, *_) = self._build_8_bracket(
@@ -1293,9 +1353,22 @@ class TournamentMatchCompletedNotificationTests(TestCase):
         _, msgs = self._run_and_capture(
             lambda: withdraw_or_delete_entrant(entrants[2], mode="bye_walkover")
         )
-        self.assertEqual({m["to"] for m in msgs}, {"ExponentPushToken[tm_p3]"})
-        self.assertIn("walkover", msgs[0]["body"])
-        self.assertIn("Semi-Finals", msgs[0]["body"])
+        by_tok = {m["to"]: m for m in msgs}
+        self.assertEqual(
+            set(by_tok.keys()),
+            {
+                "ExponentPushToken[tm_p1]",
+                "ExponentPushToken[tm_p2]",
+                "ExponentPushToken[tm_p3]",
+            },
+        )
+        self.assertEqual(by_tok["ExponentPushToken[tm_p1]"]["title"], "Men's Singles — Result Recorded")
+        self.assertIn("walkover", by_tok["ExponentPushToken[tm_p1]"]["body"])
+        self.assertEqual(by_tok["ExponentPushToken[tm_p2]"]["title"], "Men's Singles — Result Recorded")
+        self.assertIn("walkover", by_tok["ExponentPushToken[tm_p2]"]["body"])
+        self.assertEqual(by_tok["ExponentPushToken[tm_p3]"]["title"], "Men's Singles — Next Opponent Ready")
+        self.assertIn("walkover", by_tok["ExponentPushToken[tm_p3]"]["body"])
+        self.assertIn("Semi-Finals", by_tok["ExponentPushToken[tm_p3]"]["body"])
 
     def test_plate_feeder_resolution_notifications(self):
         ed = CompetitionEdition.objects.create(
@@ -1356,7 +1429,7 @@ class TournamentMatchCompletedNotificationTests(TestCase):
 
         pr1 = Round.objects.create(draw=plate_draw, round_number=1, name="Quarter-Finals")
         pr2 = Round.objects.create(draw=plate_draw, round_number=2, name="Semi-Finals")
-        pm1 = TournamentMatch.objects.create(
+        TournamentMatch.objects.create(
             draw=plate_draw, round=pr1, position_in_round=1, source_key="r1-m1",
             entrant_a=p_ent5, entrant_b=p_cond_either,
         )
@@ -1369,29 +1442,259 @@ class TournamentMatchCompletedNotificationTests(TestCase):
             source_match_a=pm2, entrant_b=p_ent7,
         )
 
-        # Case A: P1 beats P2 in m_r1 -> P2 enters Plate vs waiting P5
+        # Case A: P1 beats P2 in m_r1 -> P1 gets Result Recorded; P2 gets higher-priority Plate Match Set vs waiting P5
         _, msgs_a = self._patch_match(
             m_r1.id, winner_id=m_ents[1].id, raw_score="6-3 6-4"
         )
         by_tok_a = {m["to"]: m for m in msgs_a}
         self.assertEqual(
             set(by_tok_a.keys()),
-            {"ExponentPushToken[tm_p2]", "ExponentPushToken[tm_p5]"},
+            {
+                "ExponentPushToken[tm_p1]",
+                "ExponentPushToken[tm_p2]",
+                "ExponentPushToken[tm_p5]",
+            },
         )
+        self.assertEqual(by_tok_a["ExponentPushToken[tm_p1]"]["title"], "Men's Singles — Result Recorded")
         self.assertEqual(by_tok_a["ExponentPushToken[tm_p5]"]["title"], "Men's Singles Plate — Next Opponent Ready")
         self.assertEqual(by_tok_a["ExponentPushToken[tm_p2]"]["title"], "Men's Singles Plate — Match Set")
         self.assertIn("Player5 Test5", by_tok_a["ExponentPushToken[tm_p2]"]["body"])
 
-        # Case B: P3 WINS m_r2 -> conditional Plate slot becomes BYE -> P6 gets BYE & P7 gets Next Opponent Ready
+        # Case B: P3 WINS m_r2 -> P3 & P4 get Result Recorded; conditional Plate slot becomes BYE -> P6 gets BYE & P7 gets Next Opponent Ready
         _, msgs_b = self._patch_match(
             m_r2.id, winner_id=m_ents[3].id, raw_score="6-2 6-1"
         )
         by_tok_b = {m["to"]: m for m in msgs_b}
         self.assertEqual(
             set(by_tok_b.keys()),
-            {"ExponentPushToken[tm_p6]", "ExponentPushToken[tm_p7]"},
+            {
+                "ExponentPushToken[tm_p3]",
+                "ExponentPushToken[tm_p4]",
+                "ExponentPushToken[tm_p6]",
+                "ExponentPushToken[tm_p7]",
+            },
         )
+        self.assertEqual(by_tok_b["ExponentPushToken[tm_p3]"]["title"], "Men's Singles — Result Recorded")
+        self.assertEqual(by_tok_b["ExponentPushToken[tm_p4]"]["title"], "Men's Singles — Result Recorded")
         self.assertEqual(by_tok_b["ExponentPushToken[tm_p6]"]["title"], "Men's Singles Plate — Bye to Semi-Finals")
         self.assertIn("Player7 Test7", by_tok_b["ExponentPushToken[tm_p6]"]["body"])
         self.assertEqual(by_tok_b["ExponentPushToken[tm_p7]"]["title"], "Men's Singles Plate — Next Opponent Ready")
         self.assertIn("advanced by Quarter-Finals bye", by_tok_b["ExponentPushToken[tm_p7]"]["body"])
+
+    def test_player_result_submission_notifies_opponent_excludes_actor_and_guards_edits(self):
+        _, _, _, (qf1, *_) = self._build_8_bracket(2046)
+
+        resp, msgs = self._run_and_capture(
+            lambda: self.client.post(
+                f"/v1/competitions/brookside-cup/results/entry/{qf1.id}/",
+                data=json.dumps(
+                    {
+                        "outcome": "won",
+                        "sets": [
+                            {"my_games": 6, "opp_games": 4},
+                            {"my_games": 6, "opp_games": 3},
+                        ],
+                    }
+                ),
+                content_type="application/json",
+                **_auth_header(self.users[1]),
+            )
+        )
+        self.assertEqual(resp.status_code, 200)
+        by_tok = {m["to"]: m for m in msgs}
+        # Actor (P1) must NOT be notified; P2 gets Result Recorded; P3 & P4 get Potential Opponent
+        self.assertEqual(
+            set(by_tok.keys()),
+            {
+                "ExponentPushToken[tm_p2]",
+                "ExponentPushToken[tm_p3]",
+                "ExponentPushToken[tm_p4]",
+            },
+        )
+        opp_msg = by_tok["ExponentPushToken[tm_p2]"]
+        self.assertEqual(opp_msg["title"], "Men's Singles — Result Recorded")
+        self.assertEqual(opp_msg["data"]["type"], "tournament_match_result")
+        self.assertEqual(opp_msg["data"]["href"], "/competitions/brookside-cup/enter")
+        self.assertIn("Player1 Test1 beat Player2 Test2 (6-4 6-3)", opp_msg["body"])
+        self.assertEqual(by_tok["ExponentPushToken[tm_p3]"]["title"], "Men's Singles — Potential Opponent")
+        self.assertEqual(by_tok["ExponentPushToken[tm_p4]"]["title"], "Men's Singles — Potential Opponent")
+
+        # Follow-up player edit must NOT send duplicate notifications
+        edit_resp, edit_msgs = self._run_and_capture(
+            lambda: self.client.put(
+                f"/v1/competitions/brookside-cup/results/entry/{qf1.id}/",
+                data=json.dumps(
+                    {
+                        "outcome": "lost",
+                        "sets": [
+                            {"my_games": 4, "opp_games": 6},
+                            {"my_games": 3, "opp_games": 6},
+                        ],
+                    }
+                ),
+                content_type="application/json",
+                **_auth_header(self.users[1]),
+            )
+        )
+        self.assertEqual(edit_resp.status_code, 200)
+        self.assertEqual(edit_msgs, [])
+
+        # Deleting and re-submitting must still honor result_notified_at (0 notifications)
+        del_resp, del_msgs = self._run_and_capture(
+            lambda: self.client.delete(
+                f"/v1/competitions/brookside-cup/results/entry/{qf1.id}/",
+                **_auth_header(self.users[1]),
+            )
+        )
+        self.assertEqual(del_resp.status_code, 200)
+        self.assertEqual(del_msgs, [])
+
+        resub_resp, resub_msgs = self._run_and_capture(
+            lambda: self.client.post(
+                f"/v1/competitions/brookside-cup/results/entry/{qf1.id}/",
+                data=json.dumps(
+                    {
+                        "outcome": "won",
+                        "sets": [
+                            {"my_games": 6, "opp_games": 2},
+                            {"my_games": 6, "opp_games": 2},
+                        ],
+                    }
+                ),
+                content_type="application/json",
+                **_auth_header(self.users[1]),
+            )
+        )
+        self.assertEqual(resub_resp.status_code, 200)
+        self.assertEqual(resub_msgs, [])
+
+    def test_doubles_player_submission_notifies_partner_and_opponents_not_actor(self):
+        ed = CompetitionEdition.objects.create(
+            competition=self.comp,
+            year=2047,
+            slug="2047",
+            name="Brookside 2047",
+            status=CompetitionEdition.Status.ACTIVE,
+            is_public=True,
+        )
+        draw = Draw.objects.create(
+            edition=ed,
+            name="Men's Doubles",
+            slug="mens-doubles",
+            gender_category=Draw.GenderCategory.MEN,
+            is_doubles=True,
+            published_notified_at=timezone.now(),
+        )
+        pair_a = _create_doubles_entrant(draw, self.comps[1], self.comps[2])
+        pair_b = _create_doubles_entrant(draw, self.comps[3], self.comps[4])
+        pair_c = _create_doubles_entrant(draw, self.comps[5], self.comps[6])
+        r1 = Round.objects.create(draw=draw, round_number=1, name="Semi-Finals")
+        r2 = Round.objects.create(draw=draw, round_number=2, name="Final")
+
+        sf = TournamentMatch.objects.create(
+            draw=draw, round=r1, position_in_round=1, source_key="r1-m1",
+            entrant_a=pair_a, entrant_b=pair_b,
+        )
+        TournamentMatch.objects.create(
+            draw=draw, round=r2, position_in_round=1, source_key="r2-m1",
+            source_match_a=sf, entrant_b=pair_c,
+        )
+
+        # P1 (paired with P2) submits Semi-Final win over P3 & P4
+        resp, msgs = self._run_and_capture(
+            lambda: self.client.post(
+                f"/v1/competitions/brookside-cup/results/entry/{sf.id}/",
+                data=json.dumps(
+                    {
+                        "outcome": "won",
+                        "sets": [
+                            {"my_games": 6, "opp_games": 4},
+                            {"my_games": 6, "opp_games": 3},
+                        ],
+                    }
+                ),
+                content_type="application/json",
+                **_auth_header(self.users[1]),
+            )
+        )
+        self.assertEqual(resp.status_code, 200)
+        by_tok = {m["to"]: m for m in msgs}
+        # P1 (actor) excluded; P2 (partner) & P3, P4 (opponents) get Result Recorded; P5 & P6 get Next Opponent Ready
+        self.assertEqual(
+            set(by_tok.keys()),
+            {
+                "ExponentPushToken[tm_p2]",
+                "ExponentPushToken[tm_p3]",
+                "ExponentPushToken[tm_p4]",
+                "ExponentPushToken[tm_p5]",
+                "ExponentPushToken[tm_p6]",
+            },
+        )
+        for p_idx in (2, 3, 4):
+            msg = by_tok[f"ExponentPushToken[tm_p{p_idx}]"]
+            self.assertEqual(msg["title"], "Men's Doubles — Result Recorded")
+            self.assertEqual(msg["data"]["type"], "tournament_match_result")
+            self.assertEqual(msg["data"]["href"], "/competitions/brookside-cup/enter")
+            self.assertIn("6-4 6-3", msg["body"])
+        self.assertEqual(by_tok["ExponentPushToken[tm_p5]"]["title"], "Men's Doubles — Next Opponent Ready")
+        self.assertEqual(by_tok["ExponentPushToken[tm_p6]"]["title"], "Men's Doubles — Next Opponent Ready")
+
+    def test_organiser_result_stamps_result_notified_at_preventing_player_duplicate(self):
+        # Draft edition organiser update must NOT stamp result_notified_at
+        _, _, entrants_draft, (qf_draft, *_) = self._build_8_bracket(
+            2048, status=CompetitionEdition.Status.ACTIVE, is_public=False
+        )
+        draft_resp, draft_msgs = self._patch_match(
+            qf_draft.id, winner_id=entrants_draft[1].id, raw_score="6-0 6-0"
+        )
+        self.assertEqual(draft_resp.status_code, 200)
+        self.assertEqual(draft_msgs, [])
+        qf_draft.refresh_from_db()
+        self.assertIsNone(qf_draft.result_notified_at)
+
+        # Live public edition organiser update stamps result_notified_at and notifies
+        _, _, entrants, (qf1, *_) = self._build_8_bracket(2049)
+        org_resp, org_msgs = self._patch_match(
+            qf1.id, winner_id=entrants[1].id, raw_score="6-4 6-4"
+        )
+        self.assertEqual(org_resp.status_code, 200)
+        self.assertEqual(
+            {m["to"] for m in org_msgs},
+            {
+                "ExponentPushToken[tm_p1]",
+                "ExponentPushToken[tm_p2]",
+                "ExponentPushToken[tm_p3]",
+                "ExponentPushToken[tm_p4]",
+            },
+        )
+        qf1.refresh_from_db()
+        self.assertIsNotNone(qf1.result_notified_at)
+
+        # Player deletes and re-submits QF1 -> result_notified_at prevents duplicate notifications
+        del_resp, del_msgs = self._run_and_capture(
+            lambda: self.client.delete(
+                f"/v1/competitions/brookside-cup/results/entry/{qf1.id}/",
+                **_auth_header(self.users[1]),
+            )
+        )
+        self.assertEqual(del_resp.status_code, 200)
+        self.assertEqual(del_msgs, [])
+
+        resub_resp, resub_msgs = self._run_and_capture(
+            lambda: self.client.post(
+                f"/v1/competitions/brookside-cup/results/entry/{qf1.id}/",
+                data=json.dumps(
+                    {
+                        "outcome": "won",
+                        "sets": [
+                            {"my_games": 6, "opp_games": 4},
+                            {"my_games": 6, "opp_games": 4},
+                        ],
+                    }
+                ),
+                content_type="application/json",
+                **_auth_header(self.users[1]),
+            )
+        )
+        self.assertEqual(resub_resp.status_code, 200)
+        self.assertEqual(resub_msgs, [])

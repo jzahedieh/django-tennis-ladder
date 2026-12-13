@@ -1604,6 +1604,19 @@ def update_organiser_match(request, match_id: int, body: OrganiserMatchUpdateIn)
     if snap is not None:
         match_obj.handicap_snapshot_json = snap
 
+    if (
+        match_obj.winner_id is not None
+        and match_obj.outcome_type != TournamentMatch.OutcomeType.BYE
+        and match_obj.result_notified_at is None
+        and match_obj.draw.edition.is_public
+        and match_obj.draw.edition.status
+        in {
+            CompetitionEdition.Status.UPCOMING,
+            CompetitionEdition.Status.ACTIVE,
+        }
+    ):
+        match_obj.result_notified_at = timezone.now()
+
     with transaction.atomic():
         match_obj.save()
         propagated_ids = (
