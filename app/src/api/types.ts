@@ -152,6 +152,17 @@ export type OrganiserPlatePreviewOut = ApiSchema<"OrganiserPlatePreviewOut">;
 export type OrganiserGeneratePlateIn = ApiSchema<"OrganiserGeneratePlateIn">;
 export type OrganiserGeneratePlateOut = ApiSchema<"OrganiserGeneratePlateOut">;
 
+export type PlayerSetScoreOut = ApiSchema<"PlayerSetScoreOut">;
+export type PlayerSetScoreIn = ApiSchema<"PlayerSetScoreIn">;
+export type CompetitionPlayableMatchOut = ApiSchema<"CompetitionPlayableMatchOut">;
+export type CompetitionDrawStatusOut = ApiSchema<"CompetitionDrawStatusOut">;
+export type CompetitionEnteredMatchOut = ApiSchema<"CompetitionEnteredMatchOut">;
+export type CompetitionResultEntryOut = ApiSchema<"CompetitionResultEntryOut">;
+export type CompetitionPlayerMatchSubmitIn = ApiSchema<"CompetitionPlayerMatchSubmitIn">;
+export type CompetitionMatchMutationOut = ApiSchema<"CompetitionMatchMutationOut">;
+export type CompetitionPlateOptOutIn = ApiSchema<"CompetitionPlateOptOutIn">;
+export type CompetitionPlateOptOutOut = ApiSchema<"CompetitionPlateOptOutOut">;
+
 export interface FormulaPointsRow {
   higher_serving: HandicapPointsSideOut;
   lower_serving: HandicapPointsSideOut;

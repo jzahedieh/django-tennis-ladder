@@ -628,6 +628,10 @@ class DrawEntrant(models.Model):
         related_name="conditional_plate_slots",
         help_text="If set, only this Main-draw entrant enters the Plate if they lose feeder_match; if they win, this slot resolves to a BYE.",
     )
+    plate_opt_out = models.BooleanField(
+        default=False,
+        help_text="Entrant opted out of the Plate draw (e.g. injured or unavailable).",
+    )
 
     class Meta:
         ordering = ["draw_id", "seed", "id"]
@@ -794,6 +798,18 @@ class TournamentMatch(models.Model):
     handicap_snapshot_json = models.JSONField(null=True, blank=True)
     played_at = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True, default="")
+    entered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="entered_tournament_matches",
+    )
+    result_notified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Timestamp when player-submitted result notifications were first sent for this match.",
+    )
 
     class Meta:
         ordering = ["draw_id", "round__round_number", "position_in_round"]

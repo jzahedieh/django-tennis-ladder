@@ -44,6 +44,11 @@ from competitions.schemas import (
     AdminImportResultOut,
     AdminSchemaOut,
     CompetitionEditionSummaryOut,
+    CompetitionMatchMutationOut,
+    CompetitionPlateOptOutIn,
+    CompetitionPlateOptOutOut,
+    CompetitionPlayerMatchSubmitIn,
+    CompetitionResultEntryOut,
     CompetitionsListOut,
     CompetitionStatsOut,
     CompetitorProfileOut,
@@ -65,6 +70,7 @@ from competitions.services.identities import (
 )
 from competitions.services.notifications import notify_draws_published
 from competitions.services.profiles import build_competitor_profile_for_request
+from competitions.services.result_entry import CompetitionResultService
 from competitions.services.stats import CompetitionStatsService
 
 router = Router(auth=OptionalJWTAuth())
@@ -372,6 +378,83 @@ def competition_stats(
         draw_scope=draw_scope,
         event=event,
         authenticated=authenticated,
+    )
+
+
+@router.get(
+    "/{slug}/results/entry/",
+    response=CompetitionResultEntryOut,
+    auth=JWTAuth(),
+)
+def competition_result_entry_context(request, slug: str):
+    return CompetitionResultService.get_entry_context(request.auth, slug)
+
+
+@router.post(
+    "/{slug}/results/entry/{match_id}/",
+    response=CompetitionMatchMutationOut,
+    auth=JWTAuth(),
+)
+def submit_competition_result(
+    request,
+    slug: str,
+    match_id: int,
+    body: CompetitionPlayerMatchSubmitIn,
+):
+    return CompetitionResultService.submit_or_edit_result(
+        request.auth,
+        slug,
+        match_id,
+        body,
+        is_edit=False,
+    )
+
+
+@router.put(
+    "/{slug}/results/entry/{match_id}/",
+    response=CompetitionMatchMutationOut,
+    auth=JWTAuth(),
+)
+def edit_competition_result(
+    request,
+    slug: str,
+    match_id: int,
+    body: CompetitionPlayerMatchSubmitIn,
+):
+    return CompetitionResultService.submit_or_edit_result(
+        request.auth,
+        slug,
+        match_id,
+        body,
+        is_edit=True,
+    )
+
+
+@router.delete(
+    "/{slug}/results/entry/{match_id}/",
+    response=CompetitionMatchMutationOut,
+    auth=JWTAuth(),
+)
+def delete_competition_result(request, slug: str, match_id: int):
+    return CompetitionResultService.delete_result(request.auth, slug, match_id)
+
+
+@router.post(
+    "/{slug}/results/plate-opt-out/{entrant_id}/",
+    response=CompetitionPlateOptOutOut,
+    auth=JWTAuth(),
+)
+def set_competition_plate_opt_out(
+    request,
+    slug: str,
+    entrant_id: int,
+    body: CompetitionPlateOptOutIn,
+):
+    return CompetitionResultService.set_plate_opt_out(
+        request.auth,
+        slug,
+        entrant_id,
+        body.opt_out,
     )
 
 

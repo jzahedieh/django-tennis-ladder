@@ -198,7 +198,8 @@ def preview_plate_candidates(main_draw: Draw) -> dict:
                     "effective_grade": loser.effective_grade or "",
                     "main_outcome_type": m.outcome_type,
                     "detail": f"Lost {m.round.name} vs {winner_lbl}{suffix}",
-                    "default_included": True,
+                    "plate_opt_out": bool(loser.plate_opt_out),
+                    "default_included": not bool(loser.plate_opt_out),
                 }
             )
         else:
@@ -215,6 +216,7 @@ def preview_plate_candidates(main_draw: Draw) -> dict:
                     "effective_grade": "",
                     "main_outcome_type": m.outcome_type,
                     "detail": f"Loser of {m.round.name}: {a_lbl} vs {b_lbl}",
+                    "plate_opt_out": False,
                     "default_included": True,
                 }
             )
@@ -279,7 +281,8 @@ def preview_plate_candidates(main_draw: Draw) -> dict:
                         "effective_grade": loser.effective_grade or "",
                         "main_outcome_type": m2.outcome_type,
                         "detail": f"Lost {m2.round.name} vs {format_entrant_label(winner_ent, authenticated=True)} (both R1 BYE){suffix}",
-                        "default_included": True,
+                        "plate_opt_out": bool(loser.plate_opt_out),
+                        "default_included": not bool(loser.plate_opt_out),
                     }
                 )
             else:
@@ -296,6 +299,7 @@ def preview_plate_candidates(main_draw: Draw) -> dict:
                         "effective_grade": "",
                         "main_outcome_type": m2.outcome_type,
                         "detail": f"Loser of {m2.round.name} (both had R1 BYE)",
+                        "plate_opt_out": False,
                         "default_included": True,
                     }
                 )
@@ -334,7 +338,8 @@ def preview_plate_candidates(main_draw: Draw) -> dict:
                         "effective_grade": bye_ent.effective_grade or "",
                         "main_outcome_type": m2.outcome_type,
                         "detail": f"Lost {m2.round.name} vs {opp_lbl} (after R1 BYE){suffix}",
-                        "default_included": True,
+                        "plate_opt_out": bool(bye_ent.plate_opt_out),
+                        "default_included": not bool(bye_ent.plate_opt_out),
                     }
                 )
             else:
@@ -351,7 +356,8 @@ def preview_plate_candidates(main_draw: Draw) -> dict:
                         "effective_grade": bye_ent.effective_grade or "",
                         "main_outcome_type": m2.outcome_type,
                         "detail": f"Had R1 BYE; enters Plate only if loses {m2.round.name} vs {opp_lbl} (otherwise BYE)",
-                        "default_included": True,
+                        "plate_opt_out": bool(bye_ent.plate_opt_out),
+                        "default_included": not bool(bye_ent.plate_opt_out),
                     }
                 )
 

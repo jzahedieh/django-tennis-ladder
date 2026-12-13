@@ -1567,6 +1567,253 @@
         ]
       }
     },
+    "/v1/competitions/{slug}/results/entry/": {
+      "get": {
+        "operationId": "competitions_api_competition_result_entry_context",
+        "summary": "Competition Result Entry Context",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionResultEntryOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/{slug}/results/entry/{match_id}/": {
+      "post": {
+        "operationId": "competitions_api_submit_competition_result",
+        "summary": "Submit Competition Result",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "match_id",
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionMatchMutationOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitionPlayerMatchSubmitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "competitions_api_edit_competition_result",
+        "summary": "Edit Competition Result",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "match_id",
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionMatchMutationOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitionPlayerMatchSubmitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "competitions_api_delete_competition_result",
+        "summary": "Delete Competition Result",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "match_id",
+            "schema": {
+              "title": "Match Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionMatchMutationOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/{slug}/results/plate-opt-out/{entrant_id}/": {
+      "post": {
+        "operationId": "competitions_api_set_competition_plate_opt_out",
+        "summary": "Set Competition Plate Opt Out",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "entrant_id",
+            "schema": {
+              "title": "Entrant Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionPlateOptOutOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitionPlateOptOutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
     "/v1/competitions/{slug}/{year}/": {
       "get": {
         "operationId": "competitions_api_edition_detail",
@@ -8682,6 +8929,865 @@
         "title": "EventFilterOptionOut",
         "type": "object"
       },
+      "CompetitionDrawStatusOut": {
+        "properties": {
+          "draw_id": {
+            "title": "Draw Id",
+            "type": "integer"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "reached_round_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reached Round Name"
+          },
+          "current_round_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Round Name"
+          },
+          "opponent_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opponent Label"
+          },
+          "score_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Display"
+          },
+          "main_entrant_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Main Entrant Id"
+          },
+          "plate_opt_out": {
+            "default": false,
+            "title": "Plate Opt Out",
+            "type": "boolean"
+          },
+          "can_toggle_plate_opt_out": {
+            "default": false,
+            "title": "Can Toggle Plate Opt Out",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "draw_id",
+          "draw_slug",
+          "draw_name",
+          "is_doubles",
+          "is_plate",
+          "status",
+          "summary"
+        ],
+        "title": "CompetitionDrawStatusOut",
+        "type": "object"
+      },
+      "CompetitionEnteredMatchOut": {
+        "properties": {
+          "match_id": {
+            "title": "Match Id",
+            "type": "integer"
+          },
+          "draw_id": {
+            "title": "Draw Id",
+            "type": "integer"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "round_number": {
+            "title": "Round Number",
+            "type": "integer"
+          },
+          "round_name": {
+            "title": "Round Name",
+            "type": "string"
+          },
+          "my_side": {
+            "title": "My Side",
+            "type": "string"
+          },
+          "opponent_label": {
+            "title": "Opponent Label",
+            "type": "string"
+          },
+          "did_win": {
+            "title": "Did Win",
+            "type": "boolean"
+          },
+          "outcome_type": {
+            "title": "Outcome Type",
+            "type": "string"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerSetScoreOut"
+            },
+            "title": "Sets",
+            "type": "array"
+          },
+          "score_display": {
+            "title": "Score Display",
+            "type": "string"
+          },
+          "raw_score": {
+            "default": "",
+            "title": "Raw Score",
+            "type": "string"
+          },
+          "played_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Played At"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "lock_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lock Reason"
+          }
+        },
+        "required": [
+          "match_id",
+          "draw_id",
+          "draw_slug",
+          "draw_name",
+          "is_doubles",
+          "is_plate",
+          "round_number",
+          "round_name",
+          "my_side",
+          "opponent_label",
+          "did_win",
+          "outcome_type",
+          "sets",
+          "score_display",
+          "can_edit",
+          "can_delete"
+        ],
+        "title": "CompetitionEnteredMatchOut",
+        "type": "object"
+      },
+      "CompetitionPlayableMatchOut": {
+        "properties": {
+          "match_id": {
+            "title": "Match Id",
+            "type": "integer"
+          },
+          "draw_id": {
+            "title": "Draw Id",
+            "type": "integer"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "round_number": {
+            "title": "Round Number",
+            "type": "integer"
+          },
+          "round_name": {
+            "title": "Round Name",
+            "type": "string"
+          },
+          "deadline_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline Date"
+          },
+          "my_side": {
+            "title": "My Side",
+            "type": "string"
+          },
+          "my_entrant_id": {
+            "title": "My Entrant Id",
+            "type": "integer"
+          },
+          "opponent_entrant_id": {
+            "title": "Opponent Entrant Id",
+            "type": "integer"
+          },
+          "my_label": {
+            "title": "My Label",
+            "type": "string"
+          },
+          "partner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Name"
+          },
+          "opponent_label": {
+            "title": "Opponent Label",
+            "type": "string"
+          },
+          "opponent_members": {
+            "items": {
+              "$ref": "#/components/schemas/EntrantMemberOut"
+            },
+            "title": "Opponent Members",
+            "type": "array"
+          },
+          "my_grade": {
+            "default": "",
+            "title": "My Grade",
+            "type": "string"
+          },
+          "opponent_grade": {
+            "default": "",
+            "title": "Opponent Grade",
+            "type": "string"
+          },
+          "handicap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandicapCalcOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "match_id",
+          "draw_id",
+          "draw_slug",
+          "draw_name",
+          "is_doubles",
+          "is_plate",
+          "gender_category",
+          "round_number",
+          "round_name",
+          "my_side",
+          "my_entrant_id",
+          "opponent_entrant_id",
+          "my_label",
+          "opponent_label",
+          "opponent_members"
+        ],
+        "title": "CompetitionPlayableMatchOut",
+        "type": "object"
+      },
+      "CompetitionResultEntryOut": {
+        "properties": {
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "competition_type": {
+            "title": "Competition Type",
+            "type": "string"
+          },
+          "accent_color": {
+            "default": "",
+            "title": "Accent Color",
+            "type": "string"
+          },
+          "scoring_format": {
+            "title": "Scoring Format",
+            "type": "string"
+          },
+          "has_active_edition": {
+            "title": "Has Active Edition",
+            "type": "boolean"
+          },
+          "is_open": {
+            "title": "Is Open",
+            "type": "boolean"
+          },
+          "closed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Reason"
+          },
+          "edition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompetitionEditionSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_competitor_profile": {
+            "title": "Has Competitor Profile",
+            "type": "boolean"
+          },
+          "competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Id"
+          },
+          "competitor_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Slug"
+          },
+          "playable_matches": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionPlayableMatchOut"
+            },
+            "title": "Playable Matches",
+            "type": "array"
+          },
+          "draw_statuses": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionDrawStatusOut"
+            },
+            "title": "Draw Statuses",
+            "type": "array"
+          },
+          "entered_matches": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitionEnteredMatchOut"
+            },
+            "title": "Entered Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "competition_slug",
+          "competition_name",
+          "competition_type",
+          "scoring_format",
+          "has_active_edition",
+          "is_open",
+          "has_competitor_profile",
+          "playable_matches",
+          "draw_statuses",
+          "entered_matches"
+        ],
+        "title": "CompetitionResultEntryOut",
+        "type": "object"
+      },
+      "EntrantMemberOut": {
+        "properties": {
+          "slot": {
+            "title": "Slot",
+            "type": "integer"
+          },
+          "competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Id"
+          },
+          "competitor_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Slug"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          },
+          "ladder_player_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Slug"
+          }
+        },
+        "required": [
+          "slot",
+          "display_name",
+          "is_anonymized"
+        ],
+        "title": "EntrantMemberOut",
+        "type": "object"
+      },
+      "HandicapCalcOut": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "table_used": {
+            "title": "Table Used",
+            "type": "string"
+          },
+          "higher_side": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Higher Side"
+          },
+          "effective_grade_a": {
+            "title": "Effective Grade A",
+            "type": "string"
+          },
+          "effective_grade_b": {
+            "title": "Effective Grade B",
+            "type": "string"
+          },
+          "higher_grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Higher Grade"
+          },
+          "lower_grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower Grade"
+          },
+          "higher_serving": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandicapPointsSideOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lower_serving": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandicapPointsSideOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "doubles_derivation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doubles Derivation"
+          },
+          "side_a_labels": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side A Labels"
+          },
+          "side_b_labels": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side B Labels"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "status",
+          "category",
+          "is_doubles",
+          "table_used",
+          "effective_grade_a",
+          "effective_grade_b"
+        ],
+        "title": "HandicapCalcOut",
+        "type": "object"
+      },
+      "HandicapPointsSideOut": {
+        "properties": {
+          "higher": {
+            "title": "Higher",
+            "type": "integer"
+          },
+          "lower": {
+            "title": "Lower",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "higher",
+          "lower"
+        ],
+        "title": "HandicapPointsSideOut",
+        "type": "object"
+      },
+      "PlayerSetScoreOut": {
+        "properties": {
+          "my_games": {
+            "title": "My Games",
+            "type": "integer"
+          },
+          "opp_games": {
+            "title": "Opp Games",
+            "type": "integer"
+          },
+          "tb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tb"
+          }
+        },
+        "required": [
+          "my_games",
+          "opp_games"
+        ],
+        "title": "PlayerSetScoreOut",
+        "type": "object"
+      },
+      "CompetitionMatchMutationOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "match_id": {
+            "title": "Match Id",
+            "type": "integer"
+          },
+          "propagated_match_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Propagated Match Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail",
+          "match_id",
+          "propagated_match_ids"
+        ],
+        "title": "CompetitionMatchMutationOut",
+        "type": "object"
+      },
+      "CompetitionPlayerMatchSubmitIn": {
+        "properties": {
+          "outcome": {
+            "enum": [
+              "won",
+              "lost",
+              "retired",
+              "walkover"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "winner_side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "opponent"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner Side"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerSetScoreIn"
+            },
+            "title": "Sets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "CompetitionPlayerMatchSubmitIn",
+        "type": "object"
+      },
+      "PlayerSetScoreIn": {
+        "properties": {
+          "my_games": {
+            "title": "My Games",
+            "type": "integer"
+          },
+          "opp_games": {
+            "title": "Opp Games",
+            "type": "integer"
+          },
+          "tb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tb"
+          }
+        },
+        "required": [
+          "my_games",
+          "opp_games"
+        ],
+        "title": "PlayerSetScoreIn",
+        "type": "object"
+      },
+      "CompetitionPlateOptOutOut": {
+        "properties": {
+          "entrant_id": {
+            "title": "Entrant Id",
+            "type": "integer"
+          },
+          "plate_opt_out": {
+            "title": "Plate Opt Out",
+            "type": "boolean"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entrant_id",
+          "plate_opt_out",
+          "detail"
+        ],
+        "title": "CompetitionPlateOptOutOut",
+        "type": "object"
+      },
+      "CompetitionPlateOptOutIn": {
+        "properties": {
+          "opt_out": {
+            "title": "Opt Out",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "opt_out"
+        ],
+        "title": "CompetitionPlateOptOutIn",
+        "type": "object"
+      },
       "DrawSummaryOut": {
         "properties": {
           "id": {
@@ -8953,73 +10059,6 @@
           "members"
         ],
         "title": "EntrantBriefOut",
-        "type": "object"
-      },
-      "EntrantMemberOut": {
-        "properties": {
-          "slot": {
-            "title": "Slot",
-            "type": "integer"
-          },
-          "competitor_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Competitor Id"
-          },
-          "competitor_slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Competitor Slug"
-          },
-          "display_name": {
-            "title": "Display Name",
-            "type": "string"
-          },
-          "is_anonymized": {
-            "title": "Is Anonymized",
-            "type": "boolean"
-          },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
-          },
-          "ladder_player_slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Slug"
-          }
-        },
-        "required": [
-          "slot",
-          "display_name",
-          "is_anonymized"
-        ],
-        "title": "EntrantMemberOut",
         "type": "object"
       },
       "RollOfHonourEntryOut": {
@@ -9669,166 +10708,6 @@
           "display_label"
         ],
         "title": "RatingEntryOut",
-        "type": "object"
-      },
-      "HandicapCalcOut": {
-        "properties": {
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "category": {
-            "title": "Category",
-            "type": "string"
-          },
-          "is_doubles": {
-            "title": "Is Doubles",
-            "type": "boolean"
-          },
-          "table_used": {
-            "title": "Table Used",
-            "type": "string"
-          },
-          "higher_side": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Higher Side"
-          },
-          "effective_grade_a": {
-            "title": "Effective Grade A",
-            "type": "string"
-          },
-          "effective_grade_b": {
-            "title": "Effective Grade B",
-            "type": "string"
-          },
-          "higher_grade": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Higher Grade"
-          },
-          "lower_grade": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lower Grade"
-          },
-          "higher_serving": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HandicapPointsSideOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "lower_serving": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HandicapPointsSideOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "doubles_derivation": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Doubles Derivation"
-          },
-          "side_a_labels": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Side A Labels"
-          },
-          "side_b_labels": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Side B Labels"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          }
-        },
-        "required": [
-          "status",
-          "category",
-          "is_doubles",
-          "table_used",
-          "effective_grade_a",
-          "effective_grade_b"
-        ],
-        "title": "HandicapCalcOut",
-        "type": "object"
-      },
-      "HandicapPointsSideOut": {
-        "properties": {
-          "higher": {
-            "title": "Higher",
-            "type": "integer"
-          },
-          "lower": {
-            "title": "Lower",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "higher",
-          "lower"
-        ],
-        "title": "HandicapPointsSideOut",
         "type": "object"
       },
       "OrganiserEditionHealthOut": {
@@ -12657,6 +13536,11 @@
             "default": "",
             "title": "Detail",
             "type": "string"
+          },
+          "plate_opt_out": {
+            "default": false,
+            "title": "Plate Opt Out",
+            "type": "boolean"
           },
           "default_included": {
             "default": true,

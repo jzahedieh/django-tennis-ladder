@@ -68,7 +68,7 @@ export function DrawBuilderPanel({
   );
   const [selectedUnpairedIds, setSelectedUnpairedIds] = useState<number[]>([]);
   const [ignoreUnpaired, setIgnoreUnpaired] = useState<boolean>(false);
-  const [excludedPlateKeys, setExcludedPlateKeys] = useState<
+  const [plateSelectionOverrides, setPlateSelectionOverrides] = useState<
     Record<string, boolean>
   >({});
   const [roundDateDrafts, setRoundDateDrafts] = useState<
@@ -82,7 +82,7 @@ export function DrawBuilderPanel({
   useEffect(() => {
     setSelectedUnpairedIds([]);
     setIgnoreUnpaired(false);
-    setExcludedPlateKeys({});
+    setPlateSelectionOverrides({});
     setRoundDateDrafts({});
     if (draws.length > 0 && !draws.some((d) => d.slug === selectedDrawSlug)) {
       setSelectedDrawSlug(pickDefaultDrawSlug(draws));
@@ -225,9 +225,11 @@ export function DrawBuilderPanel({
 
   const generatePlateMutation = useMutation({
     mutationFn: async (forceReset: boolean) => {
-      const excluded = Object.entries(excludedPlateKeys)
-        .filter(([, v]) => v)
-        .map(([k]) => k);
+      const excluded = (platePreviewQuery.data?.candidates ?? [])
+        .filter(
+          (c) => !(plateSelectionOverrides[c.slot_key] ?? c.default_included)
+        )
+        .map((c) => c.slot_key);
       const { data, error } = await apiClient.POST(
         "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/generate-plate/",
         {
@@ -1086,7 +1088,8 @@ export function DrawBuilderPanel({
               ) : platePreviewQuery.data ? (() => {
                 const pv = platePreviewQuery.data;
                 const includedCount = pv.candidates.filter(
-                  (c: OrganiserPlateCandidateOut) => !excludedPlateKeys[c.slot_key]
+                  (c: OrganiserPlateCandidateOut) =>
+                    plateSelectionOverrides[c.slot_key] ?? c.default_included
                 ).length;
                 return (
                   <>
@@ -1150,7 +1153,9 @@ export function DrawBuilderPanel({
                           </thead>
                           <tbody>
                             {pv.candidates.map((c, idx) => {
-                              const included = !excludedPlateKeys[c.slot_key];
+                              const included =
+                                plateSelectionOverrides[c.slot_key] ??
+                                c.default_included;
                               const isWo = c.main_outcome_type === "walkover";
                               const badgeBg =
                                 c.kind === "confirmed"
@@ -1185,9 +1190,9 @@ export function DrawBuilderPanel({
                                       type="checkbox"
                                       checked={included}
                                       onChange={(e) =>
-                                        setExcludedPlateKeys((prev) => ({
+                                        setPlateSelectionOverrides((prev) => ({
                                           ...prev,
-                                          [c.slot_key]: !e.target.checked,
+                                          [c.slot_key]: e.target.checked,
                                         }))
                                       }
                                     />
@@ -1197,6 +1202,21 @@ export function DrawBuilderPanel({
                                   </td>
                                   <td style={{ ...compactTdStyle, color: "#475569" }}>
                                     {c.detail}
+                                    {c.plate_opt_out ? (
+                                      <span
+                                        style={{
+                                          marginLeft: 6,
+                                          fontSize: 10,
+                                          fontWeight: 800,
+                                          padding: "1px 5px",
+                                          borderRadius: 4,
+                                          backgroundColor: "#FEE2E2",
+                                          color: "#991B1B",
+                                        }}
+                                      >
+                                        Opted out
+                                      </span>
+                                    ) : null}
                                     {isWo ? (
                                       <span
                                         style={{
