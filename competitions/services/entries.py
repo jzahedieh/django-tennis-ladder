@@ -1456,6 +1456,79 @@ def search_organiser_people(query: str, limit: int = 15) -> list[dict]:
     return options[:limit]
 
 
+def _clear_downstream_from_source(
+    match_obj: TournamentMatch, *, visited: set[int] | None = None
+) -> list[int]:
+    """
+    Remove downstream entrant assignments fed by `match_obj` on unplayed/BYE matches,
+    recursively resetting any auto-advanced BYE winners down the bracket.
+    """
+    if visited is None:
+        visited = set()
+    if match_obj.id in visited:
+        return []
+    visited.add(match_obj.id)
+
+    cleared_ids: list[int] = []
+    clearable_outcomes = {
+        TournamentMatch.OutcomeType.UNPLAYED,
+        TournamentMatch.OutcomeType.BYE,
+    }
+    for next_m in TournamentMatch.objects.filter(
+        source_match_a=match_obj,
+        outcome_type__in=clearable_outcomes,
+    ):
+        old_ent_id = next_m.entrant_a_id
+        update_cols: list[str] = []
+        if next_m.entrant_a_id is not None:
+            next_m.entrant_a = None
+            update_cols.append("entrant_a")
+        if next_m.handicap_snapshot_json is not None:
+            next_m.handicap_snapshot_json = None
+            update_cols.append("handicap_snapshot_json")
+        if next_m.outcome_type == TournamentMatch.OutcomeType.BYE or (
+            old_ent_id is not None and next_m.winner_id == old_ent_id
+        ):
+            if next_m.winner_id is not None:
+                next_m.winner = None
+                update_cols.append("winner")
+            if next_m.outcome_type != TournamentMatch.OutcomeType.UNPLAYED:
+                next_m.outcome_type = TournamentMatch.OutcomeType.UNPLAYED
+                update_cols.append("outcome_type")
+        if update_cols:
+            next_m.save(update_fields=update_cols)
+            cleared_ids.append(next_m.id)
+            cleared_ids.extend(_clear_downstream_from_source(next_m, visited=visited))
+
+    for next_m in TournamentMatch.objects.filter(
+        source_match_b=match_obj,
+        outcome_type__in=clearable_outcomes,
+    ):
+        old_ent_id = next_m.entrant_b_id
+        update_cols = []
+        if next_m.entrant_b_id is not None:
+            next_m.entrant_b = None
+            update_cols.append("entrant_b")
+        if next_m.handicap_snapshot_json is not None:
+            next_m.handicap_snapshot_json = None
+            update_cols.append("handicap_snapshot_json")
+        if next_m.outcome_type == TournamentMatch.OutcomeType.BYE or (
+            old_ent_id is not None and next_m.winner_id == old_ent_id
+        ):
+            if next_m.winner_id is not None:
+                next_m.winner = None
+                update_cols.append("winner")
+            if next_m.outcome_type != TournamentMatch.OutcomeType.UNPLAYED:
+                next_m.outcome_type = TournamentMatch.OutcomeType.UNPLAYED
+                update_cols.append("outcome_type")
+        if update_cols:
+            next_m.save(update_fields=update_cols)
+            cleared_ids.append(next_m.id)
+            cleared_ids.extend(_clear_downstream_from_source(next_m, visited=visited))
+
+    return cleared_ids
+
+
 def propagate_match_winner(match_obj: TournamentMatch) -> list[int]:
     """
     Propagate match_obj.winner into downstream source_match_a / source_match_b slots,
@@ -1472,13 +1545,21 @@ def propagate_match_winner(match_obj: TournamentMatch) -> list[int]:
             if next_m.entrant_a_id != match_obj.winner_id:
                 next_m.entrant_a_id = match_obj.winner_id
                 update_cols = ["entrant_a"]
+                if next_m.handicap_snapshot_json is not None:
+                    next_m.handicap_snapshot_json = None
+                    update_cols.append("handicap_snapshot_json")
                 if (
                     winner_ent is not None
                     and not winner_ent.is_bye
                     and next_m.entrant_b is not None
                     and next_m.entrant_b.is_bye
-                    and next_m.winner_id is None
-                    and next_m.outcome_type == TournamentMatch.OutcomeType.UNPLAYED
+                    and (
+                        (
+                            next_m.winner_id is None
+                            and next_m.outcome_type == TournamentMatch.OutcomeType.UNPLAYED
+                        )
+                        or next_m.outcome_type == TournamentMatch.OutcomeType.BYE
+                    )
                 ):
                     next_m.outcome_type = TournamentMatch.OutcomeType.BYE
                     next_m.winner_id = match_obj.winner_id
@@ -1493,13 +1574,21 @@ def propagate_match_winner(match_obj: TournamentMatch) -> list[int]:
             if next_m.entrant_b_id != match_obj.winner_id:
                 next_m.entrant_b_id = match_obj.winner_id
                 update_cols = ["entrant_b"]
+                if next_m.handicap_snapshot_json is not None:
+                    next_m.handicap_snapshot_json = None
+                    update_cols.append("handicap_snapshot_json")
                 if (
                     winner_ent is not None
                     and not winner_ent.is_bye
                     and next_m.entrant_a is not None
                     and next_m.entrant_a.is_bye
-                    and next_m.winner_id is None
-                    and next_m.outcome_type == TournamentMatch.OutcomeType.UNPLAYED
+                    and (
+                        (
+                            next_m.winner_id is None
+                            and next_m.outcome_type == TournamentMatch.OutcomeType.UNPLAYED
+                        )
+                        or next_m.outcome_type == TournamentMatch.OutcomeType.BYE
+                    )
                 ):
                     next_m.outcome_type = TournamentMatch.OutcomeType.BYE
                     next_m.winner_id = match_obj.winner_id
@@ -1508,6 +1597,8 @@ def propagate_match_winner(match_obj: TournamentMatch) -> list[int]:
                 updated_match_ids.append(next_m.id)
                 if next_m.winner_id == match_obj.winner_id and next_m.outcome_type == TournamentMatch.OutcomeType.BYE:
                     updated_match_ids.extend(propagate_match_winner(next_m))
+    else:
+        updated_match_ids.extend(_clear_downstream_from_source(match_obj))
 
     draw = match_obj.draw
     max_rn = (

@@ -17,6 +17,7 @@ import { useAuth } from "../../src/auth/AuthContext";
 import { useCompetitions } from "../../src/competitions/CompetitionContext";
 import { BrooksideRulesSection } from "../../src/components/competitions/BrooksideRulesSection";
 import { CompetitionDrawsSection } from "../../src/components/competitions/CompetitionDrawsSection";
+import { CompetitionEnterResultScreen } from "../../src/components/competitions/CompetitionEnterResultScreen";
 import { CompetitionOverviewSection } from "../../src/components/competitions/CompetitionOverviewSection";
 import { CompetitionStatsScreen } from "../../src/components/competitions/CompetitionStatsScreen";
 import {
@@ -58,6 +59,9 @@ export default function CompetitionRouteScreen() {
 
   if (slug && secondSegment === "stats") {
     return <CompetitionStatsScreen slug={slug} />;
+  }
+  if (slug && secondSegment === "enter") {
+    return <CompetitionEnterResultScreen slug={slug} />;
   }
   return <CompetitionEditionHubScreen />;
 }

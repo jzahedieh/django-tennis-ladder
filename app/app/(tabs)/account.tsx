@@ -21,6 +21,7 @@ import { getAdminUrl } from "../../src/api/config";
 import type { SubscriptionRef } from "../../src/api/types";
 import { useAuth } from "../../src/auth/AuthContext";
 import { canShowBrooksideOrganiserWorkspace } from "../../src/auth/roles";
+import { useCompetitions } from "../../src/competitions/CompetitionContext";
 import { AdminLinkButton } from "../../src/components/AdminLinkButton";
 import { WhatsAppLinkButton } from "../../src/components/WhatsAppLinkButton";
 import {
@@ -56,6 +57,9 @@ export default function AccountScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, isHydrating, logout, refreshUser } = useAuth();
+  const { myCompetitorId, myCompetitorSlug } = useCompetitions();
+  const myCompetitorKey =
+    myCompetitorSlug ?? (myCompetitorId ? String(myCompetitorId) : null);
   const { isDesktop } = useResponsive();
   const adminUrl = getAdminUrl(user);
   const showOrganiserWorkspace = canShowBrooksideOrganiserWorkspace(
@@ -237,6 +241,14 @@ export default function AccountScreen() {
                 variant="secondary"
                 size="sm"
                 onPress={() => router.push(`/player/${data.player_slug || data.player_id}` as never)}
+              />
+            ) : null}
+            {myCompetitorKey ? (
+              <Button
+                label="Competition Profile"
+                variant="outline"
+                size="sm"
+                onPress={() => router.push(`/competitor/${myCompetitorKey}` as never)}
               />
             ) : null}
             {showOrganiserWorkspace ? (

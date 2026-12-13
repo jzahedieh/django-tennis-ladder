@@ -299,6 +299,20 @@ export function CompetitionOverviewSection({
         </View>
 
         <View style={styles.heroActions}>
+          {edition.is_public && edition.status === "active" && user ? (
+            <Button
+              label="Enter Result"
+              size="sm"
+              variant="primary"
+              onPress={() =>
+                router.push(
+                  `/competitions/${encodeURIComponent(
+                    edition.competition_slug
+                  )}/enter` as never
+                )
+              }
+            />
+          ) : null}
           {orderedDraws.length > 0 && !isRollOfHonourOnly ? (
             <Button
               label="Browse Draws →"

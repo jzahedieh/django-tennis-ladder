@@ -55,7 +55,7 @@ export function DesktopNavBar() {
   const isCompetitionView = currentCompetitionSlug !== null;
 
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
-  const [hoveredTip, setHoveredTip] = useState<"enter" | "profile" | null>(null);
+  const [hoveredTip, setHoveredTip] = useState<"profile" | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -102,9 +102,14 @@ export function DesktopNavBar() {
   const isCompStatsActive = /^\/competitions\/[^/]+\/stats(?:\/|$)/.test(
     pathname
   );
+  const isCompEnterActive = /^\/competitions\/[^/]+\/enter(?:\/|$)/.test(
+    pathname
+  );
   const isOrganiserActive = pathname.startsWith("/organiser/brookside");
   const isCompTournamentActive =
-    pathname.startsWith("/competitions/") && !isCompStatsActive;
+    pathname.startsWith("/competitions/") &&
+    !isCompStatsActive &&
+    !isCompEnterActive;
   const myCompetitorKey = myCompetitorSlug ?? (myCompetitorId ? String(myCompetitorId) : null);
   const isCompProfileActive = Boolean(
     (myCompetitorSlug && pathname === `/competitor/${myCompetitorSlug}`) ||
@@ -211,35 +216,30 @@ export function DesktopNavBar() {
         <View style={styles.navLinks}>
           {isCompetitionView ? (
             <>
-              <View style={styles.menuAnchor}>
-                <Pressable
-                  disabled
-                  onHoverIn={() => setHoveredTip("enter")}
-                  onHoverOut={() =>
-                    setHoveredTip((prev) => (prev === "enter" ? null : prev))
-                  }
-                  accessibilityState={{ disabled: true }}
+              <Pressable
+                onPress={() =>
+                  navigate(
+                    `/competitions/${encodeURIComponent(
+                      currentCompetitionSlug
+                    )}/enter`
+                  )
+                }
+                style={[
+                  styles.navItem,
+                  navBorderStyle,
+                  isCompEnterActive && activeItemStyle,
+                ]}
+              >
+                <Text
                   style={[
-                    styles.navItem,
-                    navBorderStyle,
-                    styles.navItemDisabled,
-                    Platform.OS === "web"
-                      ? ({ cursor: "not-allowed" } as unknown as ViewStyle)
-                      : null,
+                    styles.navText,
+                    { color: headerFg },
+                    isCompEnterActive && activeTextStyle,
                   ]}
                 >
-                  <Text style={[styles.navText, { color: headerFg }]}>
-                    Enter Result
-                  </Text>
-                </Pressable>
-                {hoveredTip === "enter" ? (
-                  <View style={styles.tooltip}>
-                    <Text style={styles.tooltipText}>
-                      Competition result entry coming soon
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
+                  Enter Result
+                </Text>
+              </Pressable>
 
               <Pressable
                 onPress={() =>

@@ -1,7 +1,8 @@
 import datetime
-from typing import Any
+from typing import Any, Literal
 
 from ninja import Schema
+from pydantic import Field
 
 
 class CompetitorRefOut(Schema):
@@ -1091,6 +1092,7 @@ class OrganiserPlateCandidateOut(Schema):
     effective_grade: str = ""
     main_outcome_type: str = ""
     detail: str = ""
+    plate_opt_out: bool = False
     default_included: bool = True
 
 
@@ -1128,3 +1130,117 @@ class OrganiserGeneratePlateOut(Schema):
     byes_count: int
     rounds_created: int
     matches_created: int
+
+
+class PlayerSetScoreOut(Schema):
+    my_games: int
+    opp_games: int
+    tb: int | None = None
+
+
+class PlayerSetScoreIn(Schema):
+    my_games: int
+    opp_games: int
+    tb: int | None = None
+
+
+class CompetitionPlayableMatchOut(Schema):
+    match_id: int
+    draw_id: int
+    draw_slug: str
+    draw_name: str
+    is_doubles: bool
+    is_plate: bool
+    gender_category: str
+    round_number: int
+    round_name: str
+    deadline_date: datetime.date | None = None
+    my_side: str
+    my_entrant_id: int
+    opponent_entrant_id: int
+    my_label: str
+    partner_name: str | None = None
+    opponent_label: str
+    opponent_members: list[EntrantMemberOut]
+    my_grade: str = ""
+    opponent_grade: str = ""
+    handicap: HandicapCalcOut | None = None
+
+
+class CompetitionDrawStatusOut(Schema):
+    draw_id: int
+    draw_slug: str
+    draw_name: str
+    is_doubles: bool
+    is_plate: bool
+    status: str
+    summary: str
+    reached_round_name: str | None = None
+    current_round_name: str | None = None
+    opponent_label: str | None = None
+    score_display: str | None = None
+    main_entrant_id: int | None = None
+    plate_opt_out: bool = False
+    can_toggle_plate_opt_out: bool = False
+
+
+class CompetitionEnteredMatchOut(Schema):
+    match_id: int
+    draw_id: int
+    draw_slug: str
+    draw_name: str
+    is_doubles: bool
+    is_plate: bool
+    round_number: int
+    round_name: str
+    my_side: str
+    opponent_label: str
+    did_win: bool
+    outcome_type: str
+    sets: list[PlayerSetScoreOut]
+    score_display: str
+    raw_score: str = ""
+    played_at: datetime.date | None = None
+    can_edit: bool
+    can_delete: bool
+    lock_reason: str | None = None
+
+
+class CompetitionResultEntryOut(Schema):
+    competition_slug: str
+    competition_name: str
+    competition_type: str
+    accent_color: str = ""
+    scoring_format: str
+    has_active_edition: bool
+    is_open: bool
+    closed_reason: str | None = None
+    edition: CompetitionEditionSummaryOut | None = None
+    has_competitor_profile: bool
+    competitor_id: int | None = None
+    competitor_slug: str | None = None
+    playable_matches: list[CompetitionPlayableMatchOut]
+    draw_statuses: list[CompetitionDrawStatusOut]
+    entered_matches: list[CompetitionEnteredMatchOut]
+
+
+class CompetitionPlayerMatchSubmitIn(Schema):
+    outcome: Literal["won", "lost", "retired", "walkover"]
+    winner_side: Literal["me", "opponent"] | None = None
+    sets: list[PlayerSetScoreIn] = Field(default_factory=list)
+
+
+class CompetitionMatchMutationOut(Schema):
+    detail: str
+    match_id: int
+    propagated_match_ids: list[int]
+
+
+class CompetitionPlateOptOutIn(Schema):
+    opt_out: bool
+
+
+class CompetitionPlateOptOutOut(Schema):
+    entrant_id: int
+    plate_opt_out: bool
+    detail: str

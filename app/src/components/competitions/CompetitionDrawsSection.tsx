@@ -189,6 +189,7 @@ export function CompetitionDrawsSection({
 
   const handleMatchUpdated = useCallback(async () => {
     await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["competition-result-entry"] }),
       queryClient.invalidateQueries({ queryKey: ["competition-draw"] }),
       queryClient.invalidateQueries({ queryKey: ["competition-edition"] }),
       queryClient.invalidateQueries({ queryKey: ["competition-stats"] }),

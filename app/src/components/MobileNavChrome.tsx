@@ -163,9 +163,7 @@ export function MobileBottomNav() {
   const router = useRouter();
   const pathname = usePathname() || "/";
   const searchParams = useGlobalSearchParams<{ tab?: string }>();
-  const { activeTheme, currentCompetitionSlug, myCompetitorId, myCompetitorSlug } =
-    useCompetitions();
-  const myCompetitorKey = myCompetitorSlug ?? (myCompetitorId ? String(myCompetitorId) : null);
+  const { activeTheme, currentCompetitionSlug } = useCompetitions();
   const isCompetitionView = currentCompetitionSlug !== null;
   const activeTabParam = Array.isArray(searchParams.tab)
     ? searchParams.tab[0]
@@ -174,6 +172,9 @@ export function MobileBottomNav() {
   const currentCompYear = compYearMatch ? compYearMatch[1] : null;
   const hasDrawSegment = /^\/competitions\/[^/]+\/\d{4}\/[^/?#]+/.test(pathname);
   const isCompStatsActive = /^\/competitions\/[^/]+\/stats(?:\/|$)/.test(
+    pathname
+  );
+  const isCompEnterActive = /^\/competitions\/[^/]+\/enter(?:\/|$)/.test(
     pathname
   );
   const isDrawsActive = activeTabParam === "draws" || hasDrawSegment;
@@ -193,6 +194,7 @@ export function MobileBottomNav() {
             p.startsWith("/competitions/") &&
             !isDrawsActive &&
             !isCompStatsActive &&
+            !isCompEnterActive &&
             activeTabParam !== "rules",
         },
         {
@@ -202,7 +204,19 @@ export function MobileBottomNav() {
           icon: "git-branch-outline",
           iconActive: "git-branch",
           isActive: (p) =>
-            p.startsWith("/competitions/") && isDrawsActive && !isCompStatsActive,
+            p.startsWith("/competitions/") &&
+            isDrawsActive &&
+            !isCompStatsActive &&
+            !isCompEnterActive,
+        },
+        {
+          key: "comp-enter",
+          label: "Enter",
+          href: `/competitions/${encodeURIComponent(currentCompetitionSlug)}/enter`,
+          icon: "add-circle-outline",
+          iconActive: "add-circle",
+          accessibilityLabel: "Enter Result",
+          isActive: () => isCompEnterActive,
         },
         {
           key: "comp-stats",
@@ -211,16 +225,6 @@ export function MobileBottomNav() {
           icon: "bar-chart-outline",
           iconActive: "bar-chart",
           isActive: () => isCompStatsActive,
-        },
-        {
-          key: "comp-profile",
-          label: "Profile",
-          href: myCompetitorKey ? `/competitor/${myCompetitorKey}` : "",
-          icon: "trophy-outline",
-          iconActive: "trophy",
-          accessibilityLabel: "Competition Profile",
-          disabled: !myCompetitorKey,
-          isActive: (p) => p.startsWith("/competitor/"),
         },
         {
           key: "account",
