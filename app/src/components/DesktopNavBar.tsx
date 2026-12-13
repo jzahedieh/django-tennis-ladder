@@ -564,7 +564,10 @@ export function DesktopNavBar() {
                     placeholder="you@example.com"
                     placeholderTextColor={colors.textMuted}
                     autoCapitalize="none"
-                    autoComplete="email"
+                    autoCorrect={false}
+                    autoComplete="username"
+                    textContentType="username"
+                    importantForAutofill="yes"
                     keyboardType="email-address"
                     style={styles.input}
                   />
@@ -581,7 +584,9 @@ export function DesktopNavBar() {
                     placeholder="Password"
                     placeholderTextColor={colors.textMuted}
                     secureTextEntry
-                    autoComplete="password"
+                    autoComplete="current-password"
+                    textContentType="password"
+                    importantForAutofill="yes"
                     style={styles.input}
                     onSubmitEditing={() => void handleInlineLogin()}
                   />
