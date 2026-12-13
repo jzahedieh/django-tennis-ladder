@@ -139,6 +139,7 @@ class DrawEntrantOut(Schema):
     seed: int | None = None
     effective_grade: str = ""
     is_bye: bool
+    is_pending_feeder: bool = False
     display_label: str
     pair_key: str = ""
     members: list[EntrantMemberOut]

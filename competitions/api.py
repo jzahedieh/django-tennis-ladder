@@ -514,22 +514,27 @@ def draw_graph(request, slug: str, year: int, draw_slug: str):
         for r in draw.rounds.all()
     ]
 
-    entrants_out = [
-        {
-            "id": ent.id,
-            "seed": ent.seed,
-            "effective_grade": ent.effective_grade,
-            "is_bye": bool(ent.is_bye),
-            "display_label": format_entrant_label(
-                ent, authenticated=authenticated
-            ),
-            "pair_key": ent.pair_key,
-            "members": serialize_entrant_members(
-                ent, authenticated=authenticated
-            ),
-        }
-        for ent in draw.entrants.all()
-    ]
+    entrants_out = []
+    for ent in draw.entrants.all():
+        members_out = serialize_entrant_members(ent, authenticated=authenticated)
+        entrants_out.append(
+            {
+                "id": ent.id,
+                "seed": ent.seed,
+                "effective_grade": ent.effective_grade,
+                "is_bye": bool(ent.is_bye),
+                "is_pending_feeder": bool(
+                    ent.feeder_match_id is not None
+                    and not ent.is_bye
+                    and len(members_out) == 0
+                ),
+                "display_label": format_entrant_label(
+                    ent, authenticated=authenticated
+                ),
+                "pair_key": ent.pair_key,
+                "members": members_out,
+            }
+        )
 
     matches_out = [
         {

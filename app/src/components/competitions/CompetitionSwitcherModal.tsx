@@ -4,6 +4,7 @@ import React from "react";
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,7 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "../../auth/AuthContext";
-import { canAccessBrooksideOrganiser } from "../../auth/roles";
+import { canShowBrooksideOrganiserWorkspace } from "../../auth/roles";
 import { useCompetitions } from "../../competitions/CompetitionContext";
 import {
   BROOKSIDE_THEME,
@@ -27,7 +28,11 @@ export function CompetitionSwitcherModal() {
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
   const { user } = useAuth();
-  const isOrganiser = canAccessBrooksideOrganiser(user);
+  const showOrganiserWorkspace = canShowBrooksideOrganiserWorkspace(
+    user,
+    Platform.OS,
+    isDesktop
+  );
   const {
     competitions,
     isLoading,
@@ -277,7 +282,7 @@ export function CompetitionSwitcherModal() {
               })
             )}
 
-            {isOrganiser ? (
+            {showOrganiserWorkspace ? (
               <Pressable
                 onPress={handleSelectOrganiser}
                 style={({ pressed }) => [

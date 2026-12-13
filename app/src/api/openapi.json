@@ -9193,6 +9193,11 @@
             "title": "Is Bye",
             "type": "boolean"
           },
+          "is_pending_feeder": {
+            "default": false,
+            "title": "Is Pending Feeder",
+            "type": "boolean"
+          },
           "display_label": {
             "title": "Display Label",
             "type": "string"

@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { apiClient, extractApiError } from "../../api/client";
@@ -11,6 +11,7 @@ import type {
   RoundOut,
 } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
+import { canOrganiserEditCompetitionMatch } from "../../auth/roles";
 import { type CompetitionTheme, sortDraws } from "../../theme/competitionThemes";
 import { colors, radii, spacing, useResponsive } from "../../theme/tokens";
 import { Badge, Card, EmptyState, ErrorState, LoadingState } from "../ui";
@@ -32,8 +33,13 @@ export function CompetitionDrawsSection({
   onJumpToFormula: (tableUsed: string, rowKey: string) => void;
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const { isDesktop } = useResponsive();
+  const canEditResult = canOrganiserEditCompetitionMatch(
+    user,
+    edition.competition_type
+  );
 
   const orderedDraws = useMemo(
     () => sortDraws(edition.draws),
@@ -78,7 +84,7 @@ export function CompetitionDrawsSection({
   const [viewMode, setViewMode] = useState<"rounds" | "bracket">(
     isDesktop ? "bracket" : "rounds"
   );
-  const [selectedMatch, setSelectedMatch] = useState<MatchOut | null>(null);
+  const [selectedMatchId, setSelectedMatchId] = useState<number | null>(null);
 
   const lastSyncedRef = useRef<{ editionId: number; initialDrawSlug: string | null }>({
     editionId: edition.id,
@@ -117,6 +123,10 @@ export function CompetitionDrawsSection({
   const linkedPlate = plateByParentSlug.get(selectedMainSlug) ?? null;
   const activeDrawSlug =
     plateMode === "plate" && linkedPlate ? linkedPlate.slug : selectedMainSlug;
+
+  useEffect(() => {
+    setSelectedMatchId(null);
+  }, [edition.id, activeDrawSlug]);
 
   useEffect(() => {
     if (activeDrawSlug && orderedDraws.some((d) => d.slug === activeDrawSlug)) {
@@ -168,6 +178,27 @@ export function CompetitionDrawsSection({
     }
     return map;
   }, [drawQuery.data?.rounds]);
+
+  const selectedMatch = useMemo(
+    () =>
+      selectedMatchId !== null
+        ? drawQuery.data?.matches.find((m) => m.id === selectedMatchId) ?? null
+        : null,
+    [drawQuery.data?.matches, selectedMatchId]
+  );
+
+  const handleMatchUpdated = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["competition-draw"] }),
+      queryClient.invalidateQueries({ queryKey: ["competition-edition"] }),
+      queryClient.invalidateQueries({ queryKey: ["competition-stats"] }),
+      queryClient.invalidateQueries({ queryKey: ["competitor-profile"] }),
+      queryClient.invalidateQueries({ queryKey: ["organiser-brookside-workspace"] }),
+      queryClient.invalidateQueries({ queryKey: ["organiser-brookside-editions"] }),
+      queryClient.invalidateQueries({ queryKey: ["organiser-matches-sheet"] }),
+      queryClient.invalidateQueries({ queryKey: ["organiser-plate-preview"] }),
+    ]);
+  }, [queryClient]);
 
   if (orderedDraws.length === 0) {
     return (
@@ -344,7 +375,7 @@ export function CompetitionDrawsSection({
           theme={theme}
           hasHandicap={drawQuery.data.edition.has_handicap_ruleset}
           currentLadderPlayerId={user?.player_id}
-          onSelectMatch={setSelectedMatch}
+          onSelectMatch={(match) => setSelectedMatchId(match.id)}
         />
       ) : (
         <DrawRoundsList
@@ -354,7 +385,7 @@ export function CompetitionDrawsSection({
           theme={theme}
           hasHandicap={drawQuery.data.edition.has_handicap_ruleset}
           currentLadderPlayerId={user?.player_id}
-          onSelectMatch={setSelectedMatch}
+          onSelectMatch={(match) => setSelectedMatchId(match.id)}
         />
       )}
 
@@ -379,7 +410,9 @@ export function CompetitionDrawsSection({
               : undefined
           }
           theme={theme}
-          onClose={() => setSelectedMatch(null)}
+          canEditResult={canEditResult}
+          onMatchUpdated={handleMatchUpdated}
+          onClose={() => setSelectedMatchId(null)}
           onJumpToFormula={onJumpToFormula}
         />
       ) : null}

@@ -1,14 +1,17 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,8 +24,19 @@ import type {
   DrawEntrantOut,
   HandicapCalcOut,
   MatchOut,
+  OrganiserMatchUpdateIn,
   RoundOut,
 } from "../../api/types";
+import {
+  ORGANISER_MATCH_OUTCOMES,
+  type OrganiserMatchOutcome,
+  buildClearMatchPayload,
+  buildOrganiserMatchPayload,
+  formatOrganiserSaveNotice,
+  getMatchEditEligibility,
+  getTodayIsoDate,
+  resolveEditableOutcome,
+} from "../../competitions/organiserMatchResult";
 import {
   type CompetitionTheme,
   formatHandicapPoints,
@@ -32,7 +46,14 @@ import {
 } from "../../theme/competitionThemes";
 import { colors, radii, spacing, useResponsive } from "../../theme/tokens";
 import { formatDate } from "../../utils/dates";
-import { Badge } from "../ui";
+import { Badge, Button } from "../ui";
+
+const OUTCOME_LABELS: Record<OrganiserMatchOutcome, string> = {
+  completed: "Completed",
+  walkover: "Walkover",
+  retired: "Retired",
+  default: "Default",
+};
 
 function EntrantDetailBlock({
   entrant,
@@ -153,6 +174,8 @@ export function MatchDetailSheet({
   entrantA,
   entrantB,
   theme,
+  canEditResult = false,
+  onMatchUpdated,
   onClose,
   onJumpToFormula,
 }: {
@@ -163,12 +186,118 @@ export function MatchDetailSheet({
   entrantA: DrawEntrantOut | undefined;
   entrantB: DrawEntrantOut | undefined;
   theme: CompetitionTheme;
+  canEditResult?: boolean;
+  onMatchUpdated?: () => void | Promise<void>;
   onClose: () => void;
   onJumpToFormula: (tableUsed: string, rowKey: string) => void;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
+
+  const eligibility = match
+    ? getMatchEditEligibility(match, entrantA, entrantB)
+    : "awaiting_entrants";
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [winnerId, setWinnerId] = useState<number | null>(null);
+  const [outcomeType, setOutcomeType] =
+    useState<OrganiserMatchOutcome>("completed");
+  const [rawScore, setRawScore] = useState("");
+  const [playedAt, setPlayedAt] = useState("");
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    tone: "ok" | "warn" | "err";
+    text: string;
+  } | null>(null);
+
+  const matchId = match?.id ?? null;
+  useEffect(() => {
+    if (!match) {
+      setIsEditing(false);
+      setConfirmClear(false);
+      setFeedback(null);
+      return;
+    }
+    setFeedback(null);
+    setConfirmClear(false);
+    setWinnerId(match.winner_id ?? null);
+    setOutcomeType(resolveEditableOutcome(match.outcome_type));
+    setRawScore(match.raw_score || "");
+    setPlayedAt(match.played_at || "");
+    setIsEditing(
+      Boolean(
+        canEditResult &&
+          eligibility === "editable" &&
+          !match.winner_id &&
+          match.outcome_type === "unplayed"
+      )
+    );
+    // Reset form only when switching matches so post-save refetches keep feedback visible.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchId]);
+
+  useEffect(() => {
+    if (
+      canEditResult &&
+      match &&
+      eligibility === "editable" &&
+      !match.winner_id &&
+      match.outcome_type === "unplayed"
+    ) {
+      setIsEditing(true);
+    }
+    // Auto-open only if organiser permissions finish hydrating while an unplayed match is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canEditResult]);
+
+  const matchMutation = useMutation({
+    mutationFn: async ({
+      targetMatchId,
+      body,
+      mode,
+    }: {
+      targetMatchId: number;
+      body: OrganiserMatchUpdateIn;
+      mode: "save" | "clear";
+    }) => {
+      const { data, error } = await apiClient.PATCH(
+        "/v1/competitions/organiser/matches/{match_id}/",
+        {
+          params: { path: { match_id: targetMatchId } },
+          body,
+        }
+      );
+      if (error || !data) {
+        throw new Error(extractApiError(error, "Could not save match result."));
+      }
+      return { res: data, mode };
+    },
+    onSuccess: async ({ res, mode }) => {
+      setConfirmClear(false);
+      if (mode === "clear") {
+        setWinnerId(null);
+        setOutcomeType("completed");
+        setRawScore("");
+        setPlayedAt("");
+        setIsEditing(true);
+        setFeedback({
+          tone: "ok",
+          text: "Result cleared. Match reset to unplayed.",
+        });
+      } else {
+        setFeedback(formatOrganiserSaveNotice(res));
+        setIsEditing(false);
+      }
+      if (onMatchUpdated) {
+        await onMatchUpdated();
+      }
+    },
+    onError: (err: Error) => {
+      setConfirmClear(false);
+      setFeedback({ tone: "err", text: err.message });
+    },
+  });
 
   const snapshot = match ? asHandicapSnapshot(match.handicap_snapshot) : null;
   const shouldFetchHandicap = Boolean(
@@ -178,7 +307,9 @@ export function MatchDetailSheet({
       entrantA &&
       entrantB &&
       !entrantA.is_bye &&
-      !entrantB.is_bye
+      !entrantB.is_bye &&
+      !entrantA.is_pending_feeder &&
+      !entrantB.is_pending_feeder
   );
 
   const expectedMembers = draw.is_doubles ? 2 : 1;
@@ -263,6 +394,93 @@ export function MatchDetailSheet({
       ? entrantB?.display_label
       : "Level";
 
+  const isAlreadyDecided = Boolean(
+    match.winner_id || match.outcome_type !== "unplayed"
+  );
+  const needsScoreEntry = Boolean(
+    match.winner_id &&
+      match.outcome_type === "completed" &&
+      !(match.raw_score || "").trim()
+  );
+
+  const seedFormFromMatch = () => {
+    setWinnerId(match.winner_id ?? null);
+    setOutcomeType(resolveEditableOutcome(match.outcome_type));
+    setRawScore(match.raw_score || "");
+    setPlayedAt(match.played_at || "");
+    setConfirmClear(false);
+    setFeedback(null);
+  };
+
+  const handleStartEdit = () => {
+    seedFormFromMatch();
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    seedFormFromMatch();
+    setIsEditing(false);
+  };
+
+  const handleSave = () => {
+    setFeedback(null);
+    setConfirmClear(false);
+    try {
+      const body = buildOrganiserMatchPayload({
+        winnerId,
+        outcomeType,
+        rawScore,
+        playedAt,
+      });
+      matchMutation.mutate({ targetMatchId: match.id, body, mode: "save" });
+    } catch (err) {
+      setFeedback({
+        tone: "err",
+        text: err instanceof Error ? err.message : "Could not save match result.",
+      });
+    }
+  };
+
+  const handleClear = () => {
+    if (!confirmClear) {
+      setConfirmClear(true);
+      return;
+    }
+    setFeedback(null);
+    matchMutation.mutate({
+      targetMatchId: match.id,
+      body: buildClearMatchPayload(),
+      mode: "clear",
+    });
+  };
+
+  const renderFeedbackBanner = () =>
+    feedback ? (
+      <View
+        style={[
+          styles.feedbackBanner,
+          feedback.tone === "err"
+            ? styles.feedbackErr
+            : feedback.tone === "warn"
+            ? styles.feedbackWarn
+            : styles.feedbackOk,
+        ]}
+      >
+        <Text
+          style={[
+            styles.feedbackText,
+            feedback.tone === "err"
+              ? styles.feedbackTextErr
+              : feedback.tone === "warn"
+              ? styles.feedbackTextWarn
+              : styles.feedbackTextOk,
+          ]}
+        >
+          {feedback.text}
+        </Text>
+      </View>
+    ) : null;
+
   return (
     <Modal
       visible={Boolean(match)}
@@ -272,115 +490,363 @@ export function MatchDetailSheet({
       animationType={isDesktop ? "fade" : "slide"}
       onRequestClose={onClose}
     >
-      <Pressable
-        style={[
-          styles.backdrop,
-          isDesktop && styles.backdropDesktop,
-          isDesktop
-            ? {
-                paddingTop: Math.max(spacing.lg, insets.top + spacing.md),
-                paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md),
-                paddingLeft: Math.max(spacing.lg, insets.left + spacing.md),
-                paddingRight: Math.max(spacing.lg, insets.right + spacing.md),
-              }
-            : { paddingTop: insets.top + spacing.md },
-        ]}
-        onPress={onClose}
+      <KeyboardAvoidingView
+        behavior={
+          Platform.OS === "ios"
+            ? "padding"
+            : Platform.OS === "android"
+            ? "height"
+            : undefined
+        }
+        style={styles.keyboardAvoid}
       >
         <Pressable
           style={[
-            styles.sheet,
-            isDesktop && styles.sheetDesktop,
-            !isDesktop && {
-              paddingBottom: insets.bottom,
-              paddingLeft: insets.left,
-              paddingRight: insets.right,
-            },
+            styles.backdrop,
+            isDesktop && styles.backdropDesktop,
+            isDesktop
+              ? {
+                  paddingTop: Math.max(spacing.lg, insets.top + spacing.md),
+                  paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md),
+                  paddingLeft: Math.max(spacing.lg, insets.left + spacing.md),
+                  paddingRight: Math.max(spacing.lg, insets.right + spacing.md),
+                }
+              : { paddingTop: insets.top + spacing.md },
           ]}
-          onPress={() => {}}
+          onPress={onClose}
         >
-          {!isDesktop ? <View style={styles.handle} /> : null}
-
-          <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.eyebrow, { color: theme.badgeText }]}>
-                {edition.name} · {draw.name}
-              </Text>
-              <Text style={styles.title}>
-                {round?.name ?? `Round ${match.round_number}`}
-              </Text>
-              {match.played_at ? (
-                <Text style={styles.subMeta}>
-                  Played {formatDate(match.played_at)}
-                </Text>
-              ) : round?.deadline_date ? (
-                <Text style={styles.subMeta}>
-                  Deadline: {formatShortDeadline(round.deadline_date)}
-                </Text>
-              ) : null}
-            </View>
-            <Pressable
-              onPress={onClose}
-              hitSlop={10}
-              style={styles.closeBtn}
-              accessibilityLabel="Close match details"
-            >
-              <Ionicons name="close" size={20} color={colors.textSecondary} />
-            </Pressable>
-          </View>
-
-          <ScrollView
-            style={styles.body}
-            contentContainerStyle={styles.bodyContent}
+          <Pressable
+            style={[
+              styles.sheet,
+              isDesktop && styles.sheetDesktop,
+              !isDesktop && {
+                paddingBottom: insets.bottom,
+                paddingLeft: insets.left,
+                paddingRight: insets.right,
+              },
+            ]}
+            onPress={() => {}}
           >
-            {/* Entrants + Score Box */}
-            <View style={styles.matchBox}>
-              <EntrantDetailBlock
-                entrant={entrantA}
-                isWinner={aWon}
-                hasHandicap={edition.has_handicap_ruleset}
-                theme={theme}
-                onNavigateCompetitor={handleOpenCompetitor}
-              />
-              <View style={styles.vsDivider} />
-              <EntrantDetailBlock
-                entrant={entrantB}
-                isWinner={bWon}
-                hasHandicap={edition.has_handicap_ruleset}
-                theme={theme}
-                onNavigateCompetitor={handleOpenCompetitor}
-              />
+            {!isDesktop ? <View style={styles.handle} /> : null}
 
-              <View style={styles.resultStrip}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.resultLabel}>Result</Text>
-                  <Text style={styles.resultValue}>
-                    {formattedSets ||
-                      match.raw_score ||
-                      (match.outcome_type === "bye"
-                        ? "Bye (Automatic advance)"
-                        : "Scheduled / Not yet played")}
+            <View style={styles.header}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.eyebrow, { color: theme.badgeText }]}>
+                  {edition.name} · {draw.name}
+                </Text>
+                <Text style={styles.title}>
+                  {round?.name ?? `Round ${match.round_number}`}
+                </Text>
+                {match.played_at ? (
+                  <Text style={styles.subMeta}>
+                    Played {formatDate(match.played_at)}
                   </Text>
-                  {formattedSets &&
-                  match.raw_score &&
-                  match.raw_score !== formattedSets ? (
-                    <Text style={styles.rawScoreHint}>
-                      Sheet entry: {match.raw_score}
-                    </Text>
-                  ) : null}
-                </View>
-                {outcomePill ? (
-                  <Badge label={outcomePill.label} variant={outcomePill.variant} />
+                ) : round?.deadline_date ? (
+                  <Text style={styles.subMeta}>
+                    Deadline: {formatShortDeadline(round.deadline_date)}
+                  </Text>
                 ) : null}
               </View>
+              <Pressable
+                onPress={onClose}
+                hitSlop={10}
+                style={styles.closeBtn}
+                accessibilityLabel="Close match details"
+              >
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
+              </Pressable>
             </View>
 
-            {/* Brookside Court-Side Starting Handicap Card */}
-            {edition.has_handicap_ruleset &&
-            entrantA &&
-            entrantB &&
-            !entrantA.is_bye &&
-            !entrantB.is_bye ? (
+            <ScrollView
+              style={[styles.body, isDesktop && styles.bodyDesktop]}
+              contentContainerStyle={styles.bodyContent}
+              keyboardShouldPersistTaps="handled"
+            >
+              {/* Entrants + Score Box */}
+              <View style={styles.matchBox}>
+                <EntrantDetailBlock
+                  entrant={entrantA}
+                  isWinner={aWon}
+                  hasHandicap={edition.has_handicap_ruleset}
+                  theme={theme}
+                  onNavigateCompetitor={handleOpenCompetitor}
+                />
+                <View style={styles.vsDivider} />
+                <EntrantDetailBlock
+                  entrant={entrantB}
+                  isWinner={bWon}
+                  hasHandicap={edition.has_handicap_ruleset}
+                  theme={theme}
+                  onNavigateCompetitor={handleOpenCompetitor}
+                />
+
+                <View style={styles.resultStrip}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.resultLabel}>Result</Text>
+                    <Text style={styles.resultValue}>
+                      {formattedSets ||
+                        match.raw_score ||
+                        (match.outcome_type === "bye"
+                          ? "Bye (Automatic advance)"
+                          : "Scheduled / Not yet played")}
+                    </Text>
+                    {formattedSets &&
+                    match.raw_score &&
+                    match.raw_score !== formattedSets ? (
+                      <Text style={styles.rawScoreHint}>
+                        Sheet entry: {match.raw_score}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {outcomePill ? (
+                    <Badge label={outcomePill.label} variant={outcomePill.variant} />
+                  ) : null}
+                </View>
+              </View>
+
+              {/* Inline Organiser Result Entry */}
+              {canEditResult ? (
+                eligibility === "awaiting_entrants" ||
+                eligibility === "awaiting_feeder" ? (
+                  <View style={styles.organiserInfoBox}>
+                    <Ionicons
+                      name="time-outline"
+                      size={16}
+                      color={colors.textMuted}
+                    />
+                    <Text style={styles.organiserInfoText}>
+                      Both sides must be decided before a result can be recorded.
+                    </Text>
+                  </View>
+                ) : eligibility === "editable" && !isEditing ? (
+                  <View style={styles.organiserCollapsedWrap}>
+                    {renderFeedbackBanner()}
+                    <Button
+                      label={
+                        needsScoreEntry
+                          ? "Add Score / Edit Result"
+                          : "Edit Result"
+                      }
+                      variant="outline"
+                      size="sm"
+                      onPress={handleStartEdit}
+                    />
+                  </View>
+                ) : eligibility === "editable" && isEditing && entrantA && entrantB ? (
+                  <View style={styles.organiserCard}>
+                    <View style={styles.organiserHeader}>
+                      <Text style={styles.organiserTitle}>
+                        {isAlreadyDecided ? "Edit Result" : "Record Result"}
+                      </Text>
+                      <Badge label="Organiser" variant="amber" />
+                    </View>
+
+                    {renderFeedbackBanner()}
+
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.fieldLabel}>Winner</Text>
+                      {[entrantA, entrantB].map((ent) => {
+                        const selected = winnerId === ent.id;
+                        return (
+                          <Pressable
+                            key={ent.id}
+                            disabled={matchMutation.isPending}
+                            onPress={() => {
+                              setWinnerId(ent.id);
+                              setConfirmClear(false);
+                            }}
+                            style={[
+                              styles.winnerOption,
+                              selected && {
+                                borderColor: theme.accent,
+                                backgroundColor: theme.accentSoft,
+                              },
+                            ]}
+                          >
+                            <View style={{ flex: 1 }}>
+                              <Text
+                                style={[
+                                  styles.winnerOptionName,
+                                  selected && { color: theme.badgeText },
+                                ]}
+                              >
+                                {ent.display_label}
+                              </Text>
+                              {ent.effective_grade ? (
+                                <Text style={styles.winnerOptionGrade}>
+                                  Grade {ent.effective_grade}
+                                </Text>
+                              ) : null}
+                            </View>
+                            <Ionicons
+                              name={
+                                selected
+                                  ? "checkmark-circle"
+                                  : "ellipse-outline"
+                              }
+                              size={20}
+                              color={
+                                selected ? theme.accent : colors.textMuted
+                              }
+                            />
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.fieldLabel}>Outcome</Text>
+                      <View style={styles.outcomeRow}>
+                        {ORGANISER_MATCH_OUTCOMES.map((opt) => {
+                          const active = outcomeType === opt;
+                          return (
+                            <Pressable
+                              key={opt}
+                              disabled={matchMutation.isPending}
+                              onPress={() => {
+                                setOutcomeType(opt);
+                                setConfirmClear(false);
+                              }}
+                              style={[
+                                styles.outcomePill,
+                                active && {
+                                  backgroundColor: theme.primary,
+                                  borderColor: theme.primary,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.outcomePillText,
+                                  active && styles.outcomePillTextActive,
+                                ]}
+                              >
+                                {OUTCOME_LABELS[opt]}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+
+                    {outcomeType === "completed" || outcomeType === "retired" ? (
+                      <View style={styles.fieldGroup}>
+                        <Text style={styles.fieldLabel}>
+                          {outcomeType === "retired"
+                            ? "Score at Retirement (optional)"
+                            : "Score"}
+                        </Text>
+                        <TextInput
+                          value={rawScore}
+                          onChangeText={(txt) => {
+                            setRawScore(txt);
+                            setConfirmClear(false);
+                          }}
+                          editable={!matchMutation.isPending}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          placeholder={
+                            outcomeType === "retired"
+                              ? "e.g. 6-4 2-1 (optional)"
+                              : "e.g. 6-4 6-3"
+                          }
+                          placeholderTextColor={colors.textMuted}
+                          style={styles.textInput}
+                        />
+                        {outcomeType === "completed" ? (
+                          <Text style={styles.fieldHint}>
+                            Winner&apos;s score first (e.g. 6-4 6-3 or 6-4 3-6 2-0)
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : null}
+
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.fieldLabel}>Played Date (optional)</Text>
+                      <View style={styles.dateRow}>
+                        <TextInput
+                          value={playedAt}
+                          onChangeText={(txt) => {
+                            setPlayedAt(txt);
+                            setConfirmClear(false);
+                          }}
+                          editable={!matchMutation.isPending}
+                          placeholder="YYYY-MM-DD"
+                          placeholderTextColor={colors.textMuted}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          style={[styles.textInput, styles.dateInput]}
+                        />
+                        <Pressable
+                          disabled={matchMutation.isPending}
+                          onPress={() => {
+                            setPlayedAt(getTodayIsoDate());
+                            setConfirmClear(false);
+                          }}
+                          style={styles.todayBtn}
+                        >
+                          <Text style={styles.todayBtnText}>Today</Text>
+                        </Pressable>
+                        {playedAt.trim().length > 0 ? (
+                          <Pressable
+                            disabled={matchMutation.isPending}
+                            onPress={() => {
+                              setPlayedAt("");
+                              setConfirmClear(false);
+                            }}
+                            hitSlop={8}
+                            accessibilityLabel="Clear played date"
+                          >
+                            <Ionicons
+                              name="close-circle"
+                              size={20}
+                              color={colors.textMuted}
+                            />
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    </View>
+
+                    <View style={styles.organiserActions}>
+                      <Button
+                        label="Save Result"
+                        disabled={winnerId === null || matchMutation.isPending}
+                        loading={matchMutation.isPending}
+                        onPress={handleSave}
+                      />
+                      {isAlreadyDecided ? (
+                        <View style={styles.secondaryActionsRow}>
+                          <Button
+                            label="Cancel"
+                            variant="outline"
+                            size="sm"
+                            disabled={matchMutation.isPending}
+                            onPress={handleCancelEdit}
+                            style={{ flex: 1 }}
+                          />
+                          <Button
+                            label={confirmClear ? "Confirm Clear" : "Clear Result"}
+                            variant={confirmClear ? "danger" : "outline"}
+                            size="sm"
+                            disabled={matchMutation.isPending}
+                            onPress={handleClear}
+                            style={{ flex: 1 }}
+                          />
+                        </View>
+                      ) : null}
+                    </View>
+                  </View>
+                ) : null
+              ) : null}
+
+              {/* Brookside Court-Side Starting Handicap Card */}
+              {edition.has_handicap_ruleset &&
+              entrantA &&
+              entrantB &&
+              !entrantA.is_bye &&
+              !entrantB.is_bye &&
+              !entrantA.is_pending_feeder &&
+              !entrantB.is_pending_feeder ? (
               <View
                 style={[
                   styles.handicapCard,
@@ -538,11 +1004,15 @@ export function MatchDetailSheet({
           </ScrollView>
         </Pressable>
       </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  keyboardAvoid: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(15, 23, 42, 0.52)",
@@ -607,7 +1077,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
   },
   body: {
-    maxHeight: 540,
+    flexShrink: 1,
+  },
+  bodyDesktop: {
+    maxHeight: 560,
   },
   bodyContent: {
     padding: spacing.lg,
@@ -833,5 +1306,175 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     color: "#92400E",
+  },
+  organiserInfoBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  organiserInfoText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textMuted,
+  },
+  organiserCollapsedWrap: {
+    gap: spacing.sm,
+  },
+  organiserCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  organiserHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  organiserTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  feedbackBanner: {
+    borderRadius: radii.md,
+    borderWidth: 1,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.sm,
+  },
+  feedbackOk: {
+    backgroundColor: colors.winBg,
+    borderColor: "#BBF7D0",
+  },
+  feedbackWarn: {
+    backgroundColor: colors.incompleteBg,
+    borderColor: "#FDE68A",
+  },
+  feedbackErr: {
+    backgroundColor: colors.dangerSoft,
+    borderColor: "#FECACA",
+  },
+  feedbackText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  feedbackTextOk: {
+    color: colors.winText,
+  },
+  feedbackTextWarn: {
+    color: "#92400E",
+  },
+  feedbackTextErr: {
+    color: colors.danger,
+  },
+  fieldGroup: {
+    gap: 6,
+  },
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.textSecondary,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  fieldHint: {
+    fontSize: 12,
+    color: colors.textMuted,
+    fontWeight: "500",
+  },
+  winnerOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.bg,
+  },
+  winnerOptionName: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  winnerOptionGrade: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textMuted,
+    marginTop: 1,
+  },
+  outcomeRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  outcomePill: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceMuted,
+  },
+  outcomePillText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.textSecondary,
+  },
+  outcomePillTextActive: {
+    color: colors.white,
+    fontWeight: "800",
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.md,
+    backgroundColor: colors.bg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  dateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  dateInput: {
+    flex: 1,
+    fontVariant: ["tabular-nums"],
+  },
+  todayBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceMuted,
+  },
+  todayBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.navy,
+  },
+  organiserActions: {
+    gap: spacing.sm,
+    paddingTop: 2,
+  },
+  secondaryActionsRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
   },
 });

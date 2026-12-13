@@ -20,7 +20,7 @@ import { apiClient, extractApiError } from "../../src/api/client";
 import { getAdminUrl } from "../../src/api/config";
 import type { SubscriptionRef } from "../../src/api/types";
 import { useAuth } from "../../src/auth/AuthContext";
-import { canAccessBrooksideOrganiser } from "../../src/auth/roles";
+import { canShowBrooksideOrganiserWorkspace } from "../../src/auth/roles";
 import { AdminLinkButton } from "../../src/components/AdminLinkButton";
 import { WhatsAppLinkButton } from "../../src/components/WhatsAppLinkButton";
 import {
@@ -50,13 +50,19 @@ import {
   sendTestNotificationAsync,
   syncPushNotificationsForSessionAsync,
 } from "../../src/notifications/pushNotifications";
-import { colors, radii, spacing } from "../../src/theme/tokens";
+import { colors, radii, spacing, useResponsive } from "../../src/theme/tokens";
 
 export default function AccountScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, isHydrating, logout, refreshUser } = useAuth();
+  const { isDesktop } = useResponsive();
   const adminUrl = getAdminUrl(user);
+  const showOrganiserWorkspace = canShowBrooksideOrganiserWorkspace(
+    user,
+    Platform.OS,
+    isDesktop
+  );
   const autofillKey = useAndroidAutofillKey();
   const newPasswordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
@@ -233,7 +239,7 @@ export default function AccountScreen() {
                 onPress={() => router.push(`/player/${data.player_slug || data.player_id}` as never)}
               />
             ) : null}
-            {canAccessBrooksideOrganiser(user) ? (
+            {showOrganiserWorkspace ? (
               <Button
                 label="Brookside Organiser"
                 variant="primary"
