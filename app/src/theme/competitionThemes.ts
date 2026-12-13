@@ -157,7 +157,7 @@ export function formatOutcomePill(
     case "bye":
       return { label: "Bye", variant: "neutral" };
     case "unplayed":
-      return { label: "Scheduled", variant: "blue" };
+      return null;
     default:
       return null;
   }

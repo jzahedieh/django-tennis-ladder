@@ -6,6 +6,7 @@ import {
   LADDER_THEME,
   SUMMER_THEME,
   formatHandicapPoints,
+  formatOutcomePill,
   getCompetitionTheme,
   getDrawEventRank,
   sortDraws,
@@ -106,5 +107,14 @@ describe("competitionThemes", () => {
     assert.equal(formatHandicapPoints(0), "0");
     assert.equal(formatHandicapPoints(15), "+15");
     assert.equal(formatHandicapPoints(-30), "-30");
+  });
+
+  it("hides outcome pills for unplayed matches while keeping bye and walkover labels", () => {
+    assert.equal(formatOutcomePill("unplayed"), null);
+    assert.equal(formatOutcomePill(""), null);
+    assert.deepEqual(formatOutcomePill("bye"), { label: "Bye", variant: "neutral" });
+    assert.deepEqual(formatOutcomePill("walkover"), { label: "WO", variant: "amber" });
+    assert.deepEqual(formatOutcomePill("retired"), { label: "Ret", variant: "danger" });
+    assert.deepEqual(formatOutcomePill("default"), { label: "Def", variant: "danger" });
   });
 });

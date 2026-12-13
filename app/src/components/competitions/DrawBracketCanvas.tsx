@@ -450,6 +450,7 @@ export function DrawBracketCanvas({
                 entrantInvolvesUser(entA) || entrantInvolvesUser(entB);
               const scoreText = formatSetScores(m.sets) || m.raw_score || "";
               const pill = formatOutcomePill(m.outcome_type);
+              const footerLabel = scoreText || (pill ? pill.label : "");
 
               return (
                 <Pressable
@@ -517,7 +518,12 @@ export function DrawBracketCanvas({
                     </View>
                   ))}
 
-                  <View style={styles.nodeFooter}>
+                  <View
+                    style={[
+                      styles.nodeFooter,
+                      !footerLabel && styles.nodeFooterEmpty,
+                    ]}
+                  >
                     <Text
                       style={[
                         styles.nodeScore,
@@ -525,8 +531,7 @@ export function DrawBracketCanvas({
                       ]}
                       numberOfLines={1}
                     >
-                      {scoreText ||
-                        (pill ? pill.label : "Scheduled")}
+                      {footerLabel || " "}
                     </Text>
                     {pill && scoreText ? (
                       <Text style={styles.nodePillMini}>{pill.label}</Text>
@@ -703,6 +708,9 @@ const styles = StyleSheet.create({
     borderTopColor: colors.surfaceMuted,
     paddingTop: 3,
     gap: 4,
+  },
+  nodeFooterEmpty: {
+    borderTopColor: "transparent",
   },
   nodeScore: {
     fontSize: 11,
