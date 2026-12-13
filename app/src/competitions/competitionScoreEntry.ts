@@ -4,12 +4,19 @@ import type {
   PlayerSetScoreIn,
 } from "../api/types";
 
-export type ScoringFormat = "handicap_win_by_two" | "best_of_3_tb7";
+export type ThirdSetFormat =
+  | "handicap_win_by_two"
+  | "full_set_tb7"
+  | "match_tb10"
+  | "match_tb10_optional";
+
+export type ScoringFormat = ThirdSetFormat | "best_of_3_tb7";
 export type SetSideWinner = "me" | "opp";
 export type PlayerOutcomeChoice = "won" | "lost" | "retired" | "walkover";
 
 export const STANDARD_LOSER_GAMES = [0, 1, 2, 3, 4, 5, 6] as const;
 export const BROOKSIDE_DECIDER_LOSER_GAMES = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
+export const MATCH_TB10_LOSER_POINTS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 export interface RetiredSetDraft {
   myGames: number;
@@ -26,10 +33,28 @@ export interface ScoreFormState {
   set2Winner: SetSideWinner;
   set2LoserGames: number;
   set2Tb: string;
+  set3Mode: "full_set" | "match_tb10";
   set3DeciderLoserGames: number;
+  set3Tb10LoserPoints: number;
   set3StdLoserGames: number;
   set3StdTb: string;
   retiredSets: RetiredSetDraft[];
+}
+
+export function resolveEffectiveThirdSetFormat(
+  matchThirdSetFormat?: string | null,
+  fallbackScoringFormat?: string | null
+): ThirdSetFormat {
+  const candidate = matchThirdSetFormat || fallbackScoringFormat;
+  if (
+    candidate === "handicap_win_by_two" ||
+    candidate === "full_set_tb7" ||
+    candidate === "match_tb10" ||
+    candidate === "match_tb10_optional"
+  ) {
+    return candidate;
+  }
+  return "full_set_tb7";
 }
 
 export function formatStandardSetLabel(loserGames: number): string {
@@ -41,6 +66,11 @@ export function formatStandardSetLabel(loserGames: number): string {
 export function formatBrooksideDeciderLabel(loserGames: number): string {
   const safeLoser = Math.max(0, loserGames);
   return `${safeLoser + 2}–${safeLoser}`;
+}
+
+export function formatMatchTb10Label(loserPoints: number): string {
+  const safeLoser = Math.max(0, Math.floor(loserPoints));
+  return safeLoser <= 8 ? `10–${safeLoser}` : `${safeLoser + 2}–${safeLoser}`;
 }
 
 export function standardLoserToGames(
@@ -64,6 +94,25 @@ export function deciderLoserToGames(
     : { my_games: safeLoser, opp_games: winGames };
 }
 
+export function matchTb10LoserToPoints(
+  winner: SetSideWinner,
+  loserPoints: number
+): { my_games: number; opp_games: number } {
+  const safeLoser = Math.max(0, Math.min(97, Math.floor(loserPoints)));
+  const winPts = safeLoser <= 8 ? 10 : safeLoser + 2;
+  return winner === "me"
+    ? { my_games: winPts, opp_games: safeLoser }
+    : { my_games: safeLoser, opp_games: winPts };
+}
+
+export function isMatchTb10SetScore(s: {
+  my_games: number;
+  opp_games: number;
+  tb?: number | null;
+}): boolean {
+  return Math.max(s.my_games, s.opp_games) >= 10 && s.tb == null;
+}
+
 export function createDefaultScoreForm(
   outcome: PlayerOutcomeChoice = "won"
 ): ScoreFormState {
@@ -77,7 +126,9 @@ export function createDefaultScoreForm(
     set2Winner: side,
     set2LoserGames: 4,
     set2Tb: "",
+    set3Mode: "match_tb10",
     set3DeciderLoserGames: 0,
+    set3Tb10LoserPoints: 7,
     set3StdLoserGames: 4,
     set3StdTb: "",
     retiredSets: [],
@@ -229,6 +280,14 @@ export function buildPlayerSubmitPayload(
         ...deciderLoserToGames(matchWinner, form.set3DeciderLoserGames),
         tb: null,
       });
+    } else if (
+      scoringFormat === "match_tb10" ||
+      (scoringFormat === "match_tb10_optional" && form.set3Mode === "match_tb10")
+    ) {
+      sets.push({
+        ...matchTb10LoserToPoints(matchWinner, form.set3Tb10LoserPoints),
+        tb: null,
+      });
     } else {
       const s3Games = standardLoserToGames(matchWinner, form.set3StdLoserGames);
       const s3Tb = parseOptionalTiebreak(form.set3StdTb, form.set3StdLoserGames, 3);
@@ -289,6 +348,12 @@ export function formatScoreFormPreview(
     if (scoringFormat === "handicap_win_by_two") {
       const s3 = deciderLoserToGames(matchWinner, form.set3DeciderLoserGames);
       parts.push(`${s3.my_games}–${s3.opp_games}`);
+    } else if (
+      scoringFormat === "match_tb10" ||
+      (scoringFormat === "match_tb10_optional" && form.set3Mode === "match_tb10")
+    ) {
+      const s3 = matchTb10LoserToPoints(matchWinner, form.set3Tb10LoserPoints);
+      parts.push(`${s3.my_games}–${s3.opp_games}`);
     } else {
       const s3 = standardLoserToGames(matchWinner, form.set3StdLoserGames);
       parts.push(fmt(s3, form.set3StdTb, form.set3StdLoserGames));
@@ -347,7 +412,14 @@ export function hydrateScoreFormFromEnteredMatch(
     const loserG3 = Math.min(s3.my_games, s3.opp_games);
     if (scoringFormat === "handicap_win_by_two") {
       next.set3DeciderLoserGames = Math.max(0, loserG3);
+    } else if (
+      scoringFormat === "match_tb10" ||
+      (scoringFormat === "match_tb10_optional" && isMatchTb10SetScore(s3))
+    ) {
+      next.set3Mode = "match_tb10";
+      next.set3Tb10LoserPoints = Math.max(0, loserG3);
     } else {
+      next.set3Mode = "full_set";
       next.set3StdLoserGames = Math.min(6, loserG3);
       next.set3StdTb =
         s3.tb !== null && s3.tb !== undefined ? String(s3.tb) : "";

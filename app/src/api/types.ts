@@ -50,6 +50,7 @@ export type ClubRivalryStatOut = ApiSchema<"ClubRivalryStatOut">;
 
 export type CompetitorRefOut = ApiSchema<"CompetitorRefOut">;
 export type CompetitionEditionSummaryOut = ApiSchema<"CompetitionEditionSummaryOut">;
+export type EditionRulesConfigSchema = ApiSchema<"EditionRulesConfigSchema">;
 export type CompetitionOut = ApiSchema<"CompetitionOut">;
 export type CompetitionsListOut = ApiSchema<"CompetitionsListOut">;
 export type EntrantMemberOut = ApiSchema<"EntrantMemberOut">;
@@ -95,6 +96,8 @@ export type CompetitionSeedStatOut = ApiSchema<"CompetitionSeedStatOut">;
 export type CompetitionLeaderboardsOut = ApiSchema<"CompetitionLeaderboardsOut">;
 export type CompetitionStatsOut = ApiSchema<"CompetitionStatsOut">;
 
+export type OrganiserCompetitionOptionOut = ApiSchema<"OrganiserCompetitionOptionOut">;
+export type OrganiserCompetitionsListOut = ApiSchema<"OrganiserCompetitionsListOut">;
 export type OrganiserRuleSetOptionOut = ApiSchema<"OrganiserRuleSetOptionOut">;
 export type OrganiserEditionHealthOut = ApiSchema<"OrganiserEditionHealthOut">;
 export type OrganiserEditionsListOut = ApiSchema<"OrganiserEditionsListOut">;

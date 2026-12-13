@@ -67,7 +67,7 @@ export function getCompetitionTheme(
   if (s.includes("brookside") || t === "handicap") {
     return BROOKSIDE_THEME;
   }
-  if (s.includes("summer") || t === "championship") {
+  if (s.includes("summer") || s.includes("championship") || t === "championship") {
     return SUMMER_THEME;
   }
   if (!s) {

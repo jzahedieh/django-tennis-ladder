@@ -7,10 +7,14 @@ import {
   buildPlayerSubmitPayload,
   createDefaultScoreForm,
   formatBrooksideDeciderLabel,
+  formatMatchTb10Label,
   formatScoreFormPreview,
   formatStandardSetLabel,
   hydrateScoreFormFromEnteredMatch,
+  isMatchTb10SetScore,
+  matchTb10LoserToPoints,
   needsThirdSet,
+  resolveEffectiveThirdSetFormat,
 } from "../competitionScoreEntry.ts";
 
 describe("competitionScoreEntry labels and defaults", () => {
@@ -213,6 +217,106 @@ describe("edit hydration round-trip", () => {
           { my_games: 6, opp_games: 7, tb: 8 },
         ],
       }
+    );
+  });
+});
+
+describe("10-point championship tie-break (match_tb10 & match_tb10_optional)", () => {
+  it("resolves effective format and formats/maps 10-pt TB points accurately", () => {
+    assert.equal(resolveEffectiveThirdSetFormat("match_tb10", "best_of_3_tb7"), "match_tb10");
+    assert.equal(
+      resolveEffectiveThirdSetFormat(null, "best_of_3_tb7"),
+      "full_set_tb7"
+    );
+    assert.equal(formatMatchTb10Label(0), "10–0");
+    assert.equal(formatMatchTb10Label(8), "10–8");
+    assert.equal(formatMatchTb10Label(9), "11–9");
+    assert.equal(formatMatchTb10Label(10), "12–10");
+
+    assert.deepEqual(matchTb10LoserToPoints("me", 7), {
+      my_games: 10,
+      opp_games: 7,
+    });
+    assert.deepEqual(matchTb10LoserToPoints("opp", 10), {
+      my_games: 10,
+      opp_games: 12,
+    });
+    assert.equal(isMatchTb10SetScore({ my_games: 10, opp_games: 7, tb: null }), true);
+    assert.equal(isMatchTb10SetScore({ my_games: 7, opp_games: 6, tb: 4 }), false);
+  });
+
+  it("builds and previews match_tb10 payloads for standard and extended tie-breaks", () => {
+    let form = createDefaultScoreForm("won");
+    form = applySetWinnerChange(form, 2, "opp");
+    form.set1LoserGames = 4;
+    form.set2LoserGames = 3;
+    form.set3Tb10LoserPoints = 7;
+
+    assert.deepEqual(buildPlayerSubmitPayload(form, "match_tb10"), {
+      outcome: "won",
+      winner_side: null,
+      sets: [
+        { my_games: 6, opp_games: 4, tb: null },
+        { my_games: 3, opp_games: 6, tb: null },
+        { my_games: 10, opp_games: 7, tb: null },
+      ],
+    });
+    assert.equal(formatScoreFormPreview(form, "match_tb10"), "6–4, 3–6, 10–7");
+
+    form.set3Tb10LoserPoints = 10; // 12-10
+    assert.deepEqual(buildPlayerSubmitPayload(form, "match_tb10").sets[2], {
+      my_games: 12,
+      opp_games: 10,
+      tb: null,
+    });
+    assert.equal(formatScoreFormPreview(form, "match_tb10"), "6–4, 3–6, 12–10");
+  });
+
+  it("supports toggling between 10-pt TB and full 3rd set under match_tb10_optional and round-trips hydration", () => {
+    let form = createDefaultScoreForm("lost");
+    form = applySetWinnerChange(form, 1, "me");
+    form.set3Mode = "full_set";
+    form.set3StdLoserGames = 6;
+    form.set3StdTb = "4";
+
+    const fullPayload = buildPlayerSubmitPayload(form, "match_tb10_optional");
+    assert.deepEqual(fullPayload.sets[2], { my_games: 6, opp_games: 7, tb: 4 });
+    assert.equal(
+      formatScoreFormPreview(form, "match_tb10_optional"),
+      "6–4, 4–6, 6–7(4)"
+    );
+
+    const hydratedFull = hydrateScoreFormFromEnteredMatch(
+      {
+        did_win: false,
+        outcome_type: "completed",
+        sets: fullPayload.sets.map((s) => ({ ...s, tb: s.tb ?? null })),
+      },
+      "match_tb10_optional"
+    );
+    assert.equal(hydratedFull.set3Mode, "full_set");
+    assert.deepEqual(
+      buildPlayerSubmitPayload(hydratedFull, "match_tb10_optional"),
+      fullPayload
+    );
+
+    const hydratedTb10 = hydrateScoreFormFromEnteredMatch(
+      {
+        did_win: true,
+        outcome_type: "completed",
+        sets: [
+          { my_games: 6, opp_games: 3, tb: null },
+          { my_games: 4, opp_games: 6, tb: null },
+          { my_games: 11, opp_games: 9, tb: null },
+        ],
+      },
+      "match_tb10_optional"
+    );
+    assert.equal(hydratedTb10.set3Mode, "match_tb10");
+    assert.equal(hydratedTb10.set3Tb10LoserPoints, 9);
+    assert.equal(
+      formatScoreFormPreview(hydratedTb10, "match_tb10_optional"),
+      "6–3, 4–6, 11–9"
     );
   });
 });

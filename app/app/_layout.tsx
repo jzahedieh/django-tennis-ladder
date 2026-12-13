@@ -79,6 +79,10 @@ function RootShell() {
             name="organiser/brookside/index"
             options={{ title: "Brookside Organiser" }}
           />
+          <Stack.Screen
+            name="organiser/[slug]/index"
+            options={{ title: "Organiser Workspace" }}
+          />
           <Stack.Screen name="accounts/login" options={{ title: "Sign In" }} />
           <Stack.Screen name="login" options={{ title: "Sign In" }} />
           <Stack.Screen

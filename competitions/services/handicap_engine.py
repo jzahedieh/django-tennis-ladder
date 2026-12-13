@@ -29,6 +29,7 @@ from competitions.services.brookside_2026_tables import (
     get_brookside_2026_tables,
 )
 from competitions.services.handicap import combine_doubles_grade, ordered_grade_pair_key
+from competitions.services.rules import edition_uses_handicap
 from ladder.models import League, Result, Season
 
 MIN_RECENT_LADDER_MATCHES = 3
@@ -726,49 +727,21 @@ def _resolve_genders_for_competitors(
     return genders
 
 
-def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
-    """
-    Build the full organiser workspace payload for a Brookside edition:
-    - Ratings review rows (with suggestions, confidence, signals, overrides)
-    - Fill-in-the-Blanks queues (TBC/unrated entrants, low/new players, unrecorded/missing-score matches, missing club team)
-    - Summary counts and draw metadata
-    """
-    ratings = list(
-        edition.ratings.select_related(
-            "competitor__ladder_player",
-            "competitor_a__ladder_player",
-            "competitor_b__ladder_player",
-            "overridden_by",
-        )
-    )
-    draws = sorted(
-        edition.draws.select_related("parent_draw")
-        .prefetch_related(
-            "rounds",
-            "entrants__members__competitor__ladder_player",
-            "entrants__feeder_match__round",
-            "entrants__feeder_match__entrant_a__members__competitor",
-            "entrants__feeder_match__entrant_b__members__competitor",
-            "entrants__feeder_eligible_entrant__members__competitor",
-            "matches__round",
-        ),
-        key=draw_sort_key,
-    )
-
-    competitors_by_id: dict[int, Competitor] = {}
-    for r in ratings:
-        for comp in (r.competitor, r.competitor_a, r.competitor_b):
-            if comp is not None:
-                competitors_by_id[comp.id] = comp
-
-    for draw in draws:
-        for ent in draw.entrants.all():
-            for mem in ent.members.all():
-                if mem.competitor is not None:
-                    competitors_by_id[mem.competitor.id] = mem.competitor
-
+def _build_ratings_review_section(
+    *,
+    edition: CompetitionEdition,
+    ratings: list[EditionRating],
+    draws: list[Draw],
+    competitors_by_id: dict[int, Competitor],
+    genders: dict[int, str],
+) -> tuple[
+    list[dict],
+    dict[tuple[str, int], EditionRating],
+    dict[tuple[int, int], EditionRating],
+    dict[tuple[int, str], str],
+    dict[int, dict],
+]:
     all_comp_ids = set(competitors_by_id.keys())
-    genders = _resolve_genders_for_competitors(competitors_by_id, ratings, draws)
     ladder_signals = _fetch_ladder_signals_map(edition, competitors_by_id)
     (
         prior_single,
@@ -1044,6 +1017,83 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
             row["display_label"].lower(),
         )
     )
+    return (
+        ratings_review,
+        rating_by_single,
+        rating_by_mixed,
+        indiv_effective_grade,
+        ladder_signals,
+    )
+
+
+def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
+    """
+    Build the full organiser workspace payload for an edition:
+    - Ratings review rows (when handicap-enabled; empty otherwise)
+    - Fill-in-the-Blanks queues (TBC/unrated or incomplete entrants, unrecorded/missing-score matches, missing club team)
+    - Summary counts and draw metadata
+    """
+    uses_hc = edition_uses_handicap(edition)
+    ratings = (
+        list(
+            edition.ratings.select_related(
+                "competitor__ladder_player",
+                "competitor_a__ladder_player",
+                "competitor_b__ladder_player",
+                "overridden_by",
+            )
+        )
+        if uses_hc
+        else []
+    )
+    draws = sorted(
+        edition.draws.select_related("parent_draw")
+        .prefetch_related(
+            "rounds",
+            "entrants__members__competitor__ladder_player",
+            "entrants__feeder_match__round",
+            "entrants__feeder_match__entrant_a__members__competitor",
+            "entrants__feeder_match__entrant_b__members__competitor",
+            "entrants__feeder_eligible_entrant__members__competitor",
+            "matches__round",
+        ),
+        key=draw_sort_key,
+    )
+
+    competitors_by_id: dict[int, Competitor] = {}
+    for r in ratings:
+        for comp in (r.competitor, r.competitor_a, r.competitor_b):
+            if comp is not None:
+                competitors_by_id[comp.id] = comp
+
+    for draw in draws:
+        for ent in draw.entrants.all():
+            for mem in ent.members.all():
+                if mem.competitor is not None:
+                    competitors_by_id[mem.competitor.id] = mem.competitor
+
+    genders = _resolve_genders_for_competitors(competitors_by_id, ratings, draws)
+
+    if uses_hc:
+        (
+            ratings_review,
+            rating_by_single,
+            rating_by_mixed,
+            indiv_effective_grade,
+            ladder_signals,
+        ) = _build_ratings_review_section(
+            edition=edition,
+            ratings=ratings,
+            draws=draws,
+            competitors_by_id=competitors_by_id,
+            genders=genders,
+        )
+    else:
+        ratings_review = []
+        rating_by_single = {}
+        rating_by_mixed = {}
+        indiv_effective_grade = {}
+        ladder_signals = {}
 
     # Build Fill-in-the-Blanks Queues
     tbc_entrants: list[dict] = []
@@ -1090,7 +1140,7 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
             eff_norm = normalize_historical_grade(ent.effective_grade)
             issues: list[str] = []
 
-            if not ent.effective_grade or eff_norm == TBC_GRADE:
+            if uses_hc and (not ent.effective_grade or eff_norm == TBC_GRADE):
                 issues.append("tbc_grade")
             if draw.is_doubles and len(members) == 1:
                 issues.append("awaiting_partner")
@@ -1107,40 +1157,41 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
                 for m in members
                 if m.competitor is not None and not is_tbc_competitor(m.competitor)
             ]
-            if draw.gender_category == Draw.GenderCategory.MIXED and len(cids) == 2:
+            if uses_hc and draw.gender_category == Draw.GenderCategory.MIXED and len(cids) == 2:
                 pair = (min(cids[0], cids[1]), max(cids[0], cids[1]))
                 if rating_grade_by_mixed.get(pair, TBC_GRADE) == TBC_GRADE:
                     issues.append("missing_mixed_rating")
 
             # Compute suggested effective grade for quick-fix
-            suggested_eff = TBC_GRADE
-            if draw.gender_category == Draw.GenderCategory.MIXED and len(cids) == 2:
-                pair = (min(cids[0], cids[1]), max(cids[0], cids[1]))
-                s_row = suggestion_by_row_key.get(f"mixed:{pair[0]}:{pair[1]}")
-                if s_row:
-                    suggested_eff = (
-                        s_row["final_grade"]
-                        if s_row["final_grade"] != TBC_GRADE
-                        else s_row["suggested_grade"]
-                    )
-            elif draw.gender_category in {"men", "women"}:
-                if draw.is_doubles and len(cids) == 2:
-                    g1 = rating_grade_by_single.get(
-                        (draw.gender_category, cids[0]),
-                        indiv_effective_grade.get((cids[0], draw.gender_category), TBC_GRADE),
-                    )
-                    g2 = rating_grade_by_single.get(
-                        (draw.gender_category, cids[1]),
-                        indiv_effective_grade.get((cids[1], draw.gender_category), TBC_GRADE),
-                    )
-                    suggested_eff = suggest_doubles_grade(
-                        g1, g2, edition.handicap_ruleset
-                    )
-                elif not draw.is_doubles and len(cids) == 1:
-                    suggested_eff = rating_grade_by_single.get(
-                        (draw.gender_category, cids[0]),
-                        indiv_effective_grade.get((cids[0], draw.gender_category), TBC_GRADE),
-                    )
+            suggested_eff = TBC_GRADE if uses_hc else ""
+            if uses_hc:
+                if draw.gender_category == Draw.GenderCategory.MIXED and len(cids) == 2:
+                    pair = (min(cids[0], cids[1]), max(cids[0], cids[1]))
+                    s_row = suggestion_by_row_key.get(f"mixed:{pair[0]}:{pair[1]}")
+                    if s_row:
+                        suggested_eff = (
+                            s_row["final_grade"]
+                            if s_row["final_grade"] != TBC_GRADE
+                            else s_row["suggested_grade"]
+                        )
+                elif draw.gender_category in {"men", "women"}:
+                    if draw.is_doubles and len(cids) == 2:
+                        g1 = rating_grade_by_single.get(
+                            (draw.gender_category, cids[0]),
+                            indiv_effective_grade.get((cids[0], draw.gender_category), TBC_GRADE),
+                        )
+                        g2 = rating_grade_by_single.get(
+                            (draw.gender_category, cids[1]),
+                            indiv_effective_grade.get((cids[1], draw.gender_category), TBC_GRADE),
+                        )
+                        suggested_eff = suggest_doubles_grade(
+                            g1, g2, edition.handicap_ruleset
+                        )
+                    elif not draw.is_doubles and len(cids) == 1:
+                        suggested_eff = rating_grade_by_single.get(
+                            (draw.gender_category, cids[0]),
+                            indiv_effective_grade.get((cids[0], draw.gender_category), TBC_GRADE),
+                        )
 
             if issues:
                 # Deduplicate preserving order
@@ -1158,7 +1209,11 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
                         or " / ".join(
                             format_member_name(m, authenticated=True) for m in members
                         ),
-                        "effective_grade": ent.effective_grade or TBC_GRADE,
+                        "effective_grade": (
+                            (ent.effective_grade or TBC_GRADE)
+                            if uses_hc
+                            else (ent.effective_grade or "")
+                        ),
                         "suggested_effective_grade": suggested_eff,
                         "seed": ent.seed,
                         "issue_reasons": dedup_issues,
@@ -1184,7 +1239,8 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
                                         TBC_GRADE,
                                     )
                                     if (
-                                        m.competitor_id
+                                        uses_hc
+                                        and m.competitor_id
                                         and genders.get(m.competitor_id, "") in {"men", "women"}
                                     )
                                     else ""
@@ -1283,44 +1339,55 @@ def build_edition_organiser_workspace(edition: CompetitionEdition) -> dict:
     # Missing Club Team or Gender queue (Women / unknown gender prioritized first)
     gender_sort = {"": 0, "women": 1, "men": 2}
     missing_team_competitors: list[dict] = []
-    for cid, comp in competitors_by_id.items():
-        if comp.is_anonymized or is_tbc_competitor(comp):
-            continue
-        inferred_g = genders.get(cid, "")
-        if comp.club_team_tier is not None and inferred_g:
-            continue
-        lsig = ladder_signals.get(cid, {})
-        missing_team_competitors.append(
-            {
-                "competitor": _serialize_organiser_competitor(
-                    comp, inferred_gender=inferred_g
-                ),
-                "ladder_division": lsig.get("ladder_division"),
-                "ladder_season_name": lsig.get("ladder_season_name"),
-                "current_rating": (
-                    rating_grade_by_single.get((inferred_g, cid))
-                    if inferred_g in {"men", "women"}
-                    else None
-                ),
-            }
-        )
+    if uses_hc:
+        for cid, comp in competitors_by_id.items():
+            if comp.is_anonymized or is_tbc_competitor(comp):
+                continue
+            inferred_g = genders.get(cid, "")
+            if comp.club_team_tier is not None and inferred_g:
+                continue
+            lsig = ladder_signals.get(cid, {})
+            missing_team_competitors.append(
+                {
+                    "competitor": _serialize_organiser_competitor(
+                        comp, inferred_gender=inferred_g
+                    ),
+                    "ladder_division": lsig.get("ladder_division"),
+                    "ladder_season_name": lsig.get("ladder_season_name"),
+                    "current_rating": (
+                        rating_grade_by_single.get((inferred_g, cid))
+                        if inferred_g in {"men", "women"}
+                        else None
+                    ),
+                }
+            )
 
-    missing_team_competitors.sort(
-        key=lambda item: (
-            gender_sort.get(item["competitor"]["gender"], 2),
-            item["competitor"]["display_name"].lower(),
+        missing_team_competitors.sort(
+            key=lambda item: (
+                gender_sort.get(item["competitor"]["gender"], 2),
+                item["competitor"]["display_name"].lower(),
+            )
         )
-    )
 
     counts = {
         "total_ratings_rows": len(ratings_review),
-        "rated_count": sum(1 for r in ratings_review if r["final_grade"] != TBC_GRADE),
-        "overridden_count": sum(1 for r in ratings_review if r["is_overridden"]),
+        "rated_count": (
+            sum(1 for r in ratings_review if r["final_grade"] != TBC_GRADE)
+            if uses_hc
+            else 0
+        ),
+        "overridden_count": (
+            sum(1 for r in ratings_review if r["is_overridden"]) if uses_hc else 0
+        ),
         "tbc_or_unrated_entrants": len(tbc_entrants),
-        "low_or_new_players": sum(
-            1
-            for r in ratings_review
-            if r["confidence"] == "low" or r["is_new_player"]
+        "low_or_new_players": (
+            sum(
+                1
+                for r in ratings_review
+                if r["confidence"] == "low" or r["is_new_player"]
+            )
+            if uses_hc
+            else 0
         ),
         "unrecorded_matches": sum(
             1 for m in matches_queue if m["queue_reason"] == "unrecorded_winner"

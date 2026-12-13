@@ -23,7 +23,10 @@ import type {
   OrganiserDrawMetaOut,
   OrganiserPeopleSearchOptionOut,
 } from "../../api/types";
-import { BROOKSIDE_THEME } from "../../theme/competitionThemes";
+import {
+  BROOKSIDE_THEME,
+  type CompetitionTheme,
+} from "../../theme/competitionThemes";
 import { colors, radii, spacing } from "../../theme/tokens";
 import { Badge, Button, Card, EmptyState, LoadingState } from "../ui";
 
@@ -85,10 +88,18 @@ type ResolvedMemberChoice = {
 };
 
 export function EntriesImportPanel({
+  competitionSlug = "brookside",
+  competitionName = "Brookside",
+  hasHandicap = true,
+  theme = BROOKSIDE_THEME,
   year,
   draws,
   onWorkspaceChanged,
 }: {
+  competitionSlug?: string;
+  competitionName?: string;
+  hasHandicap?: boolean;
+  theme?: CompetitionTheme;
   year: number;
   draws: OrganiserDrawMetaOut[];
   onWorkspaceChanged: () => void;
@@ -247,13 +258,24 @@ export function EntriesImportPanel({
   });
 
   const drawEntrantsQuery = useQuery({
-    queryKey: ["organiser-draw-entrants-manage", year, manageDrawSlug],
+    queryKey: [
+      "organiser-draw-entrants-manage",
+      competitionSlug,
+      year,
+      manageDrawSlug,
+    ],
     enabled: Boolean(mode === "entrants" && manageDrawSlug),
     queryFn: async () => {
       const { data, error } = await apiClient.GET(
-        "/v1/competitions/organiser/brookside/{year}/draws/{draw_slug}/matches/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/draws/{draw_slug}/matches/",
         {
-          params: { path: { year, draw_slug: manageDrawSlug } },
+          params: {
+            path: {
+              competition_slug: competitionSlug,
+              year,
+              draw_slug: manageDrawSlug,
+            },
+          },
         }
       );
       if (error || !data) {
@@ -266,9 +288,9 @@ export function EntriesImportPanel({
   const csvPreviewMutation = useMutation({
     mutationFn: async (overrideMapping: OrganiserCsvMappingIn | null) => {
       const { data, error } = await apiClient.POST(
-        "/v1/competitions/organiser/brookside/{year}/entries/csv-preview/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/entries/csv-preview/",
         {
-          params: { path: { year } },
+          params: { path: { competition_slug: competitionSlug, year } },
           body: {
             event_key: csvEventKey,
             csv_text: csvText,
@@ -359,14 +381,14 @@ export function EntriesImportPanel({
       });
 
       const { data, error } = await apiClient.POST(
-        "/v1/competitions/organiser/brookside/{year}/entries/csv-commit/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/entries/csv-commit/",
         {
-          params: { path: { year } },
+          params: { path: { competition_slug: competitionSlug, year } },
           body: {
             event_key: preview.event_key,
             rows: commitRows,
             create_draw_if_missing: true,
-            auto_assign_ratings: autoAssignRatings,
+            auto_assign_ratings: hasHandicap ? autoAssignRatings : false,
           },
         }
       );
@@ -381,9 +403,12 @@ export function EntriesImportPanel({
         res.draws_touched && res.draws_touched.length > 0
           ? res.draws_touched.join(", ")
           : res.draw_slug;
+      const msg = hasHandicap
+        ? `Imported ${res.entrants_created} entrant(s) into ${drawsLbl} (${res.competitors_created} new player(s), ${res.ratings_created} rating(s) created, ${res.ratings_auto_assigned ?? 0} auto-rated from prior/engine, ${res.entrants_skipped_duplicate} duplicate(s) skipped).`
+        : `Imported ${res.entrants_created} entrant(s) into ${drawsLbl} (${res.competitors_created} new player(s), ${res.entrants_skipped_duplicate} duplicate(s) skipped).`;
       setNotice({
         type: "ok",
-        text: `Imported ${res.entrants_created} entrant(s) into ${drawsLbl} (${res.competitors_created} new player(s), ${res.ratings_created} rating(s) created, ${res.ratings_auto_assigned ?? 0} auto-rated from prior/engine, ${res.entrants_skipped_duplicate} duplicate(s) skipped).`,
+        text: msg,
       });
       onWorkspaceChanged();
     },
@@ -414,9 +439,9 @@ export function EntriesImportPanel({
       }
 
       const { data, error } = await apiClient.POST(
-        "/v1/competitions/organiser/brookside/{year}/entries/",
+        "/v1/competitions/organiser/competitions/{competition_slug}/{year}/entries/",
         {
-          params: { path: { year } },
+          params: { path: { competition_slug: competitionSlug, year } },
           body: {
             category: ev.category,
             is_doubles: ev.isDoubles,
@@ -424,7 +449,7 @@ export function EntriesImportPanel({
             competitor_ids: compIds,
             ladder_player_ids: lpIds,
             new_players: newPlayers,
-            grade: lateGrade,
+            grade: hasHandicap ? lateGrade : "",
             override_reason: lateReason,
             notes: "",
           },
@@ -441,7 +466,9 @@ export function EntriesImportPanel({
       setLateReason("");
       setNotice({
         type: "ok",
-        text: `Added ${res.display_label} (${res.grade}) to ${res.draw_slug ?? "edition"}.`,
+        text: `Added ${res.display_label}${
+          hasHandicap && res.grade ? ` (${res.grade})` : ""
+        } to ${res.draw_slug ?? "edition"}.`,
       });
       onWorkspaceChanged();
     },
@@ -484,7 +511,7 @@ export function EntriesImportPanel({
         "/v1/competitions/organiser/entrants/{entrant_id}/",
         {
           params: { path: { entrant_id: entrant.id } },
-          body: { members: merged, also_save_edition_rating: true } as never,
+          body: { members: merged, also_save_edition_rating: hasHandicap } as never,
         }
       );
       if (error || !data) {
@@ -496,7 +523,9 @@ export function EntriesImportPanel({
       setSwapTarget(null);
       setNotice({
         type: "ok",
-        text: `Updated entrant: ${res.display_label} (${res.effective_grade || "TBC"}).`,
+        text: `Updated entrant: ${res.display_label}${
+          hasHandicap ? ` (${res.effective_grade || "TBC"})` : ""
+        }.`,
       });
       onWorkspaceChanged();
       void drawEntrantsQuery.refetch();
@@ -535,7 +564,7 @@ export function EntriesImportPanel({
           params: { path: { entrant_id: entrantId } },
           body: {
             clear_seed: false,
-            also_save_edition_rating: true,
+            also_save_edition_rating: hasHandicap,
             withdraw_mode: "bye_walkover",
           },
         }
@@ -765,8 +794,8 @@ export function EntriesImportPanel({
               style={[
                 styles.modeBtn,
                 active && {
-                  backgroundColor: BROOKSIDE_THEME.accent,
-                  borderColor: BROOKSIDE_THEME.accent,
+                  backgroundColor: theme.accent,
+                  borderColor: theme.accent,
                 },
               ]}
             >
@@ -784,13 +813,12 @@ export function EntriesImportPanel({
       {mode === "csv" ? (
         <Card style={styles.panelCard}>
           <Text style={styles.panelTitle}>
-            Import ClubSolution Signups (Brookside {year})
+            Import ClubSolution Signups ({competitionName} {year})
           </Text>
           <Text style={styles.panelSub}>
-            Upload 1 combined CSV or select multiple per-event ClubSolution exports.
-            Columns (&quot;Titel&quot;, &quot;Name&quot;, &quot;Email&quot;, &quot;Comment&quot;) are auto-detected,
-            Doubles/Mixed entries import as individuals awaiting partner draw, and
-            prior Brookside / Ladder ratings can be auto-assigned on import.
+            {hasHandicap
+              ? 'Upload 1 combined CSV or select multiple per-event ClubSolution exports. Columns ("Titel", "Name", "Email", "Comment") are auto-detected, Doubles/Mixed entries import as individuals awaiting partner draw, and prior Brookside / Ladder ratings can be auto-assigned on import.'
+              : 'Upload 1 combined CSV or select multiple per-event ClubSolution exports. Columns ("Titel", "Name", "Partner", "Email") are auto-detected, and chosen doubles pairs ("Alice & Bob" or a Partner column) are created directly as paired entrants.'}
           </Text>
 
           <View style={styles.pillRow}>
@@ -812,8 +840,8 @@ export function EntriesImportPanel({
                   style={[
                     styles.miniPill,
                     active && {
-                      backgroundColor: BROOKSIDE_THEME.primary,
-                      borderColor: BROOKSIDE_THEME.primary,
+                      backgroundColor: theme.primary,
+                      borderColor: theme.primary,
                     },
                   ]}
                 >
@@ -903,8 +931,12 @@ export function EntriesImportPanel({
                       ["last_name_col", "Last Name"],
                       ["partner_name_col", "Partner"],
                       ["email_col", "Email"],
-                      ["team_col", "Club Team"],
-                      ["grade_col", "Grade"],
+                      ...(hasHandicap
+                        ? ([
+                            ["team_col", "Club Team"],
+                            ["grade_col", "Grade"],
+                          ] as const)
+                        : ([] as const)),
                     ] as const
                   ).map(([fieldKey, fieldLabel]) => {
                     const currentVal =
@@ -988,7 +1020,9 @@ export function EntriesImportPanel({
                         <th style={importThStyle}>Player</th>
                         <th style={importThStyle}>Events (click to skip)</th>
                         <th style={{ ...importThStyle, width: 58, textAlign: "center" }}>M/W</th>
-                        <th style={{ ...importThStyle, width: 64, textAlign: "center" }}>Auto</th>
+                        {hasHandicap ? (
+                          <th style={{ ...importThStyle, width: 64, textAlign: "center" }}>Auto</th>
+                        ) : null}
                         <th style={importThStyle}>Match</th>
                         <th style={{ ...importThStyle, width: 46, textAlign: "center" }}>Skip</th>
                       </tr>
@@ -1117,30 +1151,32 @@ export function EntriesImportPanel({
                               )}
                             </td>
 
-                            <td
-                              style={{ ...importTdStyle, textAlign: "center" }}
-                              title={grp.autoGradeSource || "No auto rating"}
-                            >
-                              {grp.autoGrade ? (
-                                <span
-                                  style={{
-                                    display: "inline-block",
-                                    fontSize: 12,
-                                    fontWeight: 800,
-                                    padding: "2px 7px",
-                                    borderRadius: 4,
-                                    backgroundColor:
-                                      grp.autoGrade !== "TBC" ? "#DCFCE7" : "#FEF3C7",
-                                    color:
-                                      grp.autoGrade !== "TBC" ? "#166534" : "#92400E",
-                                  }}
-                                >
-                                  {grp.autoGrade}
-                                </span>
-                              ) : (
-                                "—"
-                              )}
-                            </td>
+                            {hasHandicap ? (
+                              <td
+                                style={{ ...importTdStyle, textAlign: "center" }}
+                                title={grp.autoGradeSource || "No auto rating"}
+                              >
+                                {grp.autoGrade ? (
+                                  <span
+                                    style={{
+                                      display: "inline-block",
+                                      fontSize: 12,
+                                      fontWeight: 800,
+                                      padding: "2px 7px",
+                                      borderRadius: 4,
+                                      backgroundColor:
+                                        grp.autoGrade !== "TBC" ? "#DCFCE7" : "#FEF3C7",
+                                      color:
+                                        grp.autoGrade !== "TBC" ? "#166534" : "#92400E",
+                                    }}
+                                  >
+                                    {grp.autoGrade}
+                                  </span>
+                                ) : (
+                                  "—"
+                                )}
+                              </td>
+                            ) : null}
 
                             <td style={importTdStyle}>
                               {allSkipped ? (
@@ -1302,26 +1338,28 @@ export function EntriesImportPanel({
 
               <View style={styles.commitBar}>
                 <View style={{ flex: 1, gap: 6 }}>
-                  <Pressable
-                    onPress={() => setAutoAssignRatings((prev) => !prev)}
-                    style={styles.toggleRow}
-                  >
-                    <Ionicons
-                      name={
-                        autoAssignRatings ? "checkbox" : "square-outline"
-                      }
-                      size={18}
-                      color={
-                        autoAssignRatings
-                          ? BROOKSIDE_THEME.primary
-                          : colors.textMuted
-                      }
-                    />
-                    <Text style={styles.toggleText}>
-                      Auto-assign ratings from prior Brookside &amp; Ladder/Team
-                      (leave newcomers as TBC)
-                    </Text>
-                  </Pressable>
+                  {hasHandicap ? (
+                    <Pressable
+                      onPress={() => setAutoAssignRatings((prev) => !prev)}
+                      style={styles.toggleRow}
+                    >
+                      <Ionicons
+                        name={
+                          autoAssignRatings ? "checkbox" : "square-outline"
+                        }
+                        size={18}
+                        color={
+                          autoAssignRatings
+                            ? theme.primary
+                            : colors.textMuted
+                        }
+                      />
+                      <Text style={styles.toggleText}>
+                        Auto-assign ratings from prior {competitionName} &amp;
+                        Ladder/Team (leave newcomers as TBC)
+                      </Text>
+                    </Pressable>
+                  ) : null}
                   <Text style={styles.commitHint}>
                     {unresolvedCommitCount > 0
                       ? `${unresolvedCommitCount} included row(s) still need identity resolution.`
@@ -1329,7 +1367,11 @@ export function EntriesImportPanel({
                   </Text>
                 </View>
                 <Button
-                  label="Commit Entries to Draw & Ratings"
+                  label={
+                    hasHandicap
+                      ? "Commit Entries to Draw & Ratings"
+                      : "Commit Entries to Draw"
+                  }
                   variant="primary"
                   disabled={!canCommitCsv || unresolvedCommitCount > 0}
                   loading={csvCommitMutation.isPending}
@@ -1345,11 +1387,12 @@ export function EntriesImportPanel({
       {mode === "late" ? (
         <Card style={styles.panelCard}>
           <Text style={styles.panelTitle}>
-            Add Late / Missed Entry (Brookside {year})
+            Add Late / Missed Entry ({competitionName} {year})
           </Text>
           <Text style={styles.panelSub}>
-            Search existing competitors or unlinked Singles Ladder players (or
-            create a new player) and add them directly to Ratings &amp; Draw.
+            {hasHandicap
+              ? "Search existing competitors or unlinked Singles Ladder players (or create a new player) and add them directly to Ratings & Draw."
+              : "Search existing competitors or unlinked Singles Ladder players (or create a new player) and add them directly to the Draw."}
           </Text>
 
           <View style={styles.pillRow}>
@@ -1365,8 +1408,8 @@ export function EntriesImportPanel({
                   style={[
                     styles.miniPill,
                     active && {
-                      backgroundColor: BROOKSIDE_THEME.primary,
-                      borderColor: BROOKSIDE_THEME.primary,
+                      backgroundColor: theme.primary,
+                      borderColor: theme.primary,
                     },
                   ]}
                 >
@@ -1408,42 +1451,50 @@ export function EntriesImportPanel({
                 style={styles.playerPickBtn}
               >
                 <Text style={styles.fieldLabel}>
-                  Player 2 (Optional — leave blank if awaiting partner draw)
+                  {hasHandicap
+                    ? "Player 2 (Optional — leave blank if awaiting partner draw)"
+                    : "Player 2 (Partner — optional if solo)"}
                 </Text>
                 <Text style={styles.playerPickVal}>
                   {lateSlot2
                     ? lateSlot2.label
-                    : "Leave blank or select partner..."}
+                    : hasHandicap
+                    ? "Leave blank or select partner..."
+                    : "Select partner or leave blank if solo..."}
                 </Text>
               </Pressable>
             ) : null}
           </View>
 
-          <Text style={styles.fieldLabel}>Initial Grade (or TBC to let engine suggest)</Text>
-          <View style={styles.pillRow}>
-            {GRADES.map((g) => {
-              const active = lateGrade === g;
-              return (
-                <Pressable
-                  key={g}
-                  onPress={() => setLateGrade(g)}
-                  style={[
-                    styles.miniPill,
-                    active && styles.miniPillActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.miniPillText,
-                      active && styles.miniPillTextActive,
-                    ]}
-                  >
-                    {g}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {hasHandicap ? (
+            <>
+              <Text style={styles.fieldLabel}>Initial Grade (or TBC to let engine suggest)</Text>
+              <View style={styles.pillRow}>
+                {GRADES.map((g) => {
+                  const active = lateGrade === g;
+                  return (
+                    <Pressable
+                      key={g}
+                      onPress={() => setLateGrade(g)}
+                      style={[
+                        styles.miniPill,
+                        active && styles.miniPillActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.miniPillText,
+                          active && styles.miniPillTextActive,
+                        ]}
+                      >
+                        {g}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          ) : null}
 
           <TextInput
             value={lateReason}
@@ -1471,7 +1522,7 @@ export function EntriesImportPanel({
           {draws.length === 0 ? (
             <EmptyState
               title="No Draws Created Yet"
-              message={`Import a CSV or add a late entry to create draws for Brookside ${year}.`}
+              message={`Import a CSV or add a late entry to create draws for ${competitionName} ${year}.`}
             />
           ) : (
             <>
@@ -1489,8 +1540,8 @@ export function EntriesImportPanel({
                       style={[
                         styles.miniPill,
                         active && {
-                          backgroundColor: BROOKSIDE_THEME.primary,
-                          borderColor: BROOKSIDE_THEME.primary,
+                          backgroundColor: theme.primary,
+                          borderColor: theme.primary,
                         },
                       ]}
                     >
@@ -1518,7 +1569,7 @@ export function EntriesImportPanel({
                         <View style={{ flex: 1, gap: 4 }}>
                           <Text style={styles.previewRowTitle}>
                             {ent.display_label}
-                            {ent.effective_grade
+                            {hasHandicap && ent.effective_grade
                               ? ` · Grade ${ent.effective_grade}`
                               : ""}
                           </Text>

@@ -25,8 +25,10 @@ import type {
 } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { useCompetitions } from "../../competitions/CompetitionContext";
+import { formatMatchRulesLine } from "../../competitions/competitionRules";
 import {
   BROOKSIDE_DECIDER_LOSER_GAMES,
+  MATCH_TB10_LOSER_POINTS,
   type PlayerOutcomeChoice,
   STANDARD_LOSER_GAMES,
   type ScoreFormState,
@@ -36,10 +38,12 @@ import {
   buildPlayerSubmitPayload,
   createDefaultScoreForm,
   formatBrooksideDeciderLabel,
+  formatMatchTb10Label,
   formatScoreFormPreview,
   formatStandardSetLabel,
   hydrateScoreFormFromEnteredMatch,
   needsThirdSet,
+  resolveEffectiveThirdSetFormat,
 } from "../../competitions/competitionScoreEntry";
 import {
   type CompetitionTheme,
@@ -298,7 +302,7 @@ function StructuredScoreEditor({
           )}
         </View>
 
-        {isSet3 ? (
+        {isSet3 && scoringFormat !== "match_tb10_optional" ? (
           <Text style={styles.setSubNote}>
             Standard 3rd set with 7-point tiebreak at 6–6
           </Text>
@@ -704,7 +708,151 @@ function StructuredScoreEditor({
                   </View>
                 </View>
               ) : (
-                renderStandardSetCard(3)
+                <>
+                  {scoringFormat === "match_tb10_optional" ? (
+                    <View style={styles.optionalSet3Bar}>
+                      <Text style={styles.optionalSet3Label}>
+                        3rd Set Played As:
+                      </Text>
+                      <View style={styles.setWinnerToggle}>
+                        {(
+                          [
+                            ["match_tb10", "10-pt Tie-Break"],
+                            ["full_set", "Full 3rd Set"],
+                          ] as const
+                        ).map(([modeOpt, modeLabel]) => {
+                          const active = form.set3Mode === modeOpt;
+                          return (
+                            <Pressable
+                              key={modeOpt}
+                              disabled={disabled}
+                              onPress={() =>
+                                onChange({ ...form, set3Mode: modeOpt })
+                              }
+                              style={[
+                                styles.miniSegBtn,
+                                active && {
+                                  backgroundColor: theme.primary,
+                                  borderColor: theme.primary,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.miniSegText,
+                                  active && styles.miniSegTextActive,
+                                ]}
+                              >
+                                {modeLabel}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {scoringFormat === "match_tb10" ||
+                  (scoringFormat === "match_tb10_optional" &&
+                    form.set3Mode === "match_tb10") ? (
+                    <View style={styles.setCard}>
+                      <View style={styles.setHeaderRow}>
+                        <Text style={styles.setTitle}>
+                          Set 3 (10-pt Tie-Break)
+                        </Text>
+                        <Badge
+                          label={
+                            matchWinner === "me"
+                              ? `${meLabel} Match TB`
+                              : `${oppLabel} Won Match TB`
+                          }
+                          variant={matchWinner === "me" ? "green" : "neutral"}
+                        />
+                      </View>
+                      <Text style={styles.setSubNote}>
+                        10-point championship tie-break (first to 10, win by 2)
+                      </Text>
+
+                      <View style={styles.gamesPillGrid}>
+                        {MATCH_TB10_LOSER_POINTS.map((pts) => {
+                          const active = form.set3Tb10LoserPoints === pts;
+                          return (
+                            <Pressable
+                              key={`tb10-${pts}`}
+                              disabled={disabled}
+                              onPress={() =>
+                                onChange({
+                                  ...form,
+                                  set3Tb10LoserPoints: pts,
+                                })
+                              }
+                              style={[
+                                styles.scorePill,
+                                active && styles.scorePillActive,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.scorePillText,
+                                  active && styles.scorePillTextActive,
+                                ]}
+                              >
+                                {formatMatchTb10Label(pts)}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+
+                      <View style={styles.deciderStepperRow}>
+                        <Text style={styles.deciderStepperLabel}>
+                          Extended tie-break (11–9+):
+                        </Text>
+                        <View style={styles.retStepper}>
+                          <Pressable
+                            disabled={
+                              disabled || form.set3Tb10LoserPoints <= 0
+                            }
+                            onPress={() =>
+                              onChange({
+                                ...form,
+                                set3Tb10LoserPoints: Math.max(
+                                  0,
+                                  form.set3Tb10LoserPoints - 1
+                                ),
+                              })
+                            }
+                            style={styles.stepBtnSmall}
+                          >
+                            <Text style={styles.stepBtnSmallText}>−</Text>
+                          </Pressable>
+                          <Text style={styles.deciderCustomVal}>
+                            {formatMatchTb10Label(form.set3Tb10LoserPoints)}
+                          </Text>
+                          <Pressable
+                            disabled={
+                              disabled || form.set3Tb10LoserPoints >= 97
+                            }
+                            onPress={() =>
+                              onChange({
+                                ...form,
+                                set3Tb10LoserPoints: Math.min(
+                                  97,
+                                  form.set3Tb10LoserPoints + 1
+                                ),
+                              })
+                            }
+                            style={styles.stepBtnSmall}
+                          >
+                            <Text style={styles.stepBtnSmallText}>+</Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  ) : (
+                    renderStandardSetCard(3)
+                  )}
+                </>
               )
             ) : null}
           </View>
@@ -797,10 +945,10 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
   );
 
   const playableMatches = data?.playable_matches ?? [];
-  const scoringFormat: ScoringFormat =
-    data?.scoring_format === "handicap_win_by_two"
-      ? "handicap_win_by_two"
-      : "best_of_3_tb7";
+  const defaultScoringFormat: ScoringFormat = resolveEffectiveThirdSetFormat(
+    null,
+    data?.scoring_format
+  );
 
   useEffect(() => {
     if (playableMatches.length === 1) {
@@ -823,6 +971,15 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
     [playableMatches, selectedMatchId]
   );
 
+  const selectedScoringFormat = resolveEffectiveThirdSetFormat(
+    selectedMatch?.third_set_format,
+    defaultScoringFormat
+  );
+  const editScoringFormat = resolveEffectiveThirdSetFormat(
+    editingMatch?.third_set_format,
+    defaultScoringFormat
+  );
+
   const invalidateCompetitionCaches = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["competition-result-entry"] }),
@@ -836,6 +993,8 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
       queryClient.invalidateQueries({
         queryKey: ["organiser-brookside-editions"],
       }),
+      queryClient.invalidateQueries({ queryKey: ["organiser-workspace"] }),
+      queryClient.invalidateQueries({ queryKey: ["organiser-editions"] }),
       queryClient.invalidateQueries({ queryKey: ["organiser-matches-sheet"] }),
       queryClient.invalidateQueries({ queryKey: ["organiser-plate-preview"] }),
     ]);
@@ -846,7 +1005,7 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
       if (!selectedMatch) {
         throw new Error("Please select a match first.");
       }
-      const body = buildPlayerSubmitPayload(form, scoringFormat);
+      const body = buildPlayerSubmitPayload(form, selectedScoringFormat);
       const { data: res, error } = await apiClient.POST(
         "/v1/competitions/{slug}/results/entry/{match_id}/",
         {
@@ -873,7 +1032,7 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
   const editMutation = useMutation({
     mutationFn: async () => {
       if (!editingMatch) throw new Error("No match selected.");
-      const body = buildPlayerSubmitPayload(editForm, scoringFormat);
+      const body = buildPlayerSubmitPayload(editForm, editScoringFormat);
       const { data: res, error } = await apiClient.PUT(
         "/v1/competitions/{slug}/results/entry/{match_id}/",
         {
@@ -951,7 +1110,11 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
   const openEditModal = (m: CompetitionEnteredMatchOut) => {
     setEditError(null);
     setEditingMatch(m);
-    setEditForm(hydrateScoreFormFromEnteredMatch(m, scoringFormat));
+    const matchFmt = resolveEffectiveThirdSetFormat(
+      m.third_set_format,
+      defaultScoringFormat
+    );
+    setEditForm(hydrateScoreFormFromEnteredMatch(m, matchFmt));
   };
 
   if (isHydrating || (user && isLoading)) {
@@ -1027,6 +1190,13 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
             {edition?.has_handicap_ruleset ? (
               <Button
                 label="Ratings & Rules"
+                variant="outline"
+                size="sm"
+                onPress={() => router.push(rulesHref as never)}
+              />
+            ) : edition?.rules_config ? (
+              <Button
+                label="Rules & Format"
                 variant="outline"
                 size="sm"
                 onPress={() => router.push(rulesHref as never)}
@@ -1192,6 +1362,39 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
                               hc={m.handicap}
                               theme={theme}
                             />
+                          ) : !edition.has_handicap_ruleset &&
+                            (edition.rules_config || m.third_set_format) ? (
+                            (() => {
+                              const line = formatMatchRulesLine(
+                                m.third_set_format,
+                                edition.rules_config
+                              );
+                              return line ? (
+                                <View
+                                  style={[
+                                    styles.matchRuleStrip,
+                                    {
+                                      backgroundColor: theme.accentSoft,
+                                      borderColor: `${theme.accent}33`,
+                                    },
+                                  ]}
+                                >
+                                  <Ionicons
+                                    name="tennisball-outline"
+                                    size={13}
+                                    color={theme.badgeText}
+                                  />
+                                  <Text
+                                    style={[
+                                      styles.matchRuleStripText,
+                                      { color: theme.badgeText },
+                                    ]}
+                                  >
+                                    {line}
+                                  </Text>
+                                </View>
+                              ) : null;
+                            })()
                           ) : null}
                         </Pressable>
                       );
@@ -1204,7 +1407,7 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
                     <StructuredScoreEditor
                       form={form}
                       onChange={setForm}
-                      scoringFormat={scoringFormat}
+                      scoringFormat={selectedScoringFormat}
                       isDoubles={selectedMatch.is_doubles}
                       oppLabel={selectedMatch.opponent_label}
                       theme={theme}
@@ -1411,7 +1614,7 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
                   <StructuredScoreEditor
                     form={editForm}
                     onChange={setEditForm}
-                    scoringFormat={scoringFormat}
+                    scoringFormat={editScoringFormat}
                     isDoubles={editingMatch.is_doubles}
                     oppLabel={editingMatch.opponent_label}
                     theme={theme}
@@ -1679,6 +1882,39 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "600",
     color: "#92400E",
+  },
+  matchRuleStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 5,
+  },
+  matchRuleStripText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 16,
+  },
+  optionalSet3Bar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+  },
+  optionalSet3Label: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.textSecondary,
   },
   segRow: {
     flexDirection: "row",

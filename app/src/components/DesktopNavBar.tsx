@@ -18,7 +18,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiClient } from "../api/client";
 import { getAdminUrl } from "../api/config";
 import { useAuth } from "../auth/AuthContext";
-import { canShowBrooksideOrganiserWorkspace } from "../auth/roles";
+import {
+  canShowAnyCompetitionOrganiserWorkspace,
+  canShowBrooksideOrganiserWorkspace,
+  canShowCompetitionOrganiserWorkspace,
+} from "../auth/roles";
 import { useCompetitions } from "../competitions/CompetitionContext";
 import {
   MAX_CONTENT_WIDTH,
@@ -38,12 +42,13 @@ export function DesktopNavBar() {
   const insets = useSafeAreaInsets();
   const { user, login, logout } = useAuth();
   const adminUrl = getAdminUrl(user);
-  const showOrganiserWorkspace = canShowBrooksideOrganiserWorkspace(
+  const showBrooksideFallback = canShowBrooksideOrganiserWorkspace(
     user,
     Platform.OS,
     true
   );
   const {
+    competitions,
     hasActiveEdition,
     activeTheme,
     currentCompetitionSlug,
@@ -52,6 +57,25 @@ export function DesktopNavBar() {
     myCompetitorSlug,
     openSwitcher,
   } = useCompetitions();
+  const manageableCompetitions = competitions.filter((c) =>
+    canShowCompetitionOrganiserWorkspace(
+      user,
+      c.competition_type,
+      Platform.OS,
+      true
+    )
+  );
+  const canShowCurrentCompOrganiser = canShowCompetitionOrganiserWorkspace(
+    user,
+    currentCompetition?.competition_type,
+    Platform.OS,
+    true
+  );
+  const canShowAnyOrganiser = canShowAnyCompetitionOrganiserWorkspace(
+    user,
+    Platform.OS,
+    true
+  );
   const isCompetitionView = currentCompetitionSlug !== null;
 
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
@@ -105,7 +129,7 @@ export function DesktopNavBar() {
   const isCompEnterActive = /^\/competitions\/[^/]+\/enter(?:\/|$)/.test(
     pathname
   );
-  const isOrganiserActive = pathname.startsWith("/organiser/brookside");
+  const isOrganiserActive = pathname.startsWith("/organiser/");
   const isCompTournamentActive =
     pathname.startsWith("/competitions/") &&
     !isCompStatsActive &&
@@ -331,11 +355,17 @@ export function DesktopNavBar() {
                 ) : null}
               </View>
 
-              {showOrganiserWorkspace &&
-              (currentCompetition?.competition_type === "handicap" ||
-                isOrganiserActive) ? (
+              {canShowCurrentCompOrganiser ||
+              (isOrganiserActive && canShowAnyOrganiser) ? (
                 <Pressable
-                  onPress={() => navigate("/organiser/brookside")}
+                  onPress={() => {
+                    const targetSlug =
+                      currentCompetition?.competition_type === "handicap" ||
+                      !currentCompetitionSlug
+                        ? "brookside"
+                        : encodeURIComponent(currentCompetitionSlug);
+                    navigate(`/organiser/${targetSlug}`);
+                  }}
                   style={[
                     styles.navItem,
                     navBorderStyle,
@@ -508,7 +538,28 @@ export function DesktopNavBar() {
                       <Text style={styles.dropdownItemText}>My Profile</Text>
                     </Pressable>
                   ) : null}
-                  {showOrganiserWorkspace ? (
+                  {manageableCompetitions.length > 0 ? (
+                    manageableCompetitions.map((comp) => {
+                      const targetSlug =
+                        comp.competition_type === "handicap"
+                          ? "brookside"
+                          : encodeURIComponent(comp.slug);
+                      return (
+                        <Pressable
+                          key={comp.id}
+                          onPress={() => navigate(`/organiser/${targetSlug}`)}
+                          style={({ pressed }) => [
+                            styles.dropdownItem,
+                            pressed && styles.dropdownItemPressed,
+                          ]}
+                        >
+                          <Text style={styles.dropdownItemText}>
+                            {comp.name} Organiser
+                          </Text>
+                        </Pressable>
+                      );
+                    })
+                  ) : showBrooksideFallback ? (
                     <Pressable
                       onPress={() => navigate("/organiser/brookside")}
                       style={({ pressed }) => [

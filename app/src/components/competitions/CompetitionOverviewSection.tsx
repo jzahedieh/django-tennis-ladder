@@ -9,7 +9,7 @@ import type {
   EntrantBriefOut,
 } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
-import { canShowBrooksideOrganiserWorkspace } from "../../auth/roles";
+import { canShowCompetitionOrganiserWorkspace } from "../../auth/roles";
 import { type CompetitionTheme, sortDraws } from "../../theme/competitionThemes";
 import { colors, radii, spacing, useResponsive } from "../../theme/tokens";
 import { formatDate, formatDateRange } from "../../utils/dates";
@@ -96,8 +96,9 @@ export function CompetitionOverviewSection({
   const router = useRouter();
   const { user } = useAuth();
   const { isDesktop } = useResponsive();
-  const showOrganiserWorkspace = canShowBrooksideOrganiserWorkspace(
+  const showOrganiserWorkspace = canShowCompetitionOrganiserWorkspace(
     user,
+    edition.competition_type,
     Platform.OS,
     isDesktop
   );
@@ -333,17 +334,26 @@ export function CompetitionOverviewSection({
               variant="outline"
               onPress={onOpenRules}
             />
+          ) : edition.rules_config && onOpenRules ? (
+            <Button
+              label="Rules & Format →"
+              size="sm"
+              variant="outline"
+              onPress={onOpenRules}
+            />
           ) : null}
-          {showOrganiserWorkspace &&
-          (edition.competition_type === "handicap" ||
-            edition.has_handicap_ruleset) ? (
+          {showOrganiserWorkspace ? (
             <Button
               label="Organiser Workspace →"
               size="sm"
               variant="secondary"
-              onPress={() =>
-                router.push(`/organiser/brookside?year=${edition.year}` as never)
-              }
+              onPress={() => {
+                const targetSlug =
+                  edition.competition_type === "handicap"
+                    ? "brookside"
+                    : encodeURIComponent(edition.competition_slug);
+                router.push(`/organiser/${targetSlug}?year=${edition.year}` as never);
+              }}
             />
           ) : null}
         </View>

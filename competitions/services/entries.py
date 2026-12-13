@@ -37,6 +37,7 @@ from competitions.services.notifications import (
     capture_match_notification_context,
     notify_tournament_match_decided,
 )
+from competitions.services.rules import edition_uses_handicap
 from ladder.models import League, Player as LadderPlayer, Season
 
 CANONICAL_EVENTS: dict[str, dict] = {
@@ -608,6 +609,7 @@ def preview_csv_entries(
             "Pick a specific event above or map the Event / Titel column."
         )
 
+    uses_hc = edition_uses_handicap(edition)
     snapshot = _PeopleSnapshot()
     draw_sets_cache: dict[str, tuple[set[tuple[int, ...]], set[int]]] = {}
 
@@ -617,16 +619,24 @@ def preview_csv_entries(
             draw_sets_cache[ev_k] = (pairs, singles)
         return draw_sets_cache[ev_k]
 
-    existing_ratings_single = {
-        (r.category, r.competitor_id): normalize_historical_grade(r.grade)
-        for r in edition.ratings.filter(category__in=["men", "women"])
-        if r.competitor_id
-    }
-    existing_ratings_mixed = {
-        tuple(sorted((r.competitor_a_id, r.competitor_b_id))): normalize_historical_grade(r.grade)
-        for r in edition.ratings.filter(category="mixed")
-        if r.competitor_a_id and r.competitor_b_id
-    }
+    existing_ratings_single = (
+        {
+            (r.category, r.competitor_id): normalize_historical_grade(r.grade)
+            for r in edition.ratings.filter(category__in=["men", "women"])
+            if r.competitor_id
+        }
+        if uses_hc
+        else {}
+    )
+    existing_ratings_mixed = (
+        {
+            tuple(sorted((r.competitor_a_id, r.competitor_b_id))): normalize_historical_grade(r.grade)
+            for r in edition.ratings.filter(category="mixed")
+            if r.competitor_a_id and r.competitor_b_id
+        }
+        if uses_hc
+        else {}
+    )
 
     staged_rows: list[dict] = []
     filtered_out_rows = 0
@@ -765,7 +775,7 @@ def preview_csv_entries(
         if comp.ladder_player_id and not comp.is_anonymized:
             collected_lp_ids.add(comp.ladder_player_id)
 
-    edition_ratings_list = list(edition.ratings.all())
+    edition_ratings_list = list(edition.ratings.all()) if uses_hc else []
     edition_draws_list = list(edition.draws.prefetch_related("entrants__members"))
     genders = _resolve_genders_for_competitors(
         comps_by_id, edition_ratings_list, edition_draws_list
@@ -773,10 +783,14 @@ def preview_csv_entries(
     for cid, g in in_csv_gender_by_comp.items():
         genders.setdefault(cid, g)
 
-    ladder_by_lp = _fetch_ladder_signals_by_lp_ids(edition, list(collected_lp_ids))
-    prior_single, prior_mixed, brookside_finishes, champs_finishes = (
-        _fetch_prior_brookside_and_finishes(edition, set(comps_by_id.keys()))
-    )
+    if uses_hc:
+        ladder_by_lp = _fetch_ladder_signals_by_lp_ids(edition, list(collected_lp_ids))
+        prior_single, prior_mixed, brookside_finishes, champs_finishes = (
+            _fetch_prior_brookside_and_finishes(edition, set(comps_by_id.keys()))
+        )
+    else:
+        ladder_by_lp = {}
+        prior_single, prior_mixed, brookside_finishes, champs_finishes = {}, {}, {}, {}
 
     rows_out: list[dict] = []
     matched_ready = 0
@@ -797,7 +811,7 @@ def preview_csv_entries(
         auto_grade = ""
         auto_grade_source = ""
 
-        if row_meta is not None:
+        if uses_hc and row_meta is not None:
             rating_cat = row_meta["rating_category"]
             if rating_cat == "mixed" and len(comp_ids) == 2:
                 pair = tuple(sorted((comp_ids[0], comp_ids[1])))
@@ -1099,6 +1113,7 @@ def commit_csv_entries(
         raise ValueError(f"Unsupported event_key {event_key!r}.")
 
     with transaction.atomic():
+        uses_hc = edition_uses_handicap(edition)
         draw_cache: dict[str, tuple[Draw, set[tuple[int, ...]], set[int]]] = {}
         draws_touched: list[str] = []
 
@@ -1225,7 +1240,7 @@ def commit_csv_entries(
             ent = DrawEntrant.objects.create(
                 draw=draw,
                 raw_label=raw_label[:255],
-                effective_grade=TBC_GRADE,
+                effective_grade=TBC_GRADE if uses_hc else "",
             )
             for slot_idx, comp in enumerate(resolved_comps, start=1):
                 DrawEntrantMember.objects.create(
@@ -1236,6 +1251,9 @@ def commit_csv_entries(
                 )
             ent.recompute_pair_key(save=True)
             entrants_created += 1
+
+            if not uses_hc:
+                continue
 
             parsed_grade = (
                 normalize_historical_grade(row.get("grade")) if row.get("grade") else TBC_GRADE
@@ -1289,7 +1307,7 @@ def commit_csv_entries(
                     single_rating_objs[(rating_cat, comp.id)] = rating_obj
 
         # Ensure solo Mixed doubles entrants with resolvable gender get an individual rating row
-        if mixed_solo_entries and touched_comps_by_id:
+        if uses_hc and mixed_solo_entries and touched_comps_by_id:
             resolved_genders = _resolve_genders_for_competitors(
                 touched_comps_by_id,
                 list(edition.ratings.all()),
@@ -1312,7 +1330,7 @@ def commit_csv_entries(
                             ratings_created += 1
                         single_rating_objs[(g, comp.id)] = rating_obj
 
-        if auto_assign_ratings and single_rating_objs:
+        if uses_hc and auto_assign_ratings and single_rating_objs:
             lp_ids = list(
                 {
                     c.ladder_player_id
@@ -1363,10 +1381,11 @@ def commit_csv_entries(
                     )
                     ratings_auto_assigned += 1
 
-        touched_comp_ids = set(touched_comps_by_id.keys())
-        sync_draw_entrant_grades_for_edition(edition, competitor_ids=touched_comp_ids)
-        for pair in touched_mixed_pairs:
-            sync_draw_entrant_grades_for_edition(edition, mixed_pair=pair)
+        if uses_hc:
+            touched_comp_ids = set(touched_comps_by_id.keys())
+            sync_draw_entrant_grades_for_edition(edition, competitor_ids=touched_comp_ids)
+            for pair in touched_mixed_pairs:
+                sync_draw_entrant_grades_for_edition(edition, mixed_pair=pair)
 
         return {
             "draw_slug": draws_touched[0] if draws_touched else "",
