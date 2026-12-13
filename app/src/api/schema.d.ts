@@ -4576,6 +4576,17 @@ export interface components {
             /** Reasons */
             reasons: string[];
         };
+        /** OrganiserCsvDoublesEventPairingOut */
+        OrganiserCsvDoublesEventPairingOut: {
+            /** Event Key */
+            event_key: string;
+            /** Event Label */
+            event_label: string;
+            /** Suggested Pairs */
+            suggested_pairs: components["schemas"]["OrganiserCsvSuggestedPairOut"][];
+            /** Unpaired */
+            unpaired: components["schemas"]["OrganiserCsvUnpairedEntrantOut"][];
+        };
         /** OrganiserCsvMemberPreviewOut */
         OrganiserCsvMemberPreviewOut: {
             /** Raw Name */
@@ -4630,6 +4641,11 @@ export interface components {
             events_detected: {
                 [key: string]: number;
             };
+            /**
+             * Doubles Pairings
+             * @default []
+             */
+            doubles_pairings: components["schemas"]["OrganiserCsvDoublesEventPairingOut"][];
         };
         /** OrganiserCsvRowPreviewOut */
         OrganiserCsvRowPreviewOut: {
@@ -4650,6 +4666,11 @@ export interface components {
              * @default
              */
             event_label: string;
+            /**
+             * Member Id
+             * @default
+             */
+            member_id: string;
             /** Raw Display */
             raw_display: string;
             /** Members */
@@ -4703,10 +4724,66 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** OrganiserCsvSuggestedPairOut */
+        OrganiserCsvSuggestedPairOut: {
+            /** Pair Id */
+            pair_id: string;
+            /** Row Index A */
+            row_index_a: number;
+            /** Name A */
+            name_a: string;
+            /**
+             * Comment A
+             * @default
+             */
+            comment_a: string;
+            /** Row Index B */
+            row_index_b: number;
+            /** Name B */
+            name_b: string;
+            /**
+             * Comment B
+             * @default
+             */
+            comment_b: string;
+            /** Confidence */
+            confidence: string;
+            /**
+             * Default Accepted
+             * @default true
+             */
+            default_accepted: boolean;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** OrganiserCsvUnpairedEntrantOut */
+        OrganiserCsvUnpairedEntrantOut: {
+            /** Row Index */
+            row_index: number;
+            /** Name */
+            name: string;
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
+            /** Status */
+            status: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
         /** OrganiserCsvMappingIn */
         OrganiserCsvMappingIn: {
             /** Event Col */
             event_col?: string | null;
+            /** Member Id Col */
+            member_id_col?: string | null;
             /** Name Col */
             name_col?: string | null;
             /** First Name Col */

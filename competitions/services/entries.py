@@ -37,6 +37,7 @@ from competitions.services.notifications import (
     capture_match_notification_context,
     notify_tournament_match_decided,
 )
+from competitions.services.partner_matcher import match_doubles_partners_from_comments
 from competitions.services.rules import edition_uses_handicap
 from ladder.models import League, Player as LadderPlayer, Season
 
@@ -158,6 +159,10 @@ def detect_csv_columns(headers: list[str], is_doubles: bool) -> dict[str, str | 
         ["titel", "title", "event", "competition", "category", "draw"],
         exclude=["id", "email", "mobile", "phone", "comment", "note", "grade", "team"],
     )
+    member_id_col = find_col(
+        ["member id", "member_id", "club id"],
+        exclude=["email", "mobile", "phone", "event", "titel", "title", "outstanding"],
+    )
     first_col = find_col(
         ["first name", "firstname", "forename", "given name", "player 1 first"],
         exclude=["partner", "player 2", "p2", "id"],
@@ -231,6 +236,7 @@ def detect_csv_columns(headers: list[str], is_doubles: bool) -> dict[str, str | 
 
     return {
         "event_col": event_col,
+        "member_id_col": member_id_col,
         "name_col": name_col,
         "first_name_col": first_col,
         "last_name_col": last_col,
@@ -611,12 +617,23 @@ def preview_csv_entries(
 
     uses_hc = edition_uses_handicap(edition)
     snapshot = _PeopleSnapshot()
-    draw_sets_cache: dict[str, tuple[set[tuple[int, ...]], set[int]]] = {}
+    draw_sets_cache: dict[str, tuple[set[tuple[int, ...]], set[int], set[int], bool]] = {}
 
-    def _get_draw_sets(ev_k: str) -> tuple[set[tuple[int, ...]], set[int]]:
+    def _get_draw_sets(
+        ev_k: str,
+    ) -> tuple[set[tuple[int, ...]], set[int], set[int], bool]:
         if ev_k not in draw_sets_cache:
-            pairs, singles, _ = _existing_draw_member_sets(edition, CANONICAL_EVENTS[ev_k])
-            draw_sets_cache[ev_k] = (pairs, singles)
+            ev_meta = CANONICAL_EVENTS[ev_k]
+            pairs, singles, _ = _existing_draw_member_sets(edition, ev_meta)
+            paired_singles = {
+                cid for pair in pairs if len(pair) >= 2 for cid in pair
+            }
+            has_matches = Draw.objects.filter(
+                edition=edition,
+                slug=ev_meta["slug"],
+                matches__isnull=False,
+            ).exists()
+            draw_sets_cache[ev_k] = (pairs, singles, paired_singles, has_matches)
         return draw_sets_cache[ev_k]
 
     existing_ratings_single = (
@@ -688,9 +705,14 @@ def preview_csv_entries(
         comp_ids = [m["competitor_id"] for m in matched_members if m["competitor_id"]]
         already_in_draw = False
         if row_meta and len(comp_ids) == len(matched_members):
-            pair_sets, single_ids = _get_draw_sets(row_event_key)
+            pair_sets, single_ids, paired_single_ids, draw_has_matches = _get_draw_sets(
+                row_event_key
+            )
             if len(comp_ids) == 1:
-                already_in_draw = comp_ids[0] in single_ids
+                if not uses_hc and row_is_doubles and not draw_has_matches:
+                    already_in_draw = comp_ids[0] in paired_single_ids
+                else:
+                    already_in_draw = comp_ids[0] in single_ids
             elif len(comp_ids) == 2:
                 already_in_draw = tuple(sorted(comp_ids)) in pair_sets
 
@@ -737,6 +759,11 @@ def preview_csv_entries(
             if clean_display_name(raw_grade)
             else ""
         )
+        member_id_val = (
+            clean_display_name(row.get(effective_mapping["member_id_col"] or "", ""))
+            if effective_mapping.get("member_id_col")
+            else ""
+        )
         notes = (
             clean_display_name(row.get(effective_mapping["notes_col"] or "", ""))
             if effective_mapping.get("notes_col")
@@ -752,6 +779,7 @@ def preview_csv_entries(
                 "person_key": person_key,
                 "event_key": row_event_key,
                 "event_label": row_meta["name"] if row_meta else (raw_event_title or "Unmapped"),
+                "member_id": member_id_val,
                 "raw_display": " & ".join(m["raw_name"] for m in matched_members),
                 "members": matched_members,
                 "already_in_draw": already_in_draw,
@@ -941,6 +969,33 @@ def preview_csv_entries(
 
         rows_out.append(item)
 
+    doubles_pairings: list[dict] = []
+    if not uses_hc:
+        for ev_k in ("mens_doubles", "womens_doubles", "mixed_doubles"):
+            ev_rows = [
+                {
+                    "row_index": r["row_index"],
+                    "raw_name": r["members"][0]["raw_name"],
+                    "matched_display_name": r["members"][0].get("matched_display_name"),
+                    "competitor_id": r["members"][0].get("competitor_id"),
+                    "ladder_player_id": r["members"][0].get("ladder_player_id"),
+                    "member_id": r.get("member_id", ""),
+                    "comment": r.get("notes", ""),
+                }
+                for r in rows_out
+                if r["event_key"] == ev_k
+                and not r["already_in_draw"]
+                and len(r["members"]) == 1
+            ]
+            if ev_rows:
+                doubles_pairings.append(
+                    match_doubles_partners_from_comments(
+                        event_key=ev_k,
+                        event_label=CANONICAL_EVENTS[ev_k]["name"],
+                        rows=ev_rows,
+                    )
+                )
+
     return {
         "event_key": event_key,
         "headers": headers,
@@ -952,6 +1007,7 @@ def preview_csv_entries(
         "duplicates": duplicates,
         "filtered_out_rows": filtered_out_rows,
         "events_detected": events_detected,
+        "doubles_pairings": doubles_pairings,
     }
 
 
@@ -1232,6 +1288,22 @@ def commit_csv_entries(
                 if pair_key in existing_pair_sets:
                     entrants_skipped_duplicate += 1
                     continue
+                if not uses_hc and not draw.matches.exists():
+                    solo_to_upgrade = [
+                        ent
+                        for ent in draw.entrants.filter(
+                            is_bye=False,
+                            members__competitor_id__in=[c.id for c in resolved_comps],
+                        )
+                        .prefetch_related("members")
+                        .distinct()
+                        if len(list(ent.members.all())) == 1
+                    ]
+                    for solo_ent in solo_to_upgrade:
+                        for sm in solo_ent.members.all():
+                            if sm.competitor_id:
+                                existing_single_ids.discard(sm.competitor_id)
+                        solo_ent.delete()
                 existing_pair_sets.add(pair_key)
                 for c in resolved_comps:
                     existing_single_ids.add(c.id)

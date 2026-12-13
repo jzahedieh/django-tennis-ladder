@@ -7,7 +7,7 @@ NICKNAME_GROUPS: tuple[frozenset[str], ...] = (
     frozenset({"rob", "robbie", "robby", "bob", "bobby", "robert", "roberto"}),
     frozenset({"jim", "jimmy", "jamie", "james"}),
     frozenset({"jeff", "geoff", "jeffrey", "geoffrey"}),
-    frozenset({"izzy", "izzie", "ismilda", "isabel", "isabella", "isabelle"}),
+    frozenset({"izzy", "izzie", "issy", "issie", "ismilda", "isabel", "isabella", "isabelle"}),
     frozenset({"mike", "mick", "mickey", "michael"}),
     frozenset({"tom", "tommy", "thomas"}),
     frozenset({"dave", "davy", "david"}),
@@ -34,7 +34,8 @@ NICKNAME_GROUPS: tuple[frozenset[str], ...] = (
     frozenset({"russ", "russell"}),
     frozenset({"ron", "ronnie", "ronald"}),
     frozenset({"tim", "timmy", "timothy"}),
-    frozenset({"pat", "paddy", "patrick", "patricia"}),
+    frozenset({"pat", "paddy", "patsy", "patrick", "patricia"}),
+    frozenset({"jess", "jessie", "jessica"}),
 )
 
 _NICKNAME_INDEX: dict[str, frozenset[str]] = {}

@@ -832,6 +832,7 @@ class OrganiserBulkApplyOut(Schema):
 
 class OrganiserCsvMappingIn(Schema):
     event_col: str | None = None
+    member_id_col: str | None = None
     name_col: str | None = None
     first_name_col: str | None = None
     last_name_col: str | None = None
@@ -876,6 +877,7 @@ class OrganiserCsvRowPreviewOut(Schema):
     person_key: str = ""
     event_key: str = ""
     event_label: str = ""
+    member_id: str = ""
     raw_display: str
     members: list[OrganiserCsvMemberPreviewOut]
     already_in_draw: bool
@@ -892,6 +894,34 @@ class OrganiserCsvRowPreviewOut(Schema):
     warnings: list[str]
 
 
+class OrganiserCsvSuggestedPairOut(Schema):
+    pair_id: str
+    row_index_a: int
+    name_a: str
+    comment_a: str = ""
+    row_index_b: int
+    name_b: str
+    comment_b: str = ""
+    confidence: str
+    default_accepted: bool = True
+    reason: str = ""
+
+
+class OrganiserCsvUnpairedEntrantOut(Schema):
+    row_index: int
+    name: str
+    comment: str = ""
+    status: str
+    reason: str = ""
+
+
+class OrganiserCsvDoublesEventPairingOut(Schema):
+    event_key: str
+    event_label: str
+    suggested_pairs: list[OrganiserCsvSuggestedPairOut]
+    unpaired: list[OrganiserCsvUnpairedEntrantOut]
+
+
 class OrganiserCsvPreviewOut(Schema):
     event_key: str
     headers: list[str]
@@ -903,6 +933,7 @@ class OrganiserCsvPreviewOut(Schema):
     duplicates: int
     filtered_out_rows: int = 0
     events_detected: dict[str, int] = {}
+    doubles_pairings: list[OrganiserCsvDoublesEventPairingOut] = []
 
 
 class OrganiserCsvMemberCommitIn(Schema):

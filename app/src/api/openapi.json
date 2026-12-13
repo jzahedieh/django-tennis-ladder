@@ -13381,6 +13381,40 @@
         "title": "OrganiserCsvCandidateOut",
         "type": "object"
       },
+      "OrganiserCsvDoublesEventPairingOut": {
+        "properties": {
+          "event_key": {
+            "title": "Event Key",
+            "type": "string"
+          },
+          "event_label": {
+            "title": "Event Label",
+            "type": "string"
+          },
+          "suggested_pairs": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCsvSuggestedPairOut"
+            },
+            "title": "Suggested Pairs",
+            "type": "array"
+          },
+          "unpaired": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCsvUnpairedEntrantOut"
+            },
+            "title": "Unpaired",
+            "type": "array"
+          }
+        },
+        "required": [
+          "event_key",
+          "event_label",
+          "suggested_pairs",
+          "unpaired"
+        ],
+        "title": "OrganiserCsvDoublesEventPairingOut",
+        "type": "object"
+      },
       "OrganiserCsvMemberPreviewOut": {
         "properties": {
           "raw_name": {
@@ -13518,6 +13552,14 @@
             "default": {},
             "title": "Events Detected",
             "type": "object"
+          },
+          "doubles_pairings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OrganiserCsvDoublesEventPairingOut"
+            },
+            "title": "Doubles Pairings",
+            "type": "array"
           }
         },
         "required": [
@@ -13552,6 +13594,11 @@
           "event_label": {
             "default": "",
             "title": "Event Label",
+            "type": "string"
+          },
+          "member_id": {
+            "default": "",
+            "title": "Member Id",
             "type": "string"
           },
           "raw_display": {
@@ -13649,6 +13696,97 @@
         "title": "OrganiserCsvRowPreviewOut",
         "type": "object"
       },
+      "OrganiserCsvSuggestedPairOut": {
+        "properties": {
+          "pair_id": {
+            "title": "Pair Id",
+            "type": "string"
+          },
+          "row_index_a": {
+            "title": "Row Index A",
+            "type": "integer"
+          },
+          "name_a": {
+            "title": "Name A",
+            "type": "string"
+          },
+          "comment_a": {
+            "default": "",
+            "title": "Comment A",
+            "type": "string"
+          },
+          "row_index_b": {
+            "title": "Row Index B",
+            "type": "integer"
+          },
+          "name_b": {
+            "title": "Name B",
+            "type": "string"
+          },
+          "comment_b": {
+            "default": "",
+            "title": "Comment B",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "string"
+          },
+          "default_accepted": {
+            "default": true,
+            "title": "Default Accepted",
+            "type": "boolean"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pair_id",
+          "row_index_a",
+          "name_a",
+          "row_index_b",
+          "name_b",
+          "confidence"
+        ],
+        "title": "OrganiserCsvSuggestedPairOut",
+        "type": "object"
+      },
+      "OrganiserCsvUnpairedEntrantOut": {
+        "properties": {
+          "row_index": {
+            "title": "Row Index",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "comment": {
+            "default": "",
+            "title": "Comment",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_index",
+          "name",
+          "status"
+        ],
+        "title": "OrganiserCsvUnpairedEntrantOut",
+        "type": "object"
+      },
       "OrganiserCsvMappingIn": {
         "properties": {
           "event_col": {
@@ -13661,6 +13799,17 @@
               }
             ],
             "title": "Event Col"
+          },
+          "member_id_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Id Col"
           },
           "name_col": {
             "anyOf": [
