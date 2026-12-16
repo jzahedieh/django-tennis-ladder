@@ -1,4 +1,4 @@
-asgiref==3.13.0
+asgiref==3.14.0
 Django==5.2.20
 django-cors-headers>=4.9.0,<5.0
 django-debug-toolbar==9.0.0
