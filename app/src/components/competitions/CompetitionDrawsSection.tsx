@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -12,6 +12,7 @@ import type {
 } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { canOrganiserEditCompetitionMatch } from "../../auth/roles";
+import { useScreenQuery } from "../../hooks/useScreenQuery";
 import { type CompetitionTheme, sortDraws } from "../../theme/competitionThemes";
 import { colors, radii, spacing, useResponsive } from "../../theme/tokens";
 import { Badge, Card, EmptyState, ErrorState, LoadingState } from "../ui";
@@ -134,7 +135,7 @@ export function CompetitionDrawsSection({
     }
   }, [activeDrawSlug, orderedDraws, onDrawChange]);
 
-  const drawQuery = useQuery({
+  const drawQuery = useScreenQuery({
     queryKey: [
       "competition-draw",
       edition.competition_slug,

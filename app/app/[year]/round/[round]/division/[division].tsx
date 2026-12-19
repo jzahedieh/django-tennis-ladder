@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { apiClient, extractApiError } from "../../../../../src/api/client";
 import { useAuth } from "../../../../../src/auth/AuthContext";
+import { useScreenQuery } from "../../../../../src/hooks/useScreenQuery";
 import { H2HSheet, type H2HTarget } from "../../../../../src/components/H2HSheet";
 import { LadderCrossTable } from "../../../../../src/components/LadderCrossTable";
 import { WhatsAppLinkButton } from "../../../../../src/components/WhatsAppLinkButton";
@@ -52,7 +53,7 @@ export default function DivisionDetailScreen() {
     user?.id ?? "anon",
   ];
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useScreenQuery({
     queryKey,
     enabled: year > 0 && seasonRound > 0 && divisionId > 0,
     queryFn: async () => {

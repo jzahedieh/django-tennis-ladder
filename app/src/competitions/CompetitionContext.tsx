@@ -10,6 +10,7 @@ import React, {
 } from "react";
 
 import { apiClient } from "../api/client";
+import { AUTO_REFRESH_INTERVAL_MS } from "../api/queryRefresh";
 import type {
   CompetitionEditionSummaryOut,
   CompetitionOut,
@@ -54,6 +55,8 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
   const { data, isLoading } = useQuery({
     queryKey: ["competitions-list", user?.id ?? "anon"],
     staleTime: 60_000,
+    refetchInterval: AUTO_REFRESH_INTERVAL_MS,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/v1/competitions/");
       if (error || !data) {

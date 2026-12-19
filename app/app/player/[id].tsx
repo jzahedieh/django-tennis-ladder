@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useScreenQuery } from "../../src/hooks/useScreenQuery";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -39,7 +39,7 @@ export default function PlayerProfileScreen() {
   const [h2hLimit, setH2hLimit] = useState(10);
   const [histLimit, setHistLimit] = useState(10);
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useScreenQuery({
     queryKey: ["player-profile", playerSlug, user?.id ?? "anon"],
     enabled: Boolean(playerSlug),
     queryFn: async () => {

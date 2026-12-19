@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiClient, extractApiError } from "../api/client";
 import type { EnteredMatchOut } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { useScreenQuery } from "../hooks/useScreenQuery";
 import { H2HSheet, type H2HTarget } from "../components/H2HSheet";
 import { WhatsAppLinkButton } from "../components/WhatsAppLinkButton";
 import {
@@ -61,7 +62,7 @@ export function EnterResultView() {
   const [editMyScore, setEditMyScore] = useState<number>(4);
   const [editLosingScore, setEditLosingScore] = useState<number>(4);
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useScreenQuery({
     queryKey: ["result-entry", user?.id ?? "anon"],
     enabled: Boolean(user),
     queryFn: async () => {

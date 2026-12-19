@@ -1,10 +1,20 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { AppState, Platform, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+
+import {
+  QUERY_STALE_TIME_MS,
+  configureNativeFocusManager,
+} from "../src/api/queryRefresh";
 
 import { AuthProvider, useAuth } from "../src/auth/AuthContext";
 import { CompetitionProvider, useCompetitions } from "../src/competitions/CompetitionContext";
@@ -20,17 +30,26 @@ import { colors, useResponsive } from "../src/theme/tokens";
 
 configureForegroundNotificationHandler();
 
+let nativeFocusConfigured = false;
+if (Platform.OS !== "web" && !nativeFocusConfigured) {
+  nativeFocusConfigured = true;
+  configureNativeFocusManager(AppState);
+}
+
 function RootShell() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const { isDesktop } = useResponsive();
   const { activeTheme } = useCompetitions();
 
   useEffect(() => {
     return subscribeToNotificationResponses((href) => {
+      void queryClient.invalidateQueries({ refetchType: "none" });
+      focusManager.onFocus();
       router.push(href as never);
     });
-  }, [router]);
+  }, [queryClient, router]);
 
   useEffect(() => {
     if (Platform.OS === "web" || !user?.id) {
@@ -112,7 +131,7 @@ export default function RootLayout() {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 30_000,
+            staleTime: QUERY_STALE_TIME_MS,
             retry: 1,
           },
         },

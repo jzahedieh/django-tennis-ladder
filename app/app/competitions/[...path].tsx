@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useQuery } from "@tanstack/react-query";
+import { useScreenQuery } from "../../src/hooks/useScreenQuery";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -235,7 +235,7 @@ function CompetitionEditionHubScreen() {
     replaceUrl,
   ]);
 
-  const editionQuery = useQuery({
+  const editionQuery = useScreenQuery({
     queryKey: [
       "competition-edition",
       slug,
