@@ -70,4 +70,52 @@ jobs:
         run: python manage.py collectstatic --noinput
 
       - name: Run test suite
-        run: python manage.py test ladder
+        run: python manage.py test ladder api competitions
+
+      - name: Check OpenAPI schema freshness
+        run: |
+          python manage.py export_openapi --output /tmp/openapi.json
+          if ! diff -u app/src/api/openapi.json /tmp/openapi.json; then
+            echo "::error::app/src/api/openapi.json is out of date. Run './venv/bin/python manage.py export_openapi --output app/src/api/openapi.json' and 'cd app && npm run gen:api'."
+            exit 1
+          fi
+
+  app:
+    name: App Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "app/package-lock.json"
+
+      - name: Install Expo dependencies
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+
+      - name: Check generated API types freshness
+        working-directory: app
+        run: |
+          ./node_modules/.bin/openapi-typescript src/api/openapi.json -o /tmp/schema.d.ts
+          if ! diff -u src/api/schema.d.ts /tmp/schema.d.ts; then
+            echo "::error::app/src/api/schema.d.ts is out of date. Run 'cd app && npm run gen:api'."
+            exit 1
+          fi
+
+      - name: Typecheck Expo app
+        working-directory: app
+        run: npm run typecheck
+
+      - name: Run Expo unit tests
+        working-directory: app
+        run: npm test
+
+      - name: Build Expo web bundle
+        working-directory: app
+        run: npm run build:web
