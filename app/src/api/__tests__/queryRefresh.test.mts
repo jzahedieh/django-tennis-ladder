@@ -12,11 +12,14 @@ import {
 import {
   APP_FOCUS_REFETCH_MIN_AGE_MS,
   AUTO_REFRESH_INTERVAL_MS,
+  COMPETITIONS_LIST_QUERY_KEY,
   QUERY_STALE_TIME_MS,
   type AppStateLike,
   configureNativeFocusManager,
+  createFocusedQueryRegistry,
   getScreenAutoRefreshInterval,
   isAppStateActive,
+  refetchFocusedQueries,
   shouldRefetchOnAppFocus,
   shouldRefetchOnScreenFocus,
 } from "../queryRefresh.ts";
@@ -393,6 +396,158 @@ describe("configureNativeFocusManager integration", () => {
       queryClient.clear();
       resetFocusManager();
       environmentManager.setIsServer(() => prevIsServer);
+    }
+  });
+});
+
+describe("focusedQueryRegistry and refetchFocusedQueries", () => {
+  it("tracks reference counts, stays idempotent on unregister, and notifies only on empty transitions", () => {
+    const registry = createFocusedQueryRegistry();
+    let notifications = 0;
+    const unsubscribe = registry.subscribe(() => {
+      notifications += 1;
+    });
+
+    assert.equal(registry.hasKeys(), false);
+    assert.deepEqual(registry.getKeys(), []);
+
+    const removeA1 = registry.register(["current-overview", "u1"]);
+    assert.equal(registry.hasKeys(), true);
+    assert.equal(notifications, 1);
+
+    // Same query key registered again increments ref count without re-notifying.
+    const removeA2 = registry.register(["current-overview", "u1"]);
+    const removeB = registry.register(["competition-draw", "brookside", 2026]);
+    assert.equal(registry.getKeys().length, 2);
+    assert.equal(notifications, 1);
+
+    // Calling removeA1 twice must not drop A's second registration.
+    removeA1();
+    removeA1();
+    assert.equal(registry.getKeys().length, 2);
+    assert.equal(notifications, 1);
+
+    removeA2();
+    assert.equal(registry.getKeys().length, 1);
+    assert.equal(registry.hasKeys(), true);
+    assert.equal(notifications, 1);
+
+    removeB();
+    assert.equal(registry.hasKeys(), false);
+    assert.deepEqual(registry.getKeys(), []);
+    assert.equal(notifications, 2);
+
+    unsubscribe();
+    const removeC = registry.register(["club-stats"]);
+    assert.equal(notifications, 2);
+    removeC();
+  });
+
+  it("refetches only focused screen queries and competitions-list while settling errors safely", async () => {
+    const registry = createFocusedQueryRegistry();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { staleTime: QUERY_STALE_TIME_MS, retry: false } },
+    });
+
+    let focusedCalls = 0;
+    let hiddenCalls = 0;
+    let competitionsCalls = 0;
+    let failingCalls = 0;
+
+    let focusedObserver: QueryObserver<number> | undefined;
+    let hiddenObserver: QueryObserver<number> | undefined;
+    let competitionsObserver: QueryObserver<number> | undefined;
+    let failingObserver: QueryObserver<number> | undefined;
+    const unsubs: Array<() => void> = [];
+
+    try {
+      focusedObserver = new QueryObserver(queryClient, {
+        queryKey: ["current-overview", "u1"],
+        queryFn: async () => ++focusedCalls,
+      });
+      hiddenObserver = new QueryObserver(queryClient, {
+        queryKey: ["club-stats", "all"],
+        queryFn: async () => ++hiddenCalls,
+      });
+      competitionsObserver = new QueryObserver(queryClient, {
+        queryKey: [...COMPETITIONS_LIST_QUERY_KEY, "u1"],
+        queryFn: async () => ++competitionsCalls,
+      });
+      failingObserver = new QueryObserver(queryClient, {
+        queryKey: ["failing-focused"],
+        queryFn: async () => {
+          failingCalls += 1;
+          throw new Error("boom");
+        },
+      });
+
+      unsubs.push(focusedObserver.subscribe(() => {}));
+      unsubs.push(hiddenObserver.subscribe(() => {}));
+      unsubs.push(competitionsObserver.subscribe(() => {}));
+      unsubs.push(failingObserver.subscribe(() => {}));
+
+      const unregisterFocused = registry.register(["current-overview", "u1"]);
+      const unregisterFailing = registry.register(["failing-focused"]);
+
+      await delay(25);
+      assert.equal(focusedCalls, 1);
+      assert.equal(hiddenCalls, 1);
+      assert.equal(competitionsCalls, 1);
+      assert.equal(failingCalls, 1);
+
+      await refetchFocusedQueries(queryClient, registry);
+
+      assert.equal(focusedCalls, 2);
+      assert.equal(competitionsCalls, 2);
+      assert.equal(failingCalls, 2);
+      // Hidden tab query must not be refetched by pull-to-refresh.
+      assert.equal(hiddenCalls, 1);
+
+      unregisterFocused();
+      unregisterFailing();
+    } finally {
+      unsubs.forEach((fn) => fn());
+      focusedObserver?.destroy();
+      hiddenObserver?.destroy();
+      competitionsObserver?.destroy();
+      failingObserver?.destroy();
+      queryClient.clear();
+    }
+  });
+
+  it("uses cancelRefetch: false so pull-to-refresh joins in-flight requests cleanly", async () => {
+    const registry = createFocusedQueryRegistry();
+    const capturedCalls: Array<{
+      filters: { queryKey: readonly unknown[]; exact?: boolean; type?: "active" };
+      options?: { cancelRefetch?: boolean };
+    }> = [];
+
+    const fakeClient = {
+      async refetchQueries(
+        filters: { queryKey: readonly unknown[]; exact?: boolean; type?: "active" },
+        options?: { cancelRefetch?: boolean }
+      ) {
+        capturedCalls.push({ filters, options });
+      },
+    };
+
+    const unreg1 = registry.register(["player-profile", "alice"]);
+    const unreg2 = registry.register(["player-profile", "alice"]);
+    try {
+      await refetchFocusedQueries(fakeClient, registry);
+      assert.deepEqual(capturedCalls, [
+        {
+          filters: { queryKey: ["player-profile", "alice"], exact: true, type: "active" },
+          options: { cancelRefetch: false },
+        },
+        {
+          filters: { queryKey: ["competitions-list"], exact: false, type: "active" },
+          options: { cancelRefetch: false },
+        },
+      ]);
+    } finally {
+      unreg1();
+      unreg2();
     }
   });
 });
