@@ -120,7 +120,6 @@ class CompetitionResultEntryTests(TestCase):
             name=f"{comp.name} {year}",
             start_date=datetime.date(year, 5, 1),
             end_date=datetime.date(year, 5, 21),
-            finals_date=datetime.date(year, 5, 21),
             status=status,
             is_public=is_public,
             handicap_ruleset=ruleset,

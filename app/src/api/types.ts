@@ -169,6 +169,14 @@ export type CompetitionMatchMutationOut = ApiSchema<"CompetitionMatchMutationOut
 export type CompetitionPlateOptOutIn = ApiSchema<"CompetitionPlateOptOutIn">;
 export type CompetitionPlateOptOutOut = ApiSchema<"CompetitionPlateOptOutOut">;
 
+export type FinalsScheduleMatchOut = ApiSchema<"FinalsScheduleMatchOut">;
+export type FinalsOrderOfPlayOut = ApiSchema<"FinalsOrderOfPlayOut">;
+export type OrganiserFinalsScheduleMatchOut = ApiSchema<"OrganiserFinalsScheduleMatchOut">;
+export type OrganiserFinalsScheduleOut = ApiSchema<"OrganiserFinalsScheduleOut">;
+export type OrganiserFinalsSlotIn = ApiSchema<"OrganiserFinalsSlotIn">;
+export type OrganiserFinalsScheduleUpdateIn = ApiSchema<"OrganiserFinalsScheduleUpdateIn">;
+export type OrganiserFinalsExportOut = ApiSchema<"OrganiserFinalsExportOut">;
+
 export interface FormulaPointsRow {
   higher_serving: HandicapPointsSideOut;
   lower_serving: HandicapPointsSideOut;

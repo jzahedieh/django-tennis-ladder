@@ -72,7 +72,7 @@ class CompetitionEdition(models.Model):
     name = models.CharField(max_length=150)
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
-    finals_date = models.DateField(null=True, blank=True)
+    finals_day_notes = models.TextField(blank=True, default="")
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -798,6 +798,10 @@ class TournamentMatch(models.Model):
     raw_score = models.CharField(max_length=150, blank=True, default="")
     handicap_snapshot_json = models.JSONField(null=True, blank=True)
     played_at = models.DateField(null=True, blank=True)
+    scheduled_court = models.CharField(max_length=64, blank=True, default="")
+    scheduled_start_time = models.TimeField(null=True, blank=True)
+    schedule_slot_order = models.PositiveSmallIntegerField(null=True, blank=True)
+    schedule_note = models.CharField(max_length=200, blank=True, default="")
     notes = models.TextField(blank=True, default="")
     entered_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

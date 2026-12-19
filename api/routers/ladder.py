@@ -1,9 +1,10 @@
 import datetime
 
 from django.db.models import Count, Q
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from ninja import Router
+from ninja.errors import HttpError
 
 from api.auth import JWTAuth, OptionalJWTAuth, is_authenticated_request
 from api.schemas.auth import ActiveDivisionRef
@@ -27,7 +28,9 @@ from api.serializers import (
     serialize_recent_match,
     serialize_season_summary,
 )
+from competitions.permissions import is_any_competition_organiser
 from ladder.models import Ladder, LadderSubscription, League, Player, Result, Season
+from ladder.services.excel_export import render_season_excel_bytes
 from ladder.services.grid import LadderGridService
 from ladder.services.result_entry import (
     ResultMutationError,
@@ -266,6 +269,35 @@ def season_detail(request, year: int, season_round: int):
         "season": serialize_season_summary(season_obj),
         "divisions": [serialize_division_grid(ld) for ld in ladders],
     }
+
+
+@router.get(
+    "/seasons/{year}/round/{season_round}/export/",
+    auth=JWTAuth(),
+    include_in_schema=False,
+)
+def export_season_excel(request, year: int, season_round: int):
+    if not is_any_competition_organiser(request.auth):
+        raise HttpError(403, "Admin or organiser permission required.")
+
+    season_obj = get_object_or_404(
+        Season, start_date__year=year, season_round=season_round
+    )
+    if season_obj.is_draft and not (
+        getattr(request.auth, "is_staff", False)
+        or getattr(request.auth, "is_superuser", False)
+    ):
+        raise Http404("Season not found.")
+
+    xlsx_bytes, filename = render_season_excel_bytes(season_obj)
+    resp = HttpResponse(
+        xlsx_bytes,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    resp["Content-Disposition"] = f'attachment; filename="{filename}"'
+    resp["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    resp["Pragma"] = "no-cache"
+    return resp
 
 
 @router.get(

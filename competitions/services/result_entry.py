@@ -104,7 +104,7 @@ def _serialize_edition_summary(ed: CompetitionEdition) -> dict:
         "name": ed.name,
         "start_date": ed.start_date,
         "end_date": ed.end_date,
-        "finals_date": ed.finals_date,
+        "finals_day_notes": ed.finals_day_notes or "",
         "status": ed.status,
         "is_public": bool(ed.is_public),
         "has_handicap_ruleset": ed.handicap_ruleset_id is not None,

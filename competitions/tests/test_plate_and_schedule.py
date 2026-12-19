@@ -64,7 +64,6 @@ class PlateAndScheduleTests(TestCase):
             name="Brookside 2028",
             start_date=datetime.date(2028, 5, 1),
             end_date=datetime.date(2028, 5, 21),
-            finals_date=datetime.date(2028, 5, 21),
             status=CompetitionEdition.Status.ACTIVE,
             is_public=True,
             handicap_ruleset=cls.ruleset,
@@ -126,7 +125,7 @@ class PlateAndScheduleTests(TestCase):
         return draw, entrants
 
     def test_edition_dates_create_update_and_validation(self):
-        # Create valid draft edition with start/end/finals dates
+        # Create valid draft edition with start/end dates (end_date is Finals Day)
         resp = self.client.post(
             "/v1/competitions/organiser/brookside/editions/",
             data=json.dumps(
@@ -135,7 +134,6 @@ class PlateAndScheduleTests(TestCase):
                     "name": "Brookside 2029",
                     "start_date": "2029-05-05",
                     "end_date": "2029-05-26",
-                    "finals_date": "2029-05-26",
                     "is_public": False,
                 }
             ),
@@ -146,7 +144,7 @@ class PlateAndScheduleTests(TestCase):
         data = resp.json()
         self.assertEqual(data["start_date"], "2029-05-05")
         self.assertEqual(data["end_date"], "2029-05-26")
-        self.assertEqual(data["finals_date"], "2029-05-26")
+        self.assertNotIn("finals_date", data)
 
         # Invalid end_date < start_date -> 400
         bad_create = self.client.post(
@@ -163,14 +161,13 @@ class PlateAndScheduleTests(TestCase):
         )
         self.assertEqual(bad_create.status_code, 400)
 
-        # Update dates & clear finals_date via PATCH
+        # Update dates via PATCH
         patch_resp = self.client.patch(
             "/v1/competitions/organiser/brookside/2029/",
             data=json.dumps(
                 {
                     "start_date": "2029-05-06",
                     "end_date": "2029-05-27",
-                    "finals_date": None,
                 }
             ),
             content_type="application/json",
@@ -180,7 +177,7 @@ class PlateAndScheduleTests(TestCase):
         patched = patch_resp.json()
         self.assertEqual(patched["start_date"], "2029-05-06")
         self.assertEqual(patched["end_date"], "2029-05-27")
-        self.assertIsNone(patched["finals_date"])
+        self.assertNotIn("finals_date", patched)
 
         # Invalid patch end_date < start_date -> 400
         bad_patch = self.client.patch(
@@ -208,7 +205,7 @@ class PlateAndScheduleTests(TestCase):
         generate_knockout_bracket(draw_main_1, seed=1)
         generate_knockout_bracket(draw_main_2, seed=2)
 
-        # Final round defaults to edition.finals_date on generation
+        # Final round defaults to edition.end_date on generation
         final_rnd = draw_main_1.rounds.get(name="Final")
         self.assertEqual(final_rnd.deadline_date, datetime.date(2028, 5, 21))
 

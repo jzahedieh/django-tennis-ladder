@@ -1284,15 +1284,11 @@ export function DrawBuilderPanel({
                   <Text style={styles.sectionHeading}>
                     Round Play-By Dates
                   </Text>
-                  {edition.start_date ||
-                  edition.end_date ||
-                  edition.finals_date ? (
+                  {edition.start_date || edition.end_date ? (
                     <Text style={styles.windowHint}>
                       Window: {edition.start_date || "?"} →{" "}
                       {edition.end_date || "?"}
-                      {edition.finals_date
-                        ? ` · Finals: ${edition.finals_date}`
-                        : ""}
+                      {edition.end_date ? ` (Finals Day)` : ""}
                     </Text>
                   ) : null}
                 </View>

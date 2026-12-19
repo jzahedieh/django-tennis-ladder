@@ -546,7 +546,7 @@ def generate_knockout_bracket(
     }
 
     with transaction.atomic():
-        existing_matches = list(draw.matches.all())
+        existing_matches = list(draw.matches.select_related("round").all())
         if existing_matches:
             has_played = any(
                 m.outcome_type in decided_outcomes
@@ -588,10 +588,35 @@ def generate_knockout_bracket(
             )
 
         preserved_deadlines: dict[str, object] = {}
+        preserved_final_schedule: dict[str, object] | None = None
         if existing_matches or draw.rounds.exists():
+            max_rn = max((rnd.round_number for rnd in draw.rounds.all()), default=0)
             for rnd in draw.rounds.all():
                 if rnd.deadline_date:
                     preserved_deadlines[rnd.name] = rnd.deadline_date
+            for m in existing_matches:
+                if (
+                    max_rn
+                    and m.round_id is not None
+                    and m.position_in_round == 1
+                    and (
+                        m.round.round_number == max_rn
+                        or (m.round.name or "").strip().lower() == "final"
+                    )
+                    and (
+                        (m.scheduled_court or "").strip()
+                        or m.scheduled_start_time is not None
+                        or m.schedule_slot_order is not None
+                        or (m.schedule_note or "").strip()
+                    )
+                ):
+                    preserved_final_schedule = {
+                        "scheduled_court": m.scheduled_court,
+                        "scheduled_start_time": m.scheduled_start_time,
+                        "schedule_slot_order": m.schedule_slot_order,
+                        "schedule_note": m.schedule_note,
+                    }
+                    break
             draw.matches.all().delete()
             draw.rounds.all().delete()
             draw.entrants.filter(is_bye=True).delete()
@@ -648,7 +673,7 @@ def generate_knockout_bracket(
 
         rounds_created: list[Round] = []
         matches_by_round: list[list[TournamentMatch]] = []
-        finals_default = draw.edition.finals_date
+        finals_default = draw.edition.end_date
 
         for rn in range(1, total_rounds + 1):
             r_name = _knockout_round_name(total_rounds - rn, rn)
@@ -672,6 +697,15 @@ def generate_knockout_bracket(
                     if is_bye_m:
                         outcome = TournamentMatch.OutcomeType.BYE
                         winner = e_b if e_a.is_bye else e_a
+                    sched_kwargs = (
+                        preserved_final_schedule
+                        if (
+                            preserved_final_schedule
+                            and rn == total_rounds
+                            and idx == 1
+                        )
+                        else {}
+                    )
                     m = TournamentMatch.objects.create(
                         draw=draw,
                         round=r_obj,
@@ -681,6 +715,7 @@ def generate_knockout_bracket(
                         entrant_b=e_b,
                         winner=winner,
                         outcome_type=outcome,
+                        **sched_kwargs,
                     )
                     round_matches.append(m)
             else:
@@ -688,6 +723,15 @@ def generate_knockout_bracket(
                 for idx in range(1, match_count + 1):
                     src_a = prev_matches[2 * idx - 2]
                     src_b = prev_matches[2 * idx - 1]
+                    sched_kwargs = (
+                        preserved_final_schedule
+                        if (
+                            preserved_final_schedule
+                            and rn == total_rounds
+                            and idx == 1
+                        )
+                        else {}
+                    )
                     m = TournamentMatch.objects.create(
                         draw=draw,
                         round=r_obj,
@@ -696,6 +740,7 @@ def generate_knockout_bracket(
                         source_match_a=src_a,
                         source_match_b=src_b,
                         outcome_type=TournamentMatch.OutcomeType.UNPLAYED,
+                        **sched_kwargs,
                     )
                     round_matches.append(m)
 

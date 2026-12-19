@@ -1,9 +1,10 @@
 import secrets
-from typing import Any
+from typing import Any, Literal
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.db.models import Count, Prefetch
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from ninja import Body, Router
 from ninja.errors import HttpError
@@ -56,9 +57,19 @@ from competitions.schemas import (
     DrawGraphOut,
     EditionDetailOut,
     EditionRatingsOut,
+    FinalsOrderOfPlayOut,
     HandicapCalcOut,
 )
 from competitions.services.brookside_2026_tables import GRADE_RANK, GRADE_SCALE
+from competitions.services.finals_schedule import (
+    build_public_finals_schedule,
+    edition_finals_schedule_counts,
+    normalize_privacy_mode,
+    privacy_query_param,
+    render_finals_live_html_page,
+    render_finals_schedule_png,
+    resolve_safe_app_origin,
+)
 from competitions.services.handicap import (
     HandicapCalculationError,
     calculate_handicap,
@@ -117,7 +128,7 @@ def _serialize_edition_summary(ed: CompetitionEdition) -> dict:
         "name": ed.name,
         "start_date": ed.start_date,
         "end_date": ed.end_date,
-        "finals_date": ed.finals_date,
+        "finals_day_notes": ed.finals_day_notes or "",
         "status": ed.status,
         "is_public": bool(ed.is_public),
         "has_handicap_ruleset": ed.handicap_ruleset_id is not None,
@@ -522,6 +533,8 @@ def edition_detail(request, slug: str, year: int):
                 }
             )
 
+    has_finals_schedule, finals_scheduled_count = edition_finals_schedule_counts(edition)
+
     return {
         "id": edition.id,
         "competition_slug": edition.competition.slug,
@@ -533,7 +546,9 @@ def edition_detail(request, slug: str, year: int):
         "name": edition.name,
         "start_date": edition.start_date,
         "end_date": edition.end_date,
-        "finals_date": edition.finals_date,
+        "finals_day_notes": edition.finals_day_notes or "",
+        "has_finals_schedule": has_finals_schedule,
+        "finals_scheduled_count": finals_scheduled_count,
         "status": edition.status,
         "is_public": bool(edition.is_public),
         "has_handicap_ruleset": edition.handicap_ruleset_id is not None,
@@ -650,6 +665,14 @@ def draw_graph(request, slug: str, year: int, draw_slug: str):
             "raw_score": m.raw_score,
             "handicap_snapshot": m.handicap_snapshot_json,
             "played_at": m.played_at,
+            "scheduled_court": m.scheduled_court or "",
+            "scheduled_start_time": (
+                m.scheduled_start_time.strftime("%H:%M")
+                if m.scheduled_start_time is not None
+                else None
+            ),
+            "schedule_slot_order": m.schedule_slot_order,
+            "schedule_note": m.schedule_note or "",
             "third_set_format": resolve_match_third_set_format(
                 m, total_rounds=total_rounds
             ),
@@ -843,3 +866,86 @@ def handicap_calculator(
     payload["side_a_labels"] = side_a_labels
     payload["side_b_labels"] = side_b_labels
     return payload
+
+
+@router.get("/{slug}/{int:year}/finals/", response=FinalsOrderOfPlayOut)
+def edition_finals_order_of_play(request, slug: str, year: int):
+    edition = _get_visible_edition_or_404(request, slug, year)
+    authenticated = is_authenticated_request(request)
+    return build_public_finals_schedule(edition, authenticated=authenticated)
+
+
+@router.get("/{slug}/{int:year}/finals/schedule.png", include_in_schema=False)
+def edition_finals_schedule_png(
+    request,
+    slug: str,
+    year: int,
+    names: Literal["initial", "first"] = "initial",
+    v: str | None = None,
+):
+    edition = _get_visible_edition_or_404(request, slug, year)
+    privacy_mode = normalize_privacy_mode(names)
+    # ALWAYS privacy-safe — never expose full surnames in rendered images.
+    payload = build_public_finals_schedule(
+        edition,
+        authenticated=False,
+        privacy_mode_override=privacy_mode,
+    )
+    png_bytes, _, _ = render_finals_schedule_png(
+        payload,
+        theme_accent=edition.competition.accent_color or "",
+    )
+    resp = HttpResponse(png_bytes, content_type="image/png")
+    resp["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
+    resp["Pragma"] = "no-cache"
+    resp["Expires"] = "0"
+    resp["Cross-Origin-Resource-Policy"] = "cross-origin"
+    resp["Content-Disposition"] = (
+        f'inline; filename="{edition.competition.slug}-{edition.year}-finals-order-of-play.png"'
+    )
+    return resp
+
+
+@router.get("/{slug}/{int:year}/finals/live/", include_in_schema=False)
+def edition_finals_live_html(
+    request,
+    slug: str,
+    year: int,
+    names: Literal["initial", "first"] = "initial",
+    embed: bool = False,
+):
+    edition = _get_visible_edition_or_404(request, slug, year)
+    privacy_mode = normalize_privacy_mode(names)
+    names_q = privacy_query_param(privacy_mode)
+    # ALWAYS privacy-safe — never expose full surnames on public live/embed pages.
+    payload = build_public_finals_schedule(
+        edition,
+        authenticated=False,
+        privacy_mode_override=privacy_mode,
+    )
+    _, img_w, img_h = render_finals_schedule_png(
+        payload,
+        theme_accent=edition.competition.accent_color or "",
+    )
+    img_qs = urlencode({"names": names_q, "v": payload["schedule_version"]})
+    live_image_url = request.build_absolute_uri(
+        f"/v1/competitions/{edition.competition.slug}/{edition.year}/finals/schedule.png?{img_qs}"
+    )
+    safe_origin = resolve_safe_app_origin(request)
+    app_finals_url = (
+        f"{safe_origin}/competitions/{edition.competition.slug}/{edition.year}/finals"
+    )
+    html = render_finals_live_html_page(
+        payload,
+        live_image_url=live_image_url,
+        image_width=img_w,
+        image_height=img_h,
+        app_finals_url=app_finals_url,
+        embed=bool(embed),
+    )
+    resp = HttpResponse(html, content_type="text/html; charset=utf-8")
+    resp["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
+    resp["Pragma"] = "no-cache"
+    resp["Expires"] = "0"
+    resp.xframe_options_exempt = True
+    return resp

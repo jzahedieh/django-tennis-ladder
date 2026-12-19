@@ -90,6 +90,117 @@ def mask_person_name(first_name: str, last_name: str, authenticated: bool) -> st
     return f"{first} {initial}." if first else f"{initial}."
 
 
+def format_person_name_for_mode(
+    first_name: str, last_name: str, *, privacy_mode: str = "initial"
+) -> str:
+    """
+    Privacy-mode name formatter:
+    - "full": 'FirstName LastName' (authenticated in-app JSON ONLY; never external exports).
+    - "initial": 'FirstName L.' (masks entire surname, matching unauthenticated view).
+    - "first_only": 'FirstName' (falls back to surname initial if first name is blank).
+    """
+    if privacy_mode == "full":
+        return mask_person_name(first_name, last_name, authenticated=True)
+    if privacy_mode == "first_only":
+        first = clean_display_name(first_name)
+        if first:
+            return first
+        return mask_person_name(first_name, last_name, authenticated=False)
+    return mask_person_name(first_name, last_name, authenticated=False)
+
+
+def format_competitor_name_for_mode(
+    competitor: Competitor, *, privacy_mode: str = "initial"
+) -> str:
+    if competitor.is_anonymized:
+        return competitor.anonymized_label or "Former Member"
+    return format_person_name_for_mode(
+        competitor.first_name, competitor.last_name, privacy_mode=privacy_mode
+    )
+
+
+def format_unlinked_name_for_mode(
+    raw_name: str | None, *, privacy_mode: str = "initial"
+) -> str:
+    cleaned = clean_display_name(raw_name)
+    if not cleaned:
+        return ""
+    if is_bye_label(cleaned):
+        return "BYE"
+    if privacy_mode == "full":
+        return cleaned
+    first, last = split_name(cleaned)
+    return format_person_name_for_mode(first, last, privacy_mode=privacy_mode)
+
+
+def format_member_name_for_mode(
+    member: DrawEntrantMember, *, privacy_mode: str = "initial"
+) -> str:
+    if member.competitor is not None:
+        return format_competitor_name_for_mode(
+            member.competitor, privacy_mode=privacy_mode
+        )
+    return format_unlinked_name_for_mode(member.raw_name, privacy_mode=privacy_mode)
+
+
+def format_entrant_label_for_mode(
+    entrant: DrawEntrant | None, *, privacy_mode: str = "initial"
+) -> str:
+    """
+    Privacy-mode variant of format_entrant_label.
+    Never exposes DrawEntrant.raw_label verbatim unless privacy_mode='full',
+    and always masks anonymized competitors across all modes.
+    """
+    if entrant is None:
+        return ""
+    if entrant.is_bye:
+        return "BYE"
+
+    members = sorted(entrant.members.all(), key=lambda m: (m.slot, m.id or 0))
+    if members:
+        formatted = [
+            format_member_name_for_mode(m, privacy_mode=privacy_mode)
+            for m in members
+        ]
+        formatted = [name for name in formatted if name]
+        if formatted:
+            return " & ".join(formatted)
+
+    if getattr(entrant, "feeder_match_id", None) is not None:
+        fm = getattr(entrant, "feeder_match", None)
+        elig = (
+            getattr(entrant, "feeder_eligible_entrant", None)
+            if getattr(entrant, "feeder_eligible_entrant_id", None) is not None
+            else None
+        )
+        if elig is not None:
+            eligible_lbl = (
+                format_entrant_label_for_mode(elig, privacy_mode=privacy_mode)
+                or "TBD"
+            )
+            tag = short_round_tag(getattr(fm, "round", None) if fm is not None else None)
+            return f"{eligible_lbl} (if loses {tag})"
+        a_lbl = (
+            format_entrant_label_for_mode(fm.entrant_a, privacy_mode=privacy_mode)
+            if fm is not None and fm.entrant_a_id
+            else "TBD"
+        )
+        b_lbl = (
+            format_entrant_label_for_mode(fm.entrant_b, privacy_mode=privacy_mode)
+            if fm is not None and fm.entrant_b_id
+            else "TBD"
+        )
+        return f"{a_lbl} or {b_lbl}"
+
+    parts = split_doubles_label(entrant.raw_label)
+    if not parts:
+        return ""
+    return " & ".join(
+        format_unlinked_name_for_mode(part, privacy_mode=privacy_mode)
+        for part in parts
+    )
+
+
 def format_competitor_name(competitor: Competitor, authenticated: bool) -> str:
     if competitor.is_anonymized:
         return competitor.anonymized_label or "Former Member"

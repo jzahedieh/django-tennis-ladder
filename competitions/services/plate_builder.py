@@ -418,6 +418,7 @@ def generate_plate_draw(
 
         plate_draw = find_existing_plate_draw(main_draw)
         preserved_deadlines: dict[str, object] = {}
+        preserved_final_schedule: dict[str, object] | None = None
 
         if plate_draw is not None:
             if _draw_has_played_matches(plate_draw):
@@ -428,9 +429,32 @@ def generate_plate_draw(
                 raise ValueError(
                     f"Plate draw '{plate_draw.name}' already exists. Pass force_reset=true to regenerate the unplayed bracket."
                 )
+            max_rn = max((rnd.round_number for rnd in plate_draw.rounds.all()), default=0)
             for rnd in plate_draw.rounds.all():
                 if rnd.deadline_date:
                     preserved_deadlines[rnd.name] = rnd.deadline_date
+            for m in plate_draw.matches.select_related("round").all():
+                if (
+                    max_rn
+                    and m.position_in_round == 1
+                    and (
+                        m.round.round_number == max_rn
+                        or (m.round.name or "").strip().lower() == "final"
+                    )
+                    and (
+                        (m.scheduled_court or "").strip()
+                        or m.scheduled_start_time is not None
+                        or m.schedule_slot_order is not None
+                        or (m.schedule_note or "").strip()
+                    )
+                ):
+                    preserved_final_schedule = {
+                        "scheduled_court": m.scheduled_court,
+                        "scheduled_start_time": m.scheduled_start_time,
+                        "schedule_slot_order": m.schedule_slot_order,
+                        "schedule_note": m.schedule_note,
+                    }
+                    break
             if plate_draw.parent_draw_id != main_draw.id:
                 plate_draw.parent_draw = main_draw
                 plate_draw.save(update_fields=["parent_draw"])
@@ -584,7 +608,7 @@ def generate_plate_draw(
         # Build Round and Match rows
         rounds_created: list[Round] = []
         matches_by_round: list[list[TournamentMatch]] = []
-        finals_default = main_draw.edition.finals_date
+        finals_default = main_draw.edition.end_date
 
         for rn in range(1, total_rounds + 1):
             r_name = _knockout_round_name(total_rounds - rn, rn)
@@ -610,6 +634,15 @@ def generate_plate_draw(
                     if is_bye_m and not bye_target_pending:
                         outcome = TournamentMatch.OutcomeType.BYE
                         winner = e_b if e_a.is_bye else e_a
+                    sched_kwargs = (
+                        preserved_final_schedule
+                        if (
+                            preserved_final_schedule
+                            and rn == total_rounds
+                            and idx == 1
+                        )
+                        else {}
+                    )
                     m_obj = TournamentMatch.objects.create(
                         draw=plate_draw,
                         round=r_obj,
@@ -619,6 +652,7 @@ def generate_plate_draw(
                         entrant_b=e_b,
                         winner=winner,
                         outcome_type=outcome,
+                        **sched_kwargs,
                     )
                     if not is_bye_m:
                         snap = compute_match_handicap_snapshot(m_obj)
@@ -629,6 +663,15 @@ def generate_plate_draw(
             else:
                 prev_matches = matches_by_round[-1]
                 for idx in range(1, match_count + 1):
+                    sched_kwargs = (
+                        preserved_final_schedule
+                        if (
+                            preserved_final_schedule
+                            and rn == total_rounds
+                            and idx == 1
+                        )
+                        else {}
+                    )
                     m_obj = TournamentMatch.objects.create(
                         draw=plate_draw,
                         round=r_obj,
@@ -637,6 +680,7 @@ def generate_plate_draw(
                         source_match_a=prev_matches[2 * idx - 2],
                         source_match_b=prev_matches[2 * idx - 1],
                         outcome_type=TournamentMatch.OutcomeType.UNPLAYED,
+                        **sched_kwargs,
                     )
                     round_matches.append(m_obj)
 

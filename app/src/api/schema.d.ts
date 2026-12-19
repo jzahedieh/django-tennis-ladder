@@ -690,6 +690,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/competitions/{slug}/{year}/finals/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Edition Finals Order Of Play */
+        get: operations["competitions_api_edition_finals_order_of_play"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/competitions/organiser/competitions/": {
         parameters: {
             query?: never;
@@ -1354,6 +1371,41 @@ export interface paths {
         head?: never;
         /** Update Organiser Match */
         patch: operations["competitions_organiser_api_update_organiser_match"];
+        trace?: never;
+    };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/finals/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Organiser Finals Schedule Endpoint */
+        get: operations["competitions_organiser_api_get_organiser_finals_schedule_endpoint"];
+        /** Update Organiser Finals Schedule Endpoint */
+        put: operations["competitions_organiser_api_update_organiser_finals_schedule_endpoint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/finals/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Organiser Finals Schedule Endpoint */
+        get: operations["competitions_organiser_api_export_organiser_finals_schedule_endpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -2746,8 +2798,11 @@ export interface components {
             start_date?: string | null;
             /** End Date */
             end_date?: string | null;
-            /** Finals Date */
-            finals_date?: string | null;
+            /**
+             * Finals Day Notes
+             * @default
+             */
+            finals_day_notes: string;
             /** Status */
             status: string;
             /** Is Public */
@@ -3742,8 +3797,21 @@ export interface components {
             start_date?: string | null;
             /** End Date */
             end_date?: string | null;
-            /** Finals Date */
-            finals_date?: string | null;
+            /**
+             * Finals Day Notes
+             * @default
+             */
+            finals_day_notes: string;
+            /**
+             * Has Finals Schedule
+             * @default false
+             */
+            has_finals_schedule: boolean;
+            /**
+             * Finals Scheduled Count
+             * @default 0
+             */
+            finals_scheduled_count: number;
             /** Status */
             status: string;
             /** Is Public */
@@ -3916,6 +3984,20 @@ export interface components {
             /** Played At */
             played_at?: string | null;
             /**
+             * Scheduled Court
+             * @default
+             */
+            scheduled_court: string;
+            /** Scheduled Start Time */
+            scheduled_start_time?: string | null;
+            /** Schedule Slot Order */
+            schedule_slot_order?: number | null;
+            /**
+             * Schedule Note
+             * @default
+             */
+            schedule_note: string;
+            /**
              * Third Set Format
              * @default
              */
@@ -3998,6 +4080,142 @@ export interface components {
              */
             notes: string;
         };
+        /** FinalsOrderOfPlayOut */
+        FinalsOrderOfPlayOut: {
+            /** Edition Id */
+            edition_id: number;
+            /** Competition Slug */
+            competition_slug: string;
+            /** Competition Name */
+            competition_name: string;
+            /** Competition Type */
+            competition_type: string;
+            /**
+             * Accent Color
+             * @default
+             */
+            accent_color: string;
+            /** Year */
+            year: number;
+            /** Edition Name */
+            edition_name: string;
+            /** Finals Date */
+            finals_date?: string | null;
+            /**
+             * Finals Day Notes
+             * @default
+             */
+            finals_day_notes: string;
+            /** Is Public */
+            is_public: boolean;
+            /** Is Authenticated View */
+            is_authenticated_view: boolean;
+            /** Scheduled Count */
+            scheduled_count: number;
+            /** Total Finals Count */
+            total_finals_count: number;
+            /** Courts */
+            courts?: string[];
+            /**
+             * Schedule Version
+             * @default
+             */
+            schedule_version: string;
+            /** Matches */
+            matches?: components["schemas"]["FinalsScheduleMatchOut"][];
+        };
+        /** FinalsScheduleMatchOut */
+        FinalsScheduleMatchOut: {
+            /** Match Id */
+            match_id: number;
+            /** Draw Id */
+            draw_id: number;
+            /** Draw Slug */
+            draw_slug: string;
+            /** Draw Name */
+            draw_name: string;
+            /** Gender Category */
+            gender_category: string;
+            /** Is Doubles */
+            is_doubles: boolean;
+            /** Is Plate */
+            is_plate: boolean;
+            /** Round Name */
+            round_name: string;
+            /**
+             * Scheduled Court
+             * @default
+             */
+            scheduled_court: string;
+            /** Scheduled Start Time */
+            scheduled_start_time?: string | null;
+            /** Schedule Slot Order */
+            schedule_slot_order?: number | null;
+            /**
+             * Schedule Note
+             * @default
+             */
+            schedule_note: string;
+            /**
+             * Is Scheduled
+             * @default false
+             */
+            is_scheduled: boolean;
+            /** Entrant A Label */
+            entrant_a_label: string;
+            /**
+             * Entrant A Resolved
+             * @default true
+             */
+            entrant_a_resolved: boolean;
+            /**
+             * Entrant A Grade
+             * @default
+             */
+            entrant_a_grade: string;
+            /** Entrant A Seed */
+            entrant_a_seed?: number | null;
+            /** Entrant A Members */
+            entrant_a_members?: components["schemas"]["EntrantMemberOut"][];
+            /** Entrant B Label */
+            entrant_b_label: string;
+            /**
+             * Entrant B Resolved
+             * @default true
+             */
+            entrant_b_resolved: boolean;
+            /**
+             * Entrant B Grade
+             * @default
+             */
+            entrant_b_grade: string;
+            /** Entrant B Seed */
+            entrant_b_seed?: number | null;
+            /** Entrant B Members */
+            entrant_b_members?: components["schemas"]["EntrantMemberOut"][];
+            /** Winner Side */
+            winner_side?: string | null;
+            /**
+             * Outcome Type
+             * @default unplayed
+             */
+            outcome_type: string;
+            /**
+             * Is Decided
+             * @default false
+             */
+            is_decided: boolean;
+            /**
+             * Score Display
+             * @default
+             */
+            score_display: string;
+            /**
+             * Handicap Summary
+             * @default
+             */
+            handicap_summary: string;
+        };
         /** OrganiserCompetitionOptionOut */
         OrganiserCompetitionOptionOut: {
             /** Id */
@@ -4042,8 +4260,11 @@ export interface components {
             start_date?: string | null;
             /** End Date */
             end_date?: string | null;
-            /** Finals Date */
-            finals_date?: string | null;
+            /**
+             * Finals Day Notes
+             * @default
+             */
+            finals_day_notes: string;
             /** Status */
             status: string;
             /** Is Public */
@@ -4107,8 +4328,11 @@ export interface components {
             start_date?: string | null;
             /** End Date */
             end_date?: string | null;
-            /** Finals Date */
-            finals_date?: string | null;
+            /**
+             * Finals Day Notes
+             * @default
+             */
+            finals_day_notes: string;
             /**
              * Status
              * @default upcoming
@@ -4147,8 +4371,8 @@ export interface components {
             start_date?: string | null;
             /** End Date */
             end_date?: string | null;
-            /** Finals Date */
-            finals_date?: string | null;
+            /** Finals Day Notes */
+            finals_day_notes?: string | null;
             /** Handicap Ruleset Id */
             handicap_ruleset_id?: number | null;
             /** Notes */
@@ -4343,6 +4567,20 @@ export interface components {
             sets: components["schemas"]["SetScoreOut"][];
             /** Played At */
             played_at?: string | null;
+            /**
+             * Scheduled Court
+             * @default
+             */
+            scheduled_court: string;
+            /** Scheduled Start Time */
+            scheduled_start_time?: string | null;
+            /** Schedule Slot Order */
+            schedule_slot_order?: number | null;
+            /**
+             * Schedule Note
+             * @default
+             */
+            schedule_note: string;
             /**
              * Notes
              * @default
@@ -5405,6 +5643,215 @@ export interface components {
              * @default true
              */
             propagate_to_next_round: boolean;
+        };
+        /** OrganiserFinalsScheduleMatchOut */
+        OrganiserFinalsScheduleMatchOut: {
+            /** Match Id */
+            match_id: number;
+            /** Draw Id */
+            draw_id: number;
+            /** Draw Slug */
+            draw_slug: string;
+            /** Draw Name */
+            draw_name: string;
+            /** Gender Category */
+            gender_category: string;
+            /** Is Doubles */
+            is_doubles: boolean;
+            /** Is Plate */
+            is_plate: boolean;
+            /** Round Name */
+            round_name: string;
+            /**
+             * Scheduled Court
+             * @default
+             */
+            scheduled_court: string;
+            /** Scheduled Start Time */
+            scheduled_start_time?: string | null;
+            /** Schedule Slot Order */
+            schedule_slot_order?: number | null;
+            /**
+             * Schedule Note
+             * @default
+             */
+            schedule_note: string;
+            /**
+             * Is Scheduled
+             * @default false
+             */
+            is_scheduled: boolean;
+            /** Entrant A Label */
+            entrant_a_label: string;
+            /**
+             * Entrant A Resolved
+             * @default true
+             */
+            entrant_a_resolved: boolean;
+            /**
+             * Entrant A Grade
+             * @default
+             */
+            entrant_a_grade: string;
+            /** Entrant A Seed */
+            entrant_a_seed?: number | null;
+            /** Entrant A Members */
+            entrant_a_members?: components["schemas"]["EntrantMemberOut"][];
+            /** Entrant B Label */
+            entrant_b_label: string;
+            /**
+             * Entrant B Resolved
+             * @default true
+             */
+            entrant_b_resolved: boolean;
+            /**
+             * Entrant B Grade
+             * @default
+             */
+            entrant_b_grade: string;
+            /** Entrant B Seed */
+            entrant_b_seed?: number | null;
+            /** Entrant B Members */
+            entrant_b_members?: components["schemas"]["EntrantMemberOut"][];
+            /** Winner Side */
+            winner_side?: string | null;
+            /**
+             * Outcome Type
+             * @default unplayed
+             */
+            outcome_type: string;
+            /**
+             * Is Decided
+             * @default false
+             */
+            is_decided: boolean;
+            /**
+             * Score Display
+             * @default
+             */
+            score_display: string;
+            /**
+             * Handicap Summary
+             * @default
+             */
+            handicap_summary: string;
+            /**
+             * Privacy Preview A
+             * @default
+             */
+            privacy_preview_a: string;
+            /**
+             * Privacy Preview B
+             * @default
+             */
+            privacy_preview_b: string;
+        };
+        /** OrganiserFinalsScheduleOut */
+        OrganiserFinalsScheduleOut: {
+            /** Edition Id */
+            edition_id: number;
+            /** Competition Slug */
+            competition_slug: string;
+            /** Competition Name */
+            competition_name: string;
+            /** Competition Type */
+            competition_type: string;
+            /**
+             * Accent Color
+             * @default
+             */
+            accent_color: string;
+            /** Year */
+            year: number;
+            /** Edition Name */
+            edition_name: string;
+            /** Finals Date */
+            finals_date?: string | null;
+            /**
+             * Finals Day Notes
+             * @default
+             */
+            finals_day_notes: string;
+            /** Is Public */
+            is_public: boolean;
+            /** Scheduled Count */
+            scheduled_count: number;
+            /** Total Finals Count */
+            total_finals_count: number;
+            /** Courts */
+            courts?: string[];
+            /** Draws Without Final */
+            draws_without_final?: string[];
+            /**
+             * Schedule Version
+             * @default
+             */
+            schedule_version: string;
+            /** Matches */
+            matches?: components["schemas"]["OrganiserFinalsScheduleMatchOut"][];
+        };
+        /** OrganiserFinalsScheduleUpdateIn */
+        OrganiserFinalsScheduleUpdateIn: {
+            /** Finals Day Notes */
+            finals_day_notes?: string | null;
+            /** Slots */
+            slots?: components["schemas"]["OrganiserFinalsSlotIn"][];
+        };
+        /** OrganiserFinalsSlotIn */
+        OrganiserFinalsSlotIn: {
+            /** Match Id */
+            match_id: number;
+            /**
+             * Scheduled Court
+             * @default
+             */
+            scheduled_court: string;
+            /** Scheduled Start Time */
+            scheduled_start_time?: string | null;
+            /** Schedule Slot Order */
+            schedule_slot_order?: number | null;
+            /**
+             * Schedule Note
+             * @default
+             */
+            schedule_note: string;
+        };
+        /** OrganiserFinalsExportOut */
+        OrganiserFinalsExportOut: {
+            /** Edition Name */
+            edition_name: string;
+            /** Finals Date */
+            finals_date?: string | null;
+            /** Is Public */
+            is_public: boolean;
+            /** Privacy Mode */
+            privacy_mode: string;
+            /** Subject */
+            subject: string;
+            /** Live Image Url */
+            live_image_url: string;
+            /** Live Page Url */
+            live_page_url: string;
+            /** App Finals Url */
+            app_finals_url: string;
+            /** Schedule Version */
+            schedule_version: string;
+            /** Image Width */
+            image_width: number;
+            /** Image Height */
+            image_height: number;
+            /** Live Email Html */
+            live_email_html: string;
+            /** Static Email Html */
+            static_email_html: string;
+            /** Plain Text Email */
+            plain_text_email: string;
+            /** Whatsapp Text */
+            whatsapp_text: string;
+            /** Iframe Embed Html */
+            iframe_embed_html: string;
+            /** Preview Image Data Uri */
+            preview_image_data_uri: string;
         };
     };
     responses: never;
@@ -6508,6 +6955,29 @@ export interface operations {
             };
         };
     };
+    competitions_api_edition_finals_order_of_play: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalsOrderOfPlayOut"];
+                };
+            };
+        };
+    };
     competitions_organiser_api_list_organiser_competitions: {
         parameters: {
             query?: never;
@@ -7606,6 +8076,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganiserMatchUpdateOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_get_organiser_finals_schedule_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserFinalsScheduleOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_update_organiser_finals_schedule_endpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                competition_slug: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganiserFinalsScheduleUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserFinalsScheduleOut"];
+                };
+            };
+        };
+    };
+    competitions_organiser_api_export_organiser_finals_schedule_endpoint: {
+        parameters: {
+            query?: {
+                names?: "initial" | "first";
+            };
+            header?: never;
+            path: {
+                competition_slug: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganiserFinalsExportOut"];
                 };
             };
         };

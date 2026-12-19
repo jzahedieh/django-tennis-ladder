@@ -1,5 +1,8 @@
+from typing import Literal
+
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router
@@ -47,6 +50,9 @@ from competitions.schemas import (
     OrganiserEditionUpdateIn,
     OrganiserEntrantActionOut,
     OrganiserEntrantUpdateIn,
+    OrganiserFinalsExportOut,
+    OrganiserFinalsScheduleOut,
+    OrganiserFinalsScheduleUpdateIn,
     OrganiserGenerateBracketIn,
     OrganiserGenerateBracketOut,
     OrganiserGeneratePlateIn,
@@ -89,6 +95,13 @@ from competitions.services.entries import (
     search_organiser_people,
     sync_draw_entrant_grades_for_edition,
     withdraw_or_delete_entrant,
+)
+from competitions.services.excel_export import render_edition_excel_bytes
+from competitions.services.finals_schedule import (
+    build_finals_export_bundle,
+    build_organiser_finals_schedule,
+    normalize_privacy_mode,
+    save_organiser_finals_schedule,
 )
 from competitions.services.handicap_engine import (
     _resolve_genders_for_competitors,
@@ -191,7 +204,7 @@ def _serialize_edition_summary_dict(ed: CompetitionEdition) -> dict:
         "name": ed.name,
         "start_date": ed.start_date,
         "end_date": ed.end_date,
-        "finals_date": ed.finals_date,
+        "finals_day_notes": ed.finals_day_notes or "",
         "status": ed.status,
         "is_public": bool(ed.is_public),
         "has_handicap_ruleset": ed.handicap_ruleset_id is not None,
@@ -252,6 +265,14 @@ def _serialize_match_queue_item(m: TournamentMatch) -> dict:
         "raw_score": m.raw_score or "",
         "sets": m.sets_json or [],
         "played_at": m.played_at,
+        "scheduled_court": m.scheduled_court or "",
+        "scheduled_start_time": (
+            m.scheduled_start_time.strftime("%H:%M")
+            if m.scheduled_start_time is not None
+            else None
+        ),
+        "schedule_slot_order": m.schedule_slot_order,
+        "schedule_note": m.schedule_note or "",
         "notes": m.notes or "",
         "queue_reason": (
             "unrecorded_winner"
@@ -369,7 +390,7 @@ def _list_editions_for_competition(comp: Competition) -> dict:
                 "name": ed.name,
                 "start_date": ed.start_date,
                 "end_date": ed.end_date,
-                "finals_date": ed.finals_date,
+                "finals_day_notes": ed.finals_day_notes or "",
                 "status": ed.status,
                 "is_public": bool(ed.is_public),
                 "handicap_ruleset_id": ed.handicap_ruleset_id,
@@ -443,7 +464,7 @@ def _create_edition_for_competition(
         name=(body.name or f"{comp.name} {body.year}").strip(),
         start_date=body.start_date,
         end_date=body.end_date,
-        finals_date=body.finals_date,
+        finals_day_notes=(body.finals_day_notes or "").strip(),
         status=body.status,
         is_public=bool(body.is_public),
         handicap_ruleset=ruleset,
@@ -483,9 +504,9 @@ def _update_edition_impl(
     if "end_date" in fields:
         edition.end_date = body.end_date
         updated_fields.append("end_date")
-    if "finals_date" in fields:
-        edition.finals_date = body.finals_date
-        updated_fields.append("finals_date")
+    if "finals_day_notes" in fields and body.finals_day_notes is not None:
+        edition.finals_day_notes = body.finals_day_notes.strip()
+        updated_fields.append("finals_day_notes")
     if "handicap_ruleset_id" in fields:
         if body.handicap_ruleset_id is not None:
             edition.handicap_ruleset = get_object_or_404(
@@ -2096,3 +2117,73 @@ def update_organiser_match(request, match_id: int, body: OrganiserMatchUpdateIn)
         "score_warnings": parsed.warnings,
         "propagated_match_ids": propagated_ids,
     }
+
+
+@organiser_router.get(
+    "/competitions/{competition_slug}/{year}/finals/",
+    response=OrganiserFinalsScheduleOut,
+)
+def get_organiser_finals_schedule_endpoint(
+    request, competition_slug: str, year: int
+):
+    edition = _get_scoped_edition(request, competition_slug, year)
+    return build_organiser_finals_schedule(edition)
+
+
+@organiser_router.put(
+    "/competitions/{competition_slug}/{year}/finals/",
+    response=OrganiserFinalsScheduleOut,
+)
+def update_organiser_finals_schedule_endpoint(
+    request,
+    competition_slug: str,
+    year: int,
+    body: OrganiserFinalsScheduleUpdateIn,
+):
+    edition = _get_scoped_edition(request, competition_slug, year)
+    try:
+        return save_organiser_finals_schedule(
+            edition,
+            finals_day_notes=body.finals_day_notes,
+            slots=[s.model_dump() for s in body.slots],
+        )
+    except ValueError as exc:
+        raise HttpError(400, str(exc)) from exc
+
+
+@organiser_router.get(
+    "/competitions/{competition_slug}/{year}/finals/export/",
+    response=OrganiserFinalsExportOut,
+)
+def export_organiser_finals_schedule_endpoint(
+    request,
+    competition_slug: str,
+    year: int,
+    names: Literal["initial", "first"] = "initial",
+):
+    edition = _get_scoped_edition(request, competition_slug, year)
+    privacy_mode = normalize_privacy_mode(names)
+    return build_finals_export_bundle(
+        edition,
+        request,
+        privacy_mode=privacy_mode,
+    )
+
+
+@organiser_router.get(
+    "/competitions/{competition_slug}/{year}/export/",
+    include_in_schema=False,
+)
+def export_competition_edition_excel(
+    request, competition_slug: str, year: int
+):
+    edition = _get_scoped_edition(request, competition_slug, year)
+    xlsx_bytes, filename = render_edition_excel_bytes(edition)
+    resp = HttpResponse(
+        xlsx_bytes,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    resp["Content-Disposition"] = f'attachment; filename="{filename}"'
+    resp["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    resp["Pragma"] = "no-cache"
+    return resp

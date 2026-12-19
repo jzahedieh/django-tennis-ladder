@@ -6,6 +6,8 @@ import {
   canAccessBrooksideOrganiser,
   canAccessChampionshipOrganiser,
   canAccessCompetitionOrganiser,
+  canDownloadCompetitionExport,
+  canDownloadLadderExport,
   canOrganiserEditCompetitionMatch,
   canShowAnyCompetitionOrganiserWorkspace,
   canShowBrooksideOrganiserWorkspace,
@@ -218,5 +220,32 @@ describe("championship_organiser & competition organiser role helpers", () => {
     assert.equal(canOrganiserEditCompetitionMatch(champOrganiser, "championship"), true);
     assert.equal(canOrganiserEditCompetitionMatch(champOrganiser, "handicap"), false);
     assert.equal(canOrganiserEditCompetitionMatch(champOrganiser, "open"), false);
+  });
+
+  it("gates ladder and competition Excel downloads to web admins and authorised organisers", () => {
+    const regularPlayer = {
+      is_staff: false,
+      is_superuser: false,
+      roles: ["player"],
+    };
+
+    assert.equal(canDownloadLadderExport(null, "web"), false);
+    assert.equal(canDownloadLadderExport(regularPlayer, "web"), false);
+    assert.equal(canDownloadLadderExport(brooksideOrganiser, "web"), true);
+    assert.equal(canDownloadLadderExport(champOrganiser, "web"), true);
+    assert.equal(canDownloadLadderExport(staffUser, "web"), true);
+    assert.equal(canDownloadLadderExport(staffUser, "ios"), false);
+    assert.equal(canDownloadLadderExport(brooksideOrganiser, "android"), false);
+
+    assert.equal(canDownloadCompetitionExport(null, "handicap", "web"), false);
+    assert.equal(canDownloadCompetitionExport(regularPlayer, "handicap", "web"), false);
+    assert.equal(canDownloadCompetitionExport(brooksideOrganiser, "handicap", "web"), true);
+    assert.equal(canDownloadCompetitionExport(brooksideOrganiser, "championship", "web"), false);
+    assert.equal(canDownloadCompetitionExport(champOrganiser, "championship", "web"), true);
+    assert.equal(canDownloadCompetitionExport(champOrganiser, "handicap", "web"), false);
+    assert.equal(canDownloadCompetitionExport(staffUser, "handicap", "web"), true);
+    assert.equal(canDownloadCompetitionExport(staffUser, "championship", "web"), true);
+    assert.equal(canDownloadCompetitionExport(staffUser, "handicap", "ios"), false);
+    assert.equal(canDownloadCompetitionExport(champOrganiser, "championship", "android"), false);
   });
 });

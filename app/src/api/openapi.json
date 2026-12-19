@@ -2091,6 +2091,52 @@
         ]
       }
     },
+    "/v1/competitions/{slug}/{year}/finals/": {
+      "get": {
+        "operationId": "competitions_api_edition_finals_order_of_play",
+        "summary": "Edition Finals Order Of Play",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinalsOrderOfPlayOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competitions"
+        ],
+        "security": [
+          {
+            "OptionalJWTAuth": []
+          }
+        ]
+      }
+    },
     "/v1/competitions/organiser/competitions/": {
       "get": {
         "operationId": "competitions_organiser_api_list_organiser_competitions",
@@ -4439,6 +4485,166 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/finals/": {
+      "get": {
+        "operationId": "competitions_organiser_api_get_organiser_finals_schedule_endpoint",
+        "summary": "Get Organiser Finals Schedule Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserFinalsScheduleOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
+        ],
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "competitions_organiser_api_update_organiser_finals_schedule_endpoint",
+        "summary": "Update Organiser Finals Schedule Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserFinalsScheduleOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganiserFinalsScheduleUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "JWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/organiser/competitions/{competition_slug}/{year}/finals/export/": {
+      "get": {
+        "operationId": "competitions_organiser_api_export_organiser_finals_schedule_endpoint",
+        "summary": "Export Organiser Finals Schedule Endpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competition_slug",
+            "schema": {
+              "title": "Competition Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "year",
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "names",
+            "schema": {
+              "default": "initial",
+              "enum": [
+                "initial",
+                "first"
+              ],
+              "title": "Names",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganiserFinalsExportOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Organiser"
+        ],
         "security": [
           {
             "JWTAuth": []
@@ -8199,17 +8405,10 @@
             ],
             "title": "End Date"
           },
-          "finals_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Finals Date"
+          "finals_day_notes": {
+            "default": "",
+            "title": "Finals Day Notes",
+            "type": "string"
           },
           "status": {
             "title": "Status",
@@ -11003,17 +11202,20 @@
             ],
             "title": "End Date"
           },
-          "finals_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Finals Date"
+          "finals_day_notes": {
+            "default": "",
+            "title": "Finals Day Notes",
+            "type": "string"
+          },
+          "has_finals_schedule": {
+            "default": false,
+            "title": "Has Finals Schedule",
+            "type": "boolean"
+          },
+          "finals_scheduled_count": {
+            "default": 0,
+            "title": "Finals Scheduled Count",
+            "type": "integer"
           },
           "status": {
             "title": "Status",
@@ -11540,6 +11742,38 @@
             ],
             "title": "Played At"
           },
+          "scheduled_court": {
+            "default": "",
+            "title": "Scheduled Court",
+            "type": "string"
+          },
+          "scheduled_start_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Start Time"
+          },
+          "schedule_slot_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Slot Order"
+          },
+          "schedule_note": {
+            "default": "",
+            "title": "Schedule Note",
+            "type": "string"
+          },
           "third_set_format": {
             "default": "",
             "title": "Third Set Format",
@@ -11792,6 +12026,287 @@
         "title": "RatingEntryOut",
         "type": "object"
       },
+      "FinalsOrderOfPlayOut": {
+        "properties": {
+          "edition_id": {
+            "title": "Edition Id",
+            "type": "integer"
+          },
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "competition_type": {
+            "title": "Competition Type",
+            "type": "string"
+          },
+          "accent_color": {
+            "default": "",
+            "title": "Accent Color",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "edition_name": {
+            "title": "Edition Name",
+            "type": "string"
+          },
+          "finals_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finals Date"
+          },
+          "finals_day_notes": {
+            "default": "",
+            "title": "Finals Day Notes",
+            "type": "string"
+          },
+          "is_public": {
+            "title": "Is Public",
+            "type": "boolean"
+          },
+          "is_authenticated_view": {
+            "title": "Is Authenticated View",
+            "type": "boolean"
+          },
+          "scheduled_count": {
+            "title": "Scheduled Count",
+            "type": "integer"
+          },
+          "total_finals_count": {
+            "title": "Total Finals Count",
+            "type": "integer"
+          },
+          "courts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Courts",
+            "type": "array"
+          },
+          "schedule_version": {
+            "default": "",
+            "title": "Schedule Version",
+            "type": "string"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/FinalsScheduleMatchOut"
+            },
+            "title": "Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "edition_id",
+          "competition_slug",
+          "competition_name",
+          "competition_type",
+          "year",
+          "edition_name",
+          "is_public",
+          "is_authenticated_view",
+          "scheduled_count",
+          "total_finals_count"
+        ],
+        "title": "FinalsOrderOfPlayOut",
+        "type": "object"
+      },
+      "FinalsScheduleMatchOut": {
+        "properties": {
+          "match_id": {
+            "title": "Match Id",
+            "type": "integer"
+          },
+          "draw_id": {
+            "title": "Draw Id",
+            "type": "integer"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "round_name": {
+            "title": "Round Name",
+            "type": "string"
+          },
+          "scheduled_court": {
+            "default": "",
+            "title": "Scheduled Court",
+            "type": "string"
+          },
+          "scheduled_start_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Start Time"
+          },
+          "schedule_slot_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Slot Order"
+          },
+          "schedule_note": {
+            "default": "",
+            "title": "Schedule Note",
+            "type": "string"
+          },
+          "is_scheduled": {
+            "default": false,
+            "title": "Is Scheduled",
+            "type": "boolean"
+          },
+          "entrant_a_label": {
+            "title": "Entrant A Label",
+            "type": "string"
+          },
+          "entrant_a_resolved": {
+            "default": true,
+            "title": "Entrant A Resolved",
+            "type": "boolean"
+          },
+          "entrant_a_grade": {
+            "default": "",
+            "title": "Entrant A Grade",
+            "type": "string"
+          },
+          "entrant_a_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrant A Seed"
+          },
+          "entrant_a_members": {
+            "items": {
+              "$ref": "#/components/schemas/EntrantMemberOut"
+            },
+            "title": "Entrant A Members",
+            "type": "array"
+          },
+          "entrant_b_label": {
+            "title": "Entrant B Label",
+            "type": "string"
+          },
+          "entrant_b_resolved": {
+            "default": true,
+            "title": "Entrant B Resolved",
+            "type": "boolean"
+          },
+          "entrant_b_grade": {
+            "default": "",
+            "title": "Entrant B Grade",
+            "type": "string"
+          },
+          "entrant_b_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrant B Seed"
+          },
+          "entrant_b_members": {
+            "items": {
+              "$ref": "#/components/schemas/EntrantMemberOut"
+            },
+            "title": "Entrant B Members",
+            "type": "array"
+          },
+          "winner_side": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner Side"
+          },
+          "outcome_type": {
+            "default": "unplayed",
+            "title": "Outcome Type",
+            "type": "string"
+          },
+          "is_decided": {
+            "default": false,
+            "title": "Is Decided",
+            "type": "boolean"
+          },
+          "score_display": {
+            "default": "",
+            "title": "Score Display",
+            "type": "string"
+          },
+          "handicap_summary": {
+            "default": "",
+            "title": "Handicap Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "match_id",
+          "draw_id",
+          "draw_slug",
+          "draw_name",
+          "gender_category",
+          "is_doubles",
+          "is_plate",
+          "round_name",
+          "entrant_a_label",
+          "entrant_b_label"
+        ],
+        "title": "FinalsScheduleMatchOut",
+        "type": "object"
+      },
       "OrganiserCompetitionOptionOut": {
         "properties": {
           "id": {
@@ -11896,17 +12411,10 @@
             ],
             "title": "End Date"
           },
-          "finals_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Finals Date"
+          "finals_day_notes": {
+            "default": "",
+            "title": "Finals Day Notes",
+            "type": "string"
           },
           "status": {
             "title": "Status",
@@ -12089,17 +12597,10 @@
             ],
             "title": "End Date"
           },
-          "finals_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Finals Date"
+          "finals_day_notes": {
+            "default": "",
+            "title": "Finals Day Notes",
+            "type": "string"
           },
           "status": {
             "default": "upcoming",
@@ -12219,17 +12720,16 @@
             ],
             "title": "End Date"
           },
-          "finals_date": {
+          "finals_day_notes": {
             "anyOf": [
               {
-                "format": "date",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Finals Date"
+            "title": "Finals Day Notes"
           },
           "handicap_ruleset_id": {
             "anyOf": [
@@ -12715,6 +13215,38 @@
               }
             ],
             "title": "Played At"
+          },
+          "scheduled_court": {
+            "default": "",
+            "title": "Scheduled Court",
+            "type": "string"
+          },
+          "scheduled_start_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Start Time"
+          },
+          "schedule_slot_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Slot Order"
+          },
+          "schedule_note": {
+            "default": "",
+            "title": "Schedule Note",
+            "type": "string"
           },
           "notes": {
             "default": "",
@@ -15338,6 +15870,468 @@
           }
         },
         "title": "OrganiserMatchUpdateIn",
+        "type": "object"
+      },
+      "OrganiserFinalsScheduleMatchOut": {
+        "properties": {
+          "match_id": {
+            "title": "Match Id",
+            "type": "integer"
+          },
+          "draw_id": {
+            "title": "Draw Id",
+            "type": "integer"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "round_name": {
+            "title": "Round Name",
+            "type": "string"
+          },
+          "scheduled_court": {
+            "default": "",
+            "title": "Scheduled Court",
+            "type": "string"
+          },
+          "scheduled_start_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Start Time"
+          },
+          "schedule_slot_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Slot Order"
+          },
+          "schedule_note": {
+            "default": "",
+            "title": "Schedule Note",
+            "type": "string"
+          },
+          "is_scheduled": {
+            "default": false,
+            "title": "Is Scheduled",
+            "type": "boolean"
+          },
+          "entrant_a_label": {
+            "title": "Entrant A Label",
+            "type": "string"
+          },
+          "entrant_a_resolved": {
+            "default": true,
+            "title": "Entrant A Resolved",
+            "type": "boolean"
+          },
+          "entrant_a_grade": {
+            "default": "",
+            "title": "Entrant A Grade",
+            "type": "string"
+          },
+          "entrant_a_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrant A Seed"
+          },
+          "entrant_a_members": {
+            "items": {
+              "$ref": "#/components/schemas/EntrantMemberOut"
+            },
+            "title": "Entrant A Members",
+            "type": "array"
+          },
+          "entrant_b_label": {
+            "title": "Entrant B Label",
+            "type": "string"
+          },
+          "entrant_b_resolved": {
+            "default": true,
+            "title": "Entrant B Resolved",
+            "type": "boolean"
+          },
+          "entrant_b_grade": {
+            "default": "",
+            "title": "Entrant B Grade",
+            "type": "string"
+          },
+          "entrant_b_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrant B Seed"
+          },
+          "entrant_b_members": {
+            "items": {
+              "$ref": "#/components/schemas/EntrantMemberOut"
+            },
+            "title": "Entrant B Members",
+            "type": "array"
+          },
+          "winner_side": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner Side"
+          },
+          "outcome_type": {
+            "default": "unplayed",
+            "title": "Outcome Type",
+            "type": "string"
+          },
+          "is_decided": {
+            "default": false,
+            "title": "Is Decided",
+            "type": "boolean"
+          },
+          "score_display": {
+            "default": "",
+            "title": "Score Display",
+            "type": "string"
+          },
+          "handicap_summary": {
+            "default": "",
+            "title": "Handicap Summary",
+            "type": "string"
+          },
+          "privacy_preview_a": {
+            "default": "",
+            "title": "Privacy Preview A",
+            "type": "string"
+          },
+          "privacy_preview_b": {
+            "default": "",
+            "title": "Privacy Preview B",
+            "type": "string"
+          }
+        },
+        "required": [
+          "match_id",
+          "draw_id",
+          "draw_slug",
+          "draw_name",
+          "gender_category",
+          "is_doubles",
+          "is_plate",
+          "round_name",
+          "entrant_a_label",
+          "entrant_b_label"
+        ],
+        "title": "OrganiserFinalsScheduleMatchOut",
+        "type": "object"
+      },
+      "OrganiserFinalsScheduleOut": {
+        "properties": {
+          "edition_id": {
+            "title": "Edition Id",
+            "type": "integer"
+          },
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "competition_type": {
+            "title": "Competition Type",
+            "type": "string"
+          },
+          "accent_color": {
+            "default": "",
+            "title": "Accent Color",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "edition_name": {
+            "title": "Edition Name",
+            "type": "string"
+          },
+          "finals_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finals Date"
+          },
+          "finals_day_notes": {
+            "default": "",
+            "title": "Finals Day Notes",
+            "type": "string"
+          },
+          "is_public": {
+            "title": "Is Public",
+            "type": "boolean"
+          },
+          "scheduled_count": {
+            "title": "Scheduled Count",
+            "type": "integer"
+          },
+          "total_finals_count": {
+            "title": "Total Finals Count",
+            "type": "integer"
+          },
+          "courts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Courts",
+            "type": "array"
+          },
+          "draws_without_final": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Draws Without Final",
+            "type": "array"
+          },
+          "schedule_version": {
+            "default": "",
+            "title": "Schedule Version",
+            "type": "string"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserFinalsScheduleMatchOut"
+            },
+            "title": "Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "edition_id",
+          "competition_slug",
+          "competition_name",
+          "competition_type",
+          "year",
+          "edition_name",
+          "is_public",
+          "scheduled_count",
+          "total_finals_count"
+        ],
+        "title": "OrganiserFinalsScheduleOut",
+        "type": "object"
+      },
+      "OrganiserFinalsScheduleUpdateIn": {
+        "properties": {
+          "finals_day_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finals Day Notes"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/OrganiserFinalsSlotIn"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "title": "OrganiserFinalsScheduleUpdateIn",
+        "type": "object"
+      },
+      "OrganiserFinalsSlotIn": {
+        "properties": {
+          "match_id": {
+            "title": "Match Id",
+            "type": "integer"
+          },
+          "scheduled_court": {
+            "default": "",
+            "title": "Scheduled Court",
+            "type": "string"
+          },
+          "scheduled_start_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Start Time"
+          },
+          "schedule_slot_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule Slot Order"
+          },
+          "schedule_note": {
+            "default": "",
+            "title": "Schedule Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "match_id"
+        ],
+        "title": "OrganiserFinalsSlotIn",
+        "type": "object"
+      },
+      "OrganiserFinalsExportOut": {
+        "properties": {
+          "edition_name": {
+            "title": "Edition Name",
+            "type": "string"
+          },
+          "finals_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finals Date"
+          },
+          "is_public": {
+            "title": "Is Public",
+            "type": "boolean"
+          },
+          "privacy_mode": {
+            "title": "Privacy Mode",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "live_image_url": {
+            "title": "Live Image Url",
+            "type": "string"
+          },
+          "live_page_url": {
+            "title": "Live Page Url",
+            "type": "string"
+          },
+          "app_finals_url": {
+            "title": "App Finals Url",
+            "type": "string"
+          },
+          "schedule_version": {
+            "title": "Schedule Version",
+            "type": "string"
+          },
+          "image_width": {
+            "title": "Image Width",
+            "type": "integer"
+          },
+          "image_height": {
+            "title": "Image Height",
+            "type": "integer"
+          },
+          "live_email_html": {
+            "title": "Live Email Html",
+            "type": "string"
+          },
+          "static_email_html": {
+            "title": "Static Email Html",
+            "type": "string"
+          },
+          "plain_text_email": {
+            "title": "Plain Text Email",
+            "type": "string"
+          },
+          "whatsapp_text": {
+            "title": "Whatsapp Text",
+            "type": "string"
+          },
+          "iframe_embed_html": {
+            "title": "Iframe Embed Html",
+            "type": "string"
+          },
+          "preview_image_data_uri": {
+            "title": "Preview Image Data Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edition_name",
+          "is_public",
+          "privacy_mode",
+          "subject",
+          "live_image_url",
+          "live_page_url",
+          "app_finals_url",
+          "schedule_version",
+          "image_width",
+          "image_height",
+          "live_email_html",
+          "static_email_html",
+          "plain_text_email",
+          "whatsapp_text",
+          "iframe_embed_html",
+          "preview_image_data_uri"
+        ],
+        "title": "OrganiserFinalsExportOut",
         "type": "object"
       }
     },
