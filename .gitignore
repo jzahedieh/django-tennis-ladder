@@ -30,6 +30,9 @@ app/.env.local
 #Ignore and pycharm IDE stuff
 .idea/*
 
+# Ignore VS Code settings
+.vscode/
+
 #Libreoffice locks
 .~lock*
 
