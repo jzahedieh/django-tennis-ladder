@@ -1,8 +1,17 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleProp,
   StyleSheet,
@@ -12,7 +21,12 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import {
+  focusedQueryRegistry,
+  refetchFocusedQueries,
+} from "../api/queryRefresh";
 import type { RecentMatchOut } from "../api/types";
+import { useCompetitions } from "../competitions/CompetitionContext";
 import {
   DELETE_ACCOUNT_ROUTE,
   PRIVACY_ROUTE,
@@ -34,14 +48,63 @@ export function PageScroll({
   children,
   contentStyle,
   desktopClean = false,
+  onRefresh,
+  refreshEnabled = true,
 }: {
   children: React.ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   desktopClean?: boolean;
+  onRefresh?: () => Promise<unknown> | void;
+  refreshEnabled?: boolean;
 }) {
   const { isDesktop } = useResponsive();
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const { activeTheme } = useCompetitions();
   const bottomInset = isDesktop ? insets.bottom : 0;
+  const isMountedRef = useRef(true);
+  const refreshingRef = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const hasFocusedQueries = useSyncExternalStore(
+    focusedQueryRegistry.subscribe,
+    focusedQueryRegistry.hasKeys,
+    focusedQueryRegistry.hasKeys
+  );
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const canRefresh =
+    Platform.OS !== "web" &&
+    refreshEnabled &&
+    (Boolean(onRefresh) || hasFocusedQueries);
+
+  const handleRefresh = useCallback(async () => {
+    if (refreshingRef.current) {
+      return;
+    }
+    refreshingRef.current = true;
+    setRefreshing(true);
+    try {
+      if (onRefresh) {
+        await onRefresh();
+      } else {
+        await refetchFocusedQueries(queryClient);
+      }
+    } catch {
+      // Errors are surfaced by each query's own error state.
+    } finally {
+      refreshingRef.current = false;
+      if (isMountedRef.current) {
+        setRefreshing(false);
+      }
+    }
+  }, [onRefresh, queryClient]);
 
   return (
     <ScrollView
@@ -60,6 +123,17 @@ export function PageScroll({
         contentStyle,
       ]}
       keyboardShouldPersistTaps="handled"
+      alwaysBounceVertical={Platform.OS === "ios" ? canRefresh : undefined}
+      refreshControl={
+        canRefresh ? (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void handleRefresh()}
+            colors={[activeTheme.primary]}
+            tintColor={activeTheme.primary}
+          />
+        ) : undefined
+      }
     >
       <ResponsiveContainer>
         {children}

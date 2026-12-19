@@ -3,6 +3,7 @@ import {
   type QueryKey,
   type UseQueryOptions,
   type UseQueryResult,
+  hashKey,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -13,6 +14,7 @@ import {
   AUTO_REFRESH_INTERVAL_MS,
   QUERY_STALE_TIME_MS,
   type QueryFocusSnapshot,
+  focusedQueryRegistry,
   getScreenAutoRefreshInterval,
   shouldRefetchOnAppFocus,
   shouldRefetchOnScreenFocus,
@@ -42,6 +44,14 @@ export function useScreenQuery<
 
   const isEnabled =
     typeof options.enabled === "boolean" ? options.enabled : true;
+  const serializedKey = hashKey(options.queryKey);
+
+  useEffect(() => {
+    if (!isFocused || !isEnabled) {
+      return;
+    }
+    return focusedQueryRegistry.register(optionsRef.current.queryKey);
+  }, [isFocused, isEnabled, serializedKey]);
 
   const defaultRefetchOnWindowFocus = useCallback(
     (query: QueryFocusSnapshot) => shouldRefetchOnAppFocus(query, isFocused),
