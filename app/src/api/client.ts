@@ -151,6 +151,17 @@ const customFetch = async (input: Request): Promise<Response> => {
   return globalThis.fetch(retryReq);
 };
 
+export async function authenticatedFetch(
+  path: string,
+  init?: RequestInit
+): Promise<Response> {
+  const url = path.startsWith("http://") || path.startsWith("https://")
+    ? path
+    : `${getApiBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
+  const req = new Request(url, init);
+  return customFetch(req);
+}
+
 export const apiClient = createClient<paths>({
   baseUrl: getApiBaseUrl(),
   fetch: customFetch,

@@ -122,3 +122,23 @@ export function canOrganiserEditCompetitionMatch(
 ): boolean {
   return canAccessCompetitionOrganiser(user, competitionType);
 }
+
+/** Return true if user can download the Singles Ladder Excel export (web only). */
+export function canDownloadLadderExport(
+  user: RoleUserLike | null | undefined,
+  platformOS: string
+): boolean {
+  return canAccessAnyCompetitionOrganiser(user) && platformOS === "web";
+}
+
+/** Return true if user can download a competition edition Excel export (web only). */
+export function canDownloadCompetitionExport(
+  user: RoleUserLike | null | undefined,
+  competitionType: string | null | undefined,
+  platformOS: string
+): boolean {
+  return (
+    canAccessCompetitionOrganiser(user, competitionType) &&
+    platformOS === "web"
+  );
+}

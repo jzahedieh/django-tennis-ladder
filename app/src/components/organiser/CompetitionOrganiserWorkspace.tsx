@@ -15,6 +15,10 @@ import {
 
 import { apiClient, extractApiError } from "../../api/client";
 import { getWebBaseUrl } from "../../api/config";
+import {
+  buildCompetitionEditionExportPath,
+  downloadAuthenticatedExcel,
+} from "../../api/downloads";
 import type { EditionRulesConfigSchema } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import {
@@ -224,10 +228,30 @@ function CompetitionOrganiserWebWorkspace({
   const [surfaceDraft, setSurfaceDraft] = useState("");
   const [ballsDraft, setBallsDraft] = useState("");
   const [guidanceDraft, setGuidanceDraft] = useState("");
+  const [exportingExcel, setExportingExcel] = useState(false);
   const [notice, setNotice] = useState<{
     type: "ok" | "err";
     text: string;
   } | null>(null);
+
+  const handleExportExcel = async (slug: string, year: number) => {
+    if (exportingExcel) return;
+    setNotice(null);
+    setExportingExcel(true);
+    try {
+      await downloadAuthenticatedExcel(
+        buildCompetitionEditionExportPath(slug, year),
+        `${slug}-${year}.xlsx`
+      );
+    } catch (err) {
+      setNotice({
+        type: "err",
+        text: (err as Error)?.message || "Could not download Excel export.",
+      });
+    } finally {
+      setExportingExcel(false);
+    }
+  };
 
   const editionsQuery = useQuery({
     queryKey: ["organiser-editions", competitionSlug, user?.id ?? "anon"],
@@ -678,6 +702,31 @@ function CompetitionOrganiserWebWorkspace({
               />
               <Text style={styles.iconActionText}>Edition</Text>
             </Pressable>
+
+            {workspace?.edition ? (
+              <Pressable
+                disabled={exportingExcel}
+                onPress={() =>
+                  void handleExportExcel(
+                    workspace.edition.competition_slug,
+                    workspace.edition.year
+                  )
+                }
+                style={[
+                  styles.iconActionBtn,
+                  exportingExcel && { opacity: 0.6 },
+                ]}
+              >
+                <Ionicons
+                  name="download-outline"
+                  size={14}
+                  color={colors.textSecondary}
+                />
+                <Text style={styles.iconActionText}>
+                  {exportingExcel ? "Exporting..." : "Export Excel"}
+                </Text>
+              </Pressable>
+            ) : null}
 
             {workspace?.edition ? (
               <Pressable

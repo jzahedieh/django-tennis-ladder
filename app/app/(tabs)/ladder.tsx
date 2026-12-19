@@ -1,10 +1,15 @@
 import { useScreenQuery } from "../../src/hooks/useScreenQuery";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { apiClient, extractApiError } from "../../src/api/client";
+import {
+  buildLadderSeasonExportPath,
+  downloadAuthenticatedExcel,
+} from "../../src/api/downloads";
 import { useAuth } from "../../src/auth/AuthContext";
+import { canDownloadLadderExport } from "../../src/auth/roles";
 import { H2HSheet, type H2HTarget } from "../../src/components/H2HSheet";
 import { LadderCrossTable } from "../../src/components/LadderCrossTable";
 import {
@@ -24,6 +29,27 @@ export default function CurrentLadderScreen() {
   const { user } = useAuth();
   const [selectedDiv, setSelectedDiv] = useState<number | null>(null);
   const [h2hTarget, setH2HTarget] = useState<H2HTarget | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const showExcelExport = canDownloadLadderExport(user, Platform.OS);
+
+  const handleExportExcel = async (year: number, seasonRound: number) => {
+    if (exporting) return;
+    setExportError(null);
+    setExporting(true);
+    try {
+      await downloadAuthenticatedExcel(
+        buildLadderSeasonExportPath(year, seasonRound),
+        `ladder-${year}-round-${seasonRound}.xlsx`
+      );
+    } catch (err) {
+      setExportError(
+        (err as Error)?.message || "Could not download Excel export."
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const overviewQuery = useScreenQuery({
     queryKey: ["current-overview", user?.id ?? "anon"],
@@ -107,13 +133,35 @@ export default function CurrentLadderScreen() {
               {formatDateRange(season.start_date, season.end_date)}
             </Text>
           </View>
-          <Button
-            label="Previous Ladders →"
-            variant="outline"
-            size="sm"
-            onPress={() => router.push("/list")}
-          />
+          <View style={styles.headerActions}>
+            {showExcelExport ? (
+              <Button
+                label={exporting ? "Exporting..." : "Export Excel"}
+                variant="outline"
+                size="sm"
+                disabled={exporting}
+                onPress={() =>
+                  void handleExportExcel(season.year, season.season_round)
+                }
+              />
+            ) : null}
+            <Button
+              label="Previous Ladders →"
+              variant="outline"
+              size="sm"
+              onPress={() => router.push("/list")}
+            />
+          </View>
         </View>
+
+        {exportError ? (
+          <View style={styles.exportErrorBox}>
+            <Text style={styles.exportErrorText}>{exportError}</Text>
+            <Pressable onPress={() => setExportError(null)} hitSlop={8}>
+              <Text style={styles.exportErrorDismiss}>Dismiss</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         <View style={styles.jumpRow}>
           <Pressable
@@ -224,5 +272,35 @@ const styles = StyleSheet.create({
   },
   jumpTextActive: {
     color: colors.white,
+  },
+  headerActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  exportErrorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radii.sm,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: colors.danger,
+  },
+  exportErrorText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.danger,
+  },
+  exportErrorDismiss: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.danger,
   },
 });

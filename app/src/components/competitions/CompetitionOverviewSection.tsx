@@ -1,15 +1,22 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
+import {
+  buildCompetitionEditionExportPath,
+  downloadAuthenticatedExcel,
+} from "../../api/downloads";
 import type {
   DrawSummaryOut,
   EditionDetailOut,
   EntrantBriefOut,
 } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
-import { canShowCompetitionOrganiserWorkspace } from "../../auth/roles";
+import {
+  canDownloadCompetitionExport,
+  canShowCompetitionOrganiserWorkspace,
+} from "../../auth/roles";
 import { type CompetitionTheme, sortDraws } from "../../theme/competitionThemes";
 import { colors, radii, spacing, useResponsive } from "../../theme/tokens";
 import { formatDate, formatDateRange } from "../../utils/dates";
@@ -104,6 +111,34 @@ export function CompetitionOverviewSection({
     Platform.OS,
     isDesktop
   );
+  const showExcelExport = canDownloadCompetitionExport(
+    user,
+    edition.competition_type,
+    Platform.OS
+  );
+  const [exportingExcel, setExportingExcel] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const handleExportExcel = async () => {
+    if (exportingExcel) return;
+    setExportError(null);
+    setExportingExcel(true);
+    try {
+      await downloadAuthenticatedExcel(
+        buildCompetitionEditionExportPath(
+          edition.competition_slug,
+          edition.year
+        ),
+        `${edition.competition_slug}-${edition.year}.xlsx`
+      );
+    } catch (err) {
+      setExportError(
+        (err as Error)?.message || "Could not download Excel export."
+      );
+    } finally {
+      setExportingExcel(false);
+    }
+  };
 
   const orderedDraws = useMemo(
     () => sortDraws(edition.draws),
@@ -364,7 +399,24 @@ export function CompetitionOverviewSection({
               }}
             />
           ) : null}
+          {showExcelExport ? (
+            <Button
+              label={exportingExcel ? "Exporting..." : "Export Excel"}
+              size="sm"
+              variant="outline"
+              disabled={exportingExcel}
+              onPress={() => void handleExportExcel()}
+            />
+          ) : null}
         </View>
+        {exportError ? (
+          <View style={styles.exportErrorBox}>
+            <Text style={styles.exportErrorText}>{exportError}</Text>
+            <Pressable onPress={() => setExportError(null)} hitSlop={8}>
+              <Text style={styles.exportErrorDismiss}>Dismiss</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </Card>
 
       {edition.notes ? (
@@ -644,5 +696,29 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
     color: colors.textSecondary,
+  },
+  exportErrorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radii.sm,
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: colors.danger,
+  },
+  exportErrorText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.danger,
+  },
+  exportErrorDismiss: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.danger,
   },
 });
