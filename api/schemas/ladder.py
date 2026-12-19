@@ -256,7 +256,7 @@ class SubmitResultIn(Schema):
     primary_score: int
     opponent_score: int | None = None
     incomplete_reason: Literal["time", "injury"] | None = None
-    injured_player: Literal["opponent", "me"] | None = None
+    injured_player: Literal["me", "opponent"] | None = None
 
 
 class EditResultIn(Schema):

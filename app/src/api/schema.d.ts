@@ -2531,7 +2531,7 @@ export interface components {
             /** Incomplete Reason */
             incomplete_reason?: ("time" | "injury") | null;
             /** Injured Player */
-            injured_player?: ("opponent" | "me") | null;
+            injured_player?: ("me" | "opponent") | null;
         };
         /** EditResultIn */
         EditResultIn: {
