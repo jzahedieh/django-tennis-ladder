@@ -28,6 +28,9 @@ import type {
   RoundOut,
 } from "../../api/types";
 import {
+  formatCompactMatchSchedule,
+} from "../../competitions/finalsSchedule";
+import {
   formatMatchRulesLine,
 } from "../../competitions/competitionRules";
 import {
@@ -378,6 +381,7 @@ export function MatchDetailSheet({
     !edition.has_handicap_ruleset && edition.rules_config
       ? formatMatchRulesLine(match.third_set_format, edition.rules_config)
       : null;
+  const finalsScheduleLine = formatCompactMatchSchedule(match);
   const usesMatchTb10 =
     match.third_set_format === "match_tb10" ||
     match.third_set_format === "match_tb10_optional";
@@ -612,6 +616,19 @@ export function MatchDetailSheet({
                     <Badge label={outcomePill.label} variant={outcomePill.variant} />
                   ) : null}
                 </View>
+
+                {finalsScheduleLine ? (
+                  <View style={styles.finalsScheduleStrip}>
+                    <Ionicons
+                      name="time-outline"
+                      size={14}
+                      color={theme.badgeText}
+                    />
+                    <Text style={[styles.finalsScheduleText, { color: theme.badgeText }]}>
+                      Finals Day · {finalsScheduleLine}
+                    </Text>
+                  </View>
+                ) : null}
 
                 {matchRulesLine ? (
                   <View
@@ -1531,5 +1548,20 @@ const styles = StyleSheet.create({
   secondaryActionsRow: {
     flexDirection: "row",
     gap: spacing.sm,
+  },
+  finalsScheduleStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.bg,
+  },
+  finalsScheduleText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "700",
   },
 });

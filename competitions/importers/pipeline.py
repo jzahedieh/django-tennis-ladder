@@ -485,12 +485,13 @@ def run_import(
                 "name": ed_name,
                 "start_date": ed_meta.start_date,
                 "end_date": ed_meta.end_date,
-                "finals_date": ed_meta.finals_date,
                 "status": ed_meta.status,
                 "is_public": False if force_draft else ed_meta.is_public,
             }
             if ed_meta.notes:
                 edition_defaults["notes"] = ed_meta.notes
+            if ed_meta.finals_day_notes:
+                edition_defaults["finals_day_notes"] = ed_meta.finals_day_notes
             if ruleset is not None:
                 edition_defaults["handicap_ruleset"] = ruleset
 

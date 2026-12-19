@@ -13,7 +13,7 @@ This guide walks through running the **Brookside Handicap Tournament** using the
 **Top toolbar at a glance:**
 - **Brookside YYYY ▾** — switch between years (e.g. draft `2027` vs past years).
 - **Draft / Public** pill — click to toggle whether players can see that year on the live website. Keep a new year on **Draft** until you have finished setting handicaps and draws.
-- **Ratings | Import | Draw | Matches | Calc** — the five main tabs of your workflow.
+- **Ratings | Import | Draw | Matches | Finals | Calc** — the six main tabs of your workflow.
 - **⚙ Edition** — open tournament dates, status, notes, and create a new year.
 - **Live →** — preview the public tournament page as a player sees it.
 
@@ -24,9 +24,8 @@ This guide walks through running the **Brookside Handicap Tournament** using the
 1. Click **⚙ Edition** on the right side of the top bar, then click **+ Create New Draft Edition**.
 2. Enter the **Edition Year** (for example `2027`), pick the latest handicap ruleset, and optionally fill in **Tournament Dates**:
    - **From**: first day of the tournament.
-   - **To**: closing day of the tournament.
-   - **Finals Day**: finals weekend / finals day. Whenever you generate a bracket later, the **Final** round automatically fills in this **Finals Day** date.
-3. Keep visibility as **Draft** while you import entries and work through the handicap sheet. You can update **From**, **To**, **Finals Day**, **Status**, or **Edition Notes** at any time from **⚙ Edition**.
+   - **To (Finals Day)**: closing day of the tournament (Finals Day). Whenever you generate a bracket later, the **Final** round automatically fills in this **To (Finals Day)** date.
+3. Keep visibility as **Draft** while you import entries and work through the handicap sheet. You can update **From**, **To (Finals Day)**, **Status**, or **Edition Notes** at any time from **⚙ Edition**.
 
 ---
 
@@ -117,6 +116,21 @@ Players who lose their **first actual match** in a Main draw automatically quali
 
 ---
 
-## 8. Handicap Point Checker (`Calc`)
+## 8. Finals Day Order of Play & Sharing (`Finals`)
+
+Once Main and/or Plate brackets exist, open the **Finals** tab to schedule Finals Day matches and share them safely with members:
+
+1. **Assign slots:** Set an **Order** (`↑`/`↓` or number), **Start Time**, **Court** (e.g. `Court 1`, `Show Court`), and optional **Note** (e.g. `Followed by`, `Umpired`) for each Final across Main & Plate draws, plus an optional **Finals Day Public Banner Note** (e.g. bar times or trophy presentation).
+2. Click **Auto-order by Time & Court** to quickly number scheduled slots, then **Save Order of Play**. Unscheduled brackets still regenerate cleanly without losing your Finals Day slot assignments.
+3. **Share & Embed Studio** (always privacy-safe — surnames are never exposed; toggle **First + Initial** vs **First Name Only**):
+   - **Live Email HTML (Recommended):** Embeds a live, no-cache PNG graphic that updates automatically in members' emails whenever courts, times, or scores change.
+   - **WhatsApp:** Copies a formatted schedule message with a live preview link (and lets you download the PNG to attach directly in chat).
+   - **Static Email HTML & Text:** Inline-styled HTML table fallback (zero external images) and clean plain text.
+   - **Website Embed (`<iframe>`):** Frameless live HTML schedule ready to paste into club websites.
+   - Note: Publish the edition (**Public**) before sharing so external email clients, WhatsApp, and websites can fetch the live schedule.
+
+---
+
+## 9. Handicap Point Checker (`Calc`)
 
 Open the **Calc** tab anytime to look up starting handicaps between any two players or doubles pairs using **Table 1** (Men & Mixed) and **Table 2** (Women), showing exact server/receiver starting scores (`0`, `15`, `-15`, etc.) based on their current **Final** grades.

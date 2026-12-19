@@ -204,6 +204,8 @@ class CompetitionsPrivacyTests(TestCase):
             "/v1/competitions/",
             "/v1/competitions/brookside-handicap/2026/",
             "/v1/competitions/brookside-handicap/2026/draws/mixed-doubles/",
+            "/v1/competitions/brookside-handicap/2026/finals/",
+            "/v1/competitions/brookside-handicap/2026/finals/live/",
             "/v1/competitions/brookside-handicap/2026/ratings/",
             (
                 f"/v1/competitions/brookside-handicap/2026/handicap-calc/"
@@ -233,6 +235,14 @@ class CompetitionsPrivacyTests(TestCase):
         labels = {e["display_label"] for e in graph["entrants"]}
         self.assertIn("Alice H. & Ayrton D.", labels)
         self.assertIn("Former Member & Unlinked S.", labels)
+
+        # Live PNG schedule endpoint returns image/png with no-cache headers
+        png_resp = self.client.get(
+            "/v1/competitions/brookside-handicap/2026/finals/schedule.png"
+        )
+        self.assertEqual(png_resp.status_code, 200)
+        self.assertEqual(png_resp["Content-Type"], "image/png")
+        self.assertIn("no-store", png_resp["Cache-Control"])
 
     def test_authenticated_shows_full_names_except_anonymized_and_suppresses_ladder_link(self):
         headers = self._auth_header(self.member_user)

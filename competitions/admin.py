@@ -83,7 +83,7 @@ class CompetitionEditionAdmin(admin.ModelAdmin):
         "status",
         "is_public",
         "handicap_ruleset",
-        "finals_date",
+        "end_date",
     )
     list_filter = ("competition", "status", "is_public", "year")
     search_fields = ("name", "slug", "competition__name", "notes")
@@ -423,6 +423,8 @@ class TournamentMatchAdmin(admin.ModelAdmin):
         "winner",
         "outcome_type",
         "raw_score",
+        "scheduled_court",
+        "scheduled_start_time",
     )
     list_filter = ("draw__edition", "draw", "outcome_type")
     search_fields = ("source_key", "raw_score", "entrant_a__raw_label", "entrant_b__raw_label")

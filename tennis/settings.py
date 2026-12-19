@@ -62,6 +62,8 @@ ALLOWED_HOSTS = os.environ.get(
     "highgate-ladder.co.uk,www.highgate-ladder.co.uk,api.highgate-ladder.co.uk,beta.highgate-ladder.co.uk"
 ).split(",")
 
+PUBLIC_APP_URL = os.environ.get("PUBLIC_APP_URL", "https://highgate-ladder.co.uk").rstrip("/")
+
 # Local time zone for this installation. Choices can be found here:
 # http://en.wikipedia.org/wiki/List_of_tz_zones_by_name
 # although not all choices may be available on all operating systems.

@@ -41,11 +41,12 @@ import {
 } from "../ui";
 import { DrawBuilderPanel } from "./DrawBuilderPanel";
 import { EntriesImportPanel } from "./EntriesImportPanel";
+import { FinalsOrderOfPlayPanel } from "./FinalsOrderOfPlayPanel";
 import { HandicapPreviewPanel } from "./HandicapPreviewPanel";
 import { MatchesSheetPanel } from "./MatchesSheetPanel";
 import { RatingsReviewTable } from "./RatingsReviewTable";
 
-type WorkspaceTab = "ratings" | "entries" | "draws" | "matches" | "preview";
+type WorkspaceTab = "ratings" | "entries" | "draws" | "matches" | "finals" | "preview";
 
 const STATUS_OPTIONS = ["upcoming", "active", "completed", "archived"] as const;
 
@@ -54,7 +55,9 @@ function resolveInitialTab(
   isHandicap = true
 ): WorkspaceTab {
   if (paramTab === "queue" || paramTab === "matches") return "matches";
-  if (paramTab === "entries" || paramTab === "draws") return paramTab;
+  if (paramTab === "entries" || paramTab === "draws" || paramTab === "finals") {
+    return paramTab;
+  }
   if (isHandicap && (paramTab === "ratings" || paramTab === "preview")) {
     return paramTab;
   }
@@ -206,10 +209,8 @@ function CompetitionOrganiserWebWorkspace({
   const [copyRulesFromPrevious, setCopyRulesFromPrevious] = useState(true);
   const [newStartDate, setNewStartDate] = useState("");
   const [newEndDate, setNewEndDate] = useState("");
-  const [newFinalsDate, setNewFinalsDate] = useState("");
   const [startDateDraft, setStartDateDraft] = useState("");
   const [endDateDraft, setEndDateDraft] = useState("");
-  const [finalsDateDraft, setFinalsDateDraft] = useState("");
   const [editionNotesDraft, setEditionNotesDraft] = useState("");
   const [thirdSetFormatDraft, setThirdSetFormatDraft] = useState<
     "full_set_tb7" | "match_tb10" | "match_tb10_optional"
@@ -336,7 +337,6 @@ function CompetitionOrganiserWebWorkspace({
       setEditionNotesDraft(ed.notes || "");
       setStartDateDraft(ed.start_date || "");
       setEndDateDraft(ed.end_date || "");
-      setFinalsDateDraft(ed.finals_date || "");
       const rc = ed.rules_config;
       const tsf = rc?.third_set_format;
       setThirdSetFormatDraft(
@@ -383,7 +383,6 @@ function CompetitionOrganiserWebWorkspace({
       handicap_ruleset_id?: number | null;
       start_date?: string | null;
       end_date?: string | null;
-      finals_date?: string | null;
       rules_config?: EditionRulesConfigSchema | null;
     }) => {
       if (!selectedYear) throw new Error("No edition selected.");
@@ -425,11 +424,11 @@ function CompetitionOrganiserWebWorkspace({
             name: newNameText.trim() || null,
             start_date: newStartDate.trim() || null,
             end_date: newEndDate.trim() || null,
-            finals_date: newFinalsDate.trim() || null,
             status: "upcoming",
             is_public: false,
             handicap_ruleset_id: isHandicap ? newRulesetId : null,
             notes: "",
+            finals_day_notes: "",
             copy_rules_from_previous: !isHandicap && copyRulesFromPrevious,
           },
         }
@@ -444,7 +443,6 @@ function CompetitionOrganiserWebWorkspace({
       setNewNameText("");
       setNewStartDate("");
       setNewEndDate("");
-      setNewFinalsDate("");
       setSelectedYear(res.year);
       setNotice({
         type: "ok",
@@ -545,6 +543,7 @@ function CompetitionOrganiserWebWorkspace({
           label: "Matches",
           badgeCount: matchesGapCount,
         },
+        { id: "finals", label: "Finals" },
         { id: "preview", label: "Calc" },
       ]
     : [
@@ -555,6 +554,7 @@ function CompetitionOrganiserWebWorkspace({
           label: "Matches",
           badgeCount: matchesGapCount,
         },
+        { id: "finals", label: "Finals" },
       ];
 
   return (
@@ -800,6 +800,14 @@ function CompetitionOrganiserWebWorkspace({
               year={workspace.edition.year}
               matchesQueue={workspace.matches_queue}
               draws={workspace.draws}
+              onWorkspaceChanged={refreshWorkspace}
+            />
+          ) : activeTab === "finals" ? (
+            <FinalsOrderOfPlayPanel
+              competitionSlug={workspace.edition.competition_slug}
+              year={workspace.edition.year}
+              theme={theme}
+              onOpenEditionSettings={() => setEditionModalOpen(true)}
               onWorkspaceChanged={refreshWorkspace}
             />
           ) : isHandicap ? (
@@ -1055,7 +1063,7 @@ function CompetitionOrganiserWebWorkspace({
                         />
                       </View>
                       <View style={styles.dateCol}>
-                        <Text style={styles.dateFieldLabel}>To</Text>
+                        <Text style={styles.dateFieldLabel}>To (Finals Day)</Text>
                         <input
                           type="date"
                           value={endDateDraft}
@@ -1064,21 +1072,6 @@ function CompetitionOrganiserWebWorkspace({
                             setEndDateDraft(v);
                             updateEditionMutation.mutate({
                               end_date: v || null,
-                            });
-                          }}
-                          style={webDateInputStyle}
-                        />
-                      </View>
-                      <View style={styles.dateCol}>
-                        <Text style={styles.dateFieldLabel}>Finals Day</Text>
-                        <input
-                          type="date"
-                          value={finalsDateDraft}
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            setFinalsDateDraft(v);
-                            updateEditionMutation.mutate({
-                              finals_date: v || null,
                             });
                           }}
                           style={webDateInputStyle}
@@ -1097,19 +1090,10 @@ function CompetitionOrganiserWebWorkspace({
                         />
                       </View>
                       <View style={styles.dateCol}>
-                        <Text style={styles.dateFieldLabel}>To</Text>
+                        <Text style={styles.dateFieldLabel}>To (Finals Day)</Text>
                         <TextInput
                           value={endDateDraft}
                           onChangeText={setEndDateDraft}
-                          placeholder="YYYY-MM-DD"
-                          style={styles.notesInput}
-                        />
-                      </View>
-                      <View style={styles.dateCol}>
-                        <Text style={styles.dateFieldLabel}>Finals Day</Text>
-                        <TextInput
-                          value={finalsDateDraft}
-                          onChangeText={setFinalsDateDraft}
                           placeholder="YYYY-MM-DD"
                           style={styles.notesInput}
                         />
@@ -1135,7 +1119,6 @@ function CompetitionOrganiserWebWorkspace({
                         notes: editionNotesDraft,
                         start_date: startDateDraft.trim() || null,
                         end_date: endDateDraft.trim() || null,
-                        finals_date: finalsDateDraft.trim() || null,
                       })
                     }
                   />
@@ -1365,7 +1348,7 @@ function CompetitionOrganiserWebWorkspace({
                   )}
                 </View>
                 <View style={styles.dateCol}>
-                  <Text style={styles.dateFieldLabel}>To</Text>
+                  <Text style={styles.dateFieldLabel}>To (Finals Day)</Text>
                   {Platform.OS === "web" ? (
                     <input
                       type="date"
@@ -1377,24 +1360,6 @@ function CompetitionOrganiserWebWorkspace({
                     <TextInput
                       value={newEndDate}
                       onChangeText={setNewEndDate}
-                      placeholder="YYYY-MM-DD"
-                      style={styles.notesInput}
-                    />
-                  )}
-                </View>
-                <View style={styles.dateCol}>
-                  <Text style={styles.dateFieldLabel}>Finals Day</Text>
-                  {Platform.OS === "web" ? (
-                    <input
-                      type="date"
-                      value={newFinalsDate}
-                      onChange={(e) => setNewFinalsDate(e.target.value)}
-                      style={webDateInputStyle}
-                    />
-                  ) : (
-                    <TextInput
-                      value={newFinalsDate}
-                      onChangeText={setNewFinalsDate}
                       placeholder="YYYY-MM-DD"
                       style={styles.notesInput}
                     />

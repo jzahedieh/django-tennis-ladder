@@ -1,7 +1,7 @@
 import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class CanonicalCompetitionMeta(BaseModel):
@@ -18,12 +18,23 @@ class CanonicalEditionMeta(BaseModel):
     name: str | None = Field(default=None, max_length=150)
     start_date: datetime.date | None = None
     end_date: datetime.date | None = None
-    finals_date: datetime.date | None = None
     status: Literal["upcoming", "active", "completed", "archived"] = "completed"
     is_public: bool = True
     handicap_ruleset_year: int | None = None
     handicap_ruleset_name: str | None = None
     notes: str = ""
+    finals_day_notes: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _map_legacy_finals_date(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "finals_date" in data:
+            copied = dict(data)
+            legacy_finals_date = copied.pop("finals_date")
+            if not copied.get("end_date") and legacy_finals_date:
+                copied["end_date"] = legacy_finals_date
+            return copied
+        return data
 
 
 class CanonicalRatingInput(BaseModel):

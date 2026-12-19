@@ -4,7 +4,7 @@ ENV PYTHONUNBUFFERED 1
 
 # Install app dependencies + cron
 RUN apt-get update && \
-    apt-get -y install python3-dev default-libmysqlclient-dev build-essential pkg-config cron && \
+    apt-get -y install python3-dev default-libmysqlclient-dev build-essential pkg-config cron fonts-dejavu-core && \
     rm -rf /var/lib/apt/lists/*
 
 RUN pip install --upgrade pip

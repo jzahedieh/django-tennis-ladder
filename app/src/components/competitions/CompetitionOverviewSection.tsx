@@ -86,11 +86,13 @@ export function CompetitionOverviewSection({
   edition,
   theme,
   onOpenDraw,
+  onOpenFinals,
   onOpenRules,
 }: {
   edition: EditionDetailOut;
   theme: CompetitionTheme;
   onOpenDraw: (drawSlug: string) => void;
+  onOpenFinals?: () => void;
   onOpenRules?: () => void;
 }) {
   const router = useRouter();
@@ -263,9 +265,7 @@ export function CompetitionOverviewSection({
           title={edition.name}
           subtitle={
             formatDateRange(edition.start_date, edition.end_date) ||
-            (edition.finals_date
-              ? `Finals Day: ${formatDate(edition.finals_date)}`
-              : `${edition.year} Edition`)
+            `${edition.year} Edition`
           }
           right={
             <Badge
@@ -291,15 +291,23 @@ export function CompetitionOverviewSection({
           ) : edition.is_public && edition.status !== "upcoming" ? (
             <Badge label="Roll of Honour Archive" variant="amber" />
           ) : null}
-          {edition.finals_date ? (
+          {edition.end_date ? (
             <Badge
-              label={`Finals Day · ${formatDate(edition.finals_date)}`}
+              label={`Finals Day · ${formatDate(edition.end_date)}`}
               variant="blue"
             />
           ) : null}
         </View>
 
         <View style={styles.heroActions}>
+          {edition.has_finals_schedule && onOpenFinals ? (
+            <Button
+              label="Finals Day Order of Play →"
+              size="sm"
+              onPress={onOpenFinals}
+              style={{ backgroundColor: theme.primary, borderColor: theme.primary }}
+            />
+          ) : null}
           {edition.is_public && edition.status === "active" && user ? (
             <Button
               label="Enter Result"
@@ -386,6 +394,45 @@ export function CompetitionOverviewSection({
             preserved below; match-by-match bracket sheets were not digitized for{" "}
             {edition.year}.
           </Text>
+        </Card>
+      ) : null}
+
+      {edition.has_finals_schedule && onOpenFinals ? (
+        <Card
+          style={[
+            styles.finalsCallout,
+            {
+              backgroundColor: theme.accentSoft,
+              borderColor: theme.accent,
+            },
+          ]}
+        >
+          <View style={styles.finalsCalloutRow}>
+            <View style={{ flex: 1, minWidth: 180, gap: 2 }}>
+              <View style={styles.finalsCalloutTitleRow}>
+                <Ionicons name="calendar-outline" size={16} color={theme.badgeText} />
+                <Text style={[styles.finalsCalloutEyebrow, { color: theme.badgeText }]}>
+                  FINALS DAY ORDER OF PLAY
+                </Text>
+              </View>
+              <Text style={styles.finalsCalloutTitle}>
+                {edition.finals_scheduled_count} final
+                {edition.finals_scheduled_count === 1 ? "" : "s"} scheduled
+                {edition.end_date ? ` · ${formatDate(edition.end_date)}` : ""}
+              </Text>
+              {edition.finals_day_notes ? (
+                <Text style={styles.finalsCalloutSub} numberOfLines={2}>
+                  {edition.finals_day_notes}
+                </Text>
+              ) : null}
+            </View>
+            <Button
+              label="View Schedule →"
+              size="sm"
+              onPress={onOpenFinals}
+              style={{ backgroundColor: theme.accent, borderColor: theme.accent }}
+            />
+          </View>
         </Card>
       ) : null}
 
@@ -566,5 +613,36 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
     color: colors.textMuted,
+  },
+  finalsCallout: {
+    borderLeftWidth: 4,
+    paddingVertical: spacing.md,
+  },
+  finalsCalloutRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  finalsCalloutTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  finalsCalloutEyebrow: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.7,
+  },
+  finalsCalloutTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  finalsCalloutSub: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textSecondary,
   },
 });

@@ -21,6 +21,7 @@ import { CompetitionDrawsSection } from "../../src/components/competitions/Compe
 import { CompetitionEnterResultScreen } from "../../src/components/competitions/CompetitionEnterResultScreen";
 import { CompetitionOverviewSection } from "../../src/components/competitions/CompetitionOverviewSection";
 import { CompetitionStatsScreen } from "../../src/components/competitions/CompetitionStatsScreen";
+import { FinalsOrderOfPlaySection } from "../../src/components/competitions/FinalsOrderOfPlaySection";
 import {
   Badge,
   Card,
@@ -32,7 +33,7 @@ import {
 import { getCompetitionTheme } from "../../src/theme/competitionThemes";
 import { colors, radii, spacing } from "../../src/theme/tokens";
 
-type HubTab = "overview" | "draws" | "rules";
+type HubTab = "overview" | "draws" | "finals" | "rules";
 
 function paramStr(v: string | string[] | undefined): string | null {
   const s = Array.isArray(v) ? v[0] : v;
@@ -89,13 +90,15 @@ function CompetitionEditionHubScreen() {
   const slug = pathSegments[0] ? decodeURIComponent(pathSegments[0]) : "";
   const rawPathYear = pathSegments[1] ? decodeURIComponent(pathSegments[1]) : null;
   const pathYearStr = rawPathYear && /^\d{4}$/.test(rawPathYear) ? rawPathYear : null;
-  const pathDraw = pathSegments[2] ? decodeURIComponent(pathSegments[2]) : null;
+  const rawPathThird = pathSegments[2] ? decodeURIComponent(pathSegments[2]) : null;
+  const pathIsFinals = rawPathThird?.toLowerCase() === "finals";
+  const pathDraw = pathIsFinals ? null : rawPathThird;
 
   const queryYearStr = paramStr(params.year);
   const paramYearStr = pathYearStr ?? queryYearStr;
   const paramYear = paramYearStr ? Number(paramYearStr) : null;
   const paramDraw = pathDraw ?? paramStr(params.draw);
-  const paramTab = pathDraw ? "draws" : paramStr(params.tab);
+  const paramTab = pathIsFinals ? "finals" : pathDraw ? "draws" : paramStr(params.tab);
 
   const compMeta = useMemo(
     () => competitions.find((c) => c.slug === slug) ?? null,
@@ -128,6 +131,7 @@ function CompetitionEditionHubScreen() {
 
   const [activeTab, setActiveTab] = useState<HubTab>(() => {
     if (paramTab === "draws" || paramDraw) return "draws";
+    if (paramTab === "finals") return "finals";
     if (paramTab === "rules") return "rules";
     return "overview";
   });
@@ -164,6 +168,8 @@ function CompetitionEditionHubScreen() {
         } else {
           query.set("tab", "draws");
         }
+      } else if (tab === "finals") {
+        base = `${base}/finals`;
       } else if (tab === "rules") {
         query.set("tab", "rules");
         if (extraQuery?.formulaTable) {
@@ -200,6 +206,7 @@ function CompetitionEditionHubScreen() {
 
   useEffect(() => {
     if (paramTab === "draws" || paramDraw) setActiveTab("draws");
+    else if (paramTab === "finals") setActiveTab("finals");
     else if (paramTab === "rules") setActiveTab("rules");
     else setActiveTab("overview");
   }, [slug, paramTab, paramDraw]);
@@ -267,22 +274,30 @@ function CompetitionEditionHubScreen() {
   );
 
   const edition = editionQuery.data ?? null;
+  const showFinalsTab = Boolean(edition?.has_finals_schedule);
   const showRulesTab = Boolean(
     edition?.has_handicap_ruleset || edition?.rules_config
   );
 
-  // Guard against staying on "rules" tab when switching to an edition with no rules/handicap view
+  // Guard against staying on "rules" or "finals" tab when switching editions
   useEffect(() => {
     if (edition && !showRulesTab && activeTab === "rules") {
       setActiveTab("overview");
       replaceUrl(selectedYear, "overview", null);
     }
-  }, [edition, showRulesTab, activeTab, selectedYear, replaceUrl]);
+    if (edition && !showFinalsTab && activeTab === "finals") {
+      setActiveTab("overview");
+      replaceUrl(selectedYear, "overview", null);
+    }
+  }, [edition, showRulesTab, showFinalsTab, activeTab, selectedYear, replaceUrl]);
 
   const handleSelectTab = (tab: HubTab) => {
     setActiveTab(tab);
     if (tab === "draws") {
       replaceUrl(selectedYear, "draws", focusedDrawSlug);
+    } else if (tab === "finals") {
+      setFocusedDrawSlug(null);
+      replaceUrl(selectedYear, "finals", null);
     } else if (tab === "rules") {
       replaceUrl(selectedYear, "rules", null, {
         formulaTable: highlightTable,
@@ -378,6 +393,9 @@ function CompetitionEditionHubScreen() {
               [
                 { id: "overview", label: "Overview" },
                 { id: "draws", label: "Draws" },
+                ...(showFinalsTab
+                  ? [{ id: "finals" as const, label: "Finals Day" }]
+                  : []),
                 ...(showRulesTab
                   ? [
                       {
@@ -438,6 +456,9 @@ function CompetitionEditionHubScreen() {
           edition={edition}
           theme={theme}
           onOpenDraw={handleOpenDraw}
+          onOpenFinals={
+            showFinalsTab ? () => handleSelectTab("finals") : undefined
+          }
           onOpenRules={
             showRulesTab
               ? () => {
@@ -456,6 +477,12 @@ function CompetitionEditionHubScreen() {
           initialDrawSlug={focusedDrawSlug}
           onDrawChange={handleDrawChange}
           onJumpToFormula={handleJumpToFormula}
+        />
+      ) : activeTab === "finals" ? (
+        <FinalsOrderOfPlaySection
+          edition={edition}
+          theme={theme}
+          onOpenDraw={handleOpenDraw}
         />
       ) : edition.has_handicap_ruleset ? (
         <BrooksideRulesSection

@@ -35,7 +35,7 @@ class CompetitionEditionSummaryOut(Schema):
     name: str
     start_date: datetime.date | None = None
     end_date: datetime.date | None = None
-    finals_date: datetime.date | None = None
+    finals_day_notes: str = ""
     status: str
     is_public: bool
     has_handicap_ruleset: bool
@@ -116,7 +116,9 @@ class EditionDetailOut(Schema):
     name: str
     start_date: datetime.date | None = None
     end_date: datetime.date | None = None
-    finals_date: datetime.date | None = None
+    finals_day_notes: str = ""
+    has_finals_schedule: bool = False
+    finals_scheduled_count: int = 0
     status: str
     is_public: bool
     has_handicap_ruleset: bool
@@ -182,6 +184,10 @@ class MatchOut(Schema):
     raw_score: str = ""
     handicap_snapshot: dict[str, Any] | None = None
     played_at: datetime.date | None = None
+    scheduled_court: str = ""
+    scheduled_start_time: str | None = None
+    schedule_slot_order: int | None = None
+    schedule_note: str = ""
     third_set_format: str = ""
 
 
@@ -600,7 +606,7 @@ class OrganiserEditionHealthOut(Schema):
     name: str
     start_date: datetime.date | None = None
     end_date: datetime.date | None = None
-    finals_date: datetime.date | None = None
+    finals_day_notes: str = ""
     status: str
     is_public: bool
     handicap_ruleset_id: int | None = None
@@ -626,7 +632,7 @@ class OrganiserEditionCreateIn(Schema):
     name: str | None = None
     start_date: datetime.date | None = None
     end_date: datetime.date | None = None
-    finals_date: datetime.date | None = None
+    finals_day_notes: str = ""
     status: str = "upcoming"
     is_public: bool = False
     handicap_ruleset_id: int | None = None
@@ -642,7 +648,7 @@ class OrganiserEditionUpdateIn(Schema):
     is_public: bool | None = None
     start_date: datetime.date | None = None
     end_date: datetime.date | None = None
-    finals_date: datetime.date | None = None
+    finals_day_notes: str | None = None
     handicap_ruleset_id: int | None = None
     notes: str | None = None
     rules_config: EditionRulesConfigSchema | None = None
@@ -746,6 +752,10 @@ class OrganiserMatchQueueItemOut(Schema):
     raw_score: str = ""
     sets: list[SetScoreOut]
     played_at: datetime.date | None = None
+    scheduled_court: str = ""
+    scheduled_start_time: str | None = None
+    schedule_slot_order: int | None = None
+    schedule_note: str = ""
     notes: str = ""
     queue_reason: str
     awaiting_feeder: bool = False
@@ -1311,3 +1321,110 @@ class CompetitionPlateOptOutOut(Schema):
     entrant_id: int
     plate_opt_out: bool
     detail: str
+
+
+class FinalsScheduleMatchOut(Schema):
+    match_id: int
+    draw_id: int
+    draw_slug: str
+    draw_name: str
+    gender_category: str
+    is_doubles: bool
+    is_plate: bool
+    round_name: str
+    scheduled_court: str = ""
+    scheduled_start_time: str | None = None
+    schedule_slot_order: int | None = None
+    schedule_note: str = ""
+    is_scheduled: bool = False
+    entrant_a_label: str
+    entrant_a_resolved: bool = True
+    entrant_a_grade: str = ""
+    entrant_a_seed: int | None = None
+    entrant_a_members: list[EntrantMemberOut] = Field(default_factory=list)
+    entrant_b_label: str
+    entrant_b_resolved: bool = True
+    entrant_b_grade: str = ""
+    entrant_b_seed: int | None = None
+    entrant_b_members: list[EntrantMemberOut] = Field(default_factory=list)
+    winner_side: str | None = None
+    outcome_type: str = "unplayed"
+    is_decided: bool = False
+    score_display: str = ""
+    handicap_summary: str = ""
+
+
+class FinalsOrderOfPlayOut(Schema):
+    edition_id: int
+    competition_slug: str
+    competition_name: str
+    competition_type: str
+    accent_color: str = ""
+    year: int
+    edition_name: str
+    finals_date: datetime.date | None = None
+    finals_day_notes: str = ""
+    is_public: bool
+    is_authenticated_view: bool
+    scheduled_count: int
+    total_finals_count: int
+    courts: list[str] = Field(default_factory=list)
+    schedule_version: str = ""
+    matches: list[FinalsScheduleMatchOut] = Field(default_factory=list)
+
+
+class OrganiserFinalsScheduleMatchOut(FinalsScheduleMatchOut):
+    privacy_preview_a: str = ""
+    privacy_preview_b: str = ""
+
+
+class OrganiserFinalsScheduleOut(Schema):
+    edition_id: int
+    competition_slug: str
+    competition_name: str
+    competition_type: str
+    accent_color: str = ""
+    year: int
+    edition_name: str
+    finals_date: datetime.date | None = None
+    finals_day_notes: str = ""
+    is_public: bool
+    scheduled_count: int
+    total_finals_count: int
+    courts: list[str] = Field(default_factory=list)
+    draws_without_final: list[str] = Field(default_factory=list)
+    schedule_version: str = ""
+    matches: list[OrganiserFinalsScheduleMatchOut] = Field(default_factory=list)
+
+
+class OrganiserFinalsSlotIn(Schema):
+    match_id: int
+    scheduled_court: str = ""
+    scheduled_start_time: str | None = None
+    schedule_slot_order: int | None = None
+    schedule_note: str = ""
+
+
+class OrganiserFinalsScheduleUpdateIn(Schema):
+    finals_day_notes: str | None = None
+    slots: list[OrganiserFinalsSlotIn] = Field(default_factory=list)
+
+
+class OrganiserFinalsExportOut(Schema):
+    edition_name: str
+    finals_date: datetime.date | None = None
+    is_public: bool
+    privacy_mode: str
+    subject: str
+    live_image_url: str
+    live_page_url: str
+    app_finals_url: str
+    schedule_version: str
+    image_width: int
+    image_height: int
+    live_email_html: str
+    static_email_html: str
+    plain_text_email: str
+    whatsapp_text: str
+    iframe_embed_html: str
+    preview_image_data_uri: str

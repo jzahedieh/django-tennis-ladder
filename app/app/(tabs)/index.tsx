@@ -123,8 +123,8 @@ export default function HomeScreen() {
                   {ed.name} is underway
                 </Text>
                 <Text style={styles.activeCompSub}>
-                  {ed.finals_date
-                    ? `Finals Day: ${formatDate(ed.finals_date)}`
+                  {ed.end_date
+                    ? `Finals Day: ${formatDate(ed.end_date)}`
                     : formatDateRange(ed.start_date, ed.end_date) ||
                       (ed.competition_type === "handicap"
                         ? "View draws, fixtures & handicaps"
