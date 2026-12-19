@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useScreenQuery } from "../../hooks/useScreenQuery";
 import { useRouter } from "expo-router";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -13,7 +13,7 @@ export function PlayerCompetitionsCard({ playerId }: { playerId: number }) {
   const router = useRouter();
   const { user } = useAuth();
 
-  const { data } = useQuery({
+  const { data } = useScreenQuery({
     queryKey: ["competitor-by-ladder-player", playerId, user?.id ?? "anon"],
     enabled: playerId > 0,
     retry: false,

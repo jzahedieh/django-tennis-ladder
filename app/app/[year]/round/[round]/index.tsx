@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useScreenQuery } from "../../../../src/hooks/useScreenQuery";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -34,7 +34,7 @@ export default function SeasonDetailScreen() {
   const [selectedDiv, setSelectedDiv] = useState<number | null>(null);
   const [h2hTarget, setH2HTarget] = useState<H2HTarget | null>(null);
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useScreenQuery({
     queryKey: ["season-detail", year, seasonRound, user?.id ?? "anon"],
     enabled: year > 0 && seasonRound > 0,
     queryFn: async () => {

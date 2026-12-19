@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { apiClient, extractApiError } from "../../api/client";
+import { useScreenQuery } from "../../hooks/useScreenQuery";
 import type {
   CompetitionDrawStatusOut,
   CompetitionEnteredMatchOut,
@@ -921,7 +922,7 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
   const [deletingMatch, setDeletingMatch] =
     useState<CompetitionEnteredMatchOut | null>(null);
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useScreenQuery({
     queryKey: ["competition-result-entry", slug, user?.id ?? "anon"],
     enabled: Boolean(user && slug),
     queryFn: async () => {

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useScreenQuery } from "../../../../src/hooks/useScreenQuery";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -31,7 +31,7 @@ export default function HeadToHeadScreen() {
   const playerSlug = paramStr(params.playerId);
   const opponentSlug = paramStr(params.opponentId);
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useScreenQuery({
     queryKey: ["h2h", playerSlug, opponentSlug, user?.id ?? "anon"],
     enabled: Boolean(playerSlug && opponentSlug),
     queryFn: async () => {

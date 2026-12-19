@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useQuery } from "@tanstack/react-query";
+import { useScreenQuery } from "../../src/hooks/useScreenQuery";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -39,7 +39,7 @@ export default function HomeScreen() {
   const [h2hTarget, setH2HTarget] = useState<H2HTarget | null>(null);
   const [resultsLimit, setResultsLimit] = useState(15);
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useScreenQuery({
     queryKey: ["current-overview", user?.id ?? "anon"],
     queryFn: async () => {
       const { data, error } = await apiClient.GET(

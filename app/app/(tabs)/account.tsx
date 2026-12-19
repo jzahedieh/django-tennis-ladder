@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import * as Updates from "expo-updates";
@@ -47,6 +47,7 @@ import {
   openExternalUrl,
 } from "../../src/constants/legal";
 import { useAndroidAutofillKey } from "../../src/hooks/useAndroidAutofillKey";
+import { useScreenQuery } from "../../src/hooks/useScreenQuery";
 import {
   type NotificationState,
   disablePushNotificationsAsync,
@@ -93,7 +94,7 @@ export default function AccountScreen() {
     text: string;
   } | null>(null);
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useScreenQuery({
     queryKey: ["account", user?.id ?? "anon"],
     enabled: Boolean(user),
     queryFn: async () => {

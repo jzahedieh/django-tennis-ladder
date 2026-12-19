@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useScreenQuery } from "../../src/hooks/useScreenQuery";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
@@ -66,7 +66,7 @@ export default function ClubStatsScreen() {
     }
   }, [params.season]);
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useScreenQuery({
     queryKey: [
       "club-stats",
       period,

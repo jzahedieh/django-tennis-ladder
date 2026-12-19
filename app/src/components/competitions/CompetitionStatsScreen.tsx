@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useScreenQuery } from "../../hooks/useScreenQuery";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
@@ -76,7 +76,7 @@ export function CompetitionStatsScreen({ slug }: { slug: string }) {
     setPickerModal(null);
   }, [slug]);
 
-  const { data, isLoading, error, refetch } = useQuery<CompetitionStatsOut>({
+  const { data, isLoading, error, refetch } = useScreenQuery<CompetitionStatsOut>({
     queryKey: [
       "competition-stats",
       slug,
