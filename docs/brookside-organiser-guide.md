@@ -120,7 +120,7 @@ Players who lose their **first actual match** in a Main draw automatically quali
 
 Once Main and/or Plate brackets exist, open the **Finals** tab to schedule Finals Day matches and share them safely with members:
 
-1. **Assign slots:** Set an **Order** (`↑`/`↓` or number), **Start Time**, **Court** (e.g. `Court 1`, `Show Court`), and optional **Note** (e.g. `Followed by`, `Umpired`) for each Final across Main & Plate draws, plus an optional **Finals Day Public Banner Note** (e.g. bar times or trophy presentation).
+1. **Assign slots:** Set an **Order** (`↑`/`↓` or number), **Start Time**, **Court** (e.g. `Main 1`, `Brookside 1`, `School 1`), and optional **Note** (e.g. `Followed by`, `Umpired`) for each Final across Main & Plate draws, plus an optional **Finals Day Public Banner Note** (e.g. bar times or trophy presentation).
 2. Click **Auto-order by Time & Court** to quickly number scheduled slots, then **Save Order of Play**. Unscheduled brackets still regenerate cleanly without losing your Finals Day slot assignments.
 3. **Share & Embed Studio** (always privacy-safe — surnames are never exposed; toggle **First + Initial** vs **First Name Only**):
    - **Live Email HTML (Recommended):** Embeds a live, no-cache PNG graphic that updates automatically in members' emails whenever courts, times, or scores change.

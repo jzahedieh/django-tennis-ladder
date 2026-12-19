@@ -514,7 +514,7 @@ export function FinalsOrderOfPlayPanel({
                           type="text"
                           list={datalistId}
                           value={row.scheduled_court}
-                          placeholder="e.g. Court 1"
+                          placeholder="e.g. Main 1"
                           onChange={(e) =>
                             updateRow(row.match_id, {
                               scheduled_court: e.target.value,

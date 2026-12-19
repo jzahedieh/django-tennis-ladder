@@ -1,15 +1,18 @@
 import type { FinalsScheduleMatchOut } from "../api/types";
 
 export const SUGGESTED_FINALS_COURTS = [
-  "Court 1",
-  "Court 2",
-  "Court 3",
-  "Court 4",
-  "Court 5",
-  "Court 6",
-  "Show Court",
-  "Clay 1",
-  "Clay 2",
+  "Brookside 1",
+  "Brookside 2",
+  "Brookside 3",
+  "Brookside 4",
+  "Main 1",
+  "Main 2",
+  "Main 3",
+  "Main 4",
+  "School 1",
+  "School 2",
+  "School 3",
+  "School 4",
 ] as const;
 
 const DAYS = [
