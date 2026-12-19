@@ -290,6 +290,10 @@ CORS_ALLOW_HEADERS = [
     "x-client-platform",
 ]
 
+CORS_EXPOSE_HEADERS = [
+    "Content-Disposition",
+]
+
 # Production security hardening
 if not DEBUG:
     CSRF_COOKIE_SECURE = True

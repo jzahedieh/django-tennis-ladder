@@ -2,6 +2,7 @@ from typing import Literal
 
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router
@@ -95,6 +96,7 @@ from competitions.services.entries import (
     sync_draw_entrant_grades_for_edition,
     withdraw_or_delete_entrant,
 )
+from competitions.services.excel_export import render_edition_excel_bytes
 from competitions.services.finals_schedule import (
     build_finals_export_bundle,
     build_organiser_finals_schedule,
@@ -2166,3 +2168,22 @@ def export_organiser_finals_schedule_endpoint(
         request,
         privacy_mode=privacy_mode,
     )
+
+
+@organiser_router.get(
+    "/competitions/{competition_slug}/{year}/export/",
+    include_in_schema=False,
+)
+def export_competition_edition_excel(
+    request, competition_slug: str, year: int
+):
+    edition = _get_scoped_edition(request, competition_slug, year)
+    xlsx_bytes, filename = render_edition_excel_bytes(edition)
+    resp = HttpResponse(
+        xlsx_bytes,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    resp["Content-Disposition"] = f'attachment; filename="{filename}"'
+    resp["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    resp["Pragma"] = "no-cache"
+    return resp

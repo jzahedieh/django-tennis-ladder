@@ -10,6 +10,7 @@ from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 
 from ladder.models import Ladder, League, Player, Result, Season
+from ladder.services.excel_export import render_season_excel_bytes
 
 
 class ExcelExportCommandTest(TestCase):
@@ -272,3 +273,32 @@ class ExcelExportCommandTest(TestCase):
 
             with self.assertRaisesMessage(CommandError, 'Season not found'):
                 call_command('excel_export', year='1999', round='99', dir=tmpdir)
+
+    def test_render_season_excel_bytes_masks_anonymized_players(self):
+        season = Season.objects.create(
+            name='Privacy Check 2026',
+            start_date=datetime.date(2026, 1, 1),
+            end_date=datetime.date(2026, 4, 30),
+            season_round=1,
+            is_draft=False,
+        )
+        div = Ladder.objects.create(season=season, division=1, ladder_type='First to 9')
+        anon = Player.objects.create(
+            first_name='Secret',
+            last_name='Identity',
+            is_anonymized=True,
+            anonymized_label='Former Member',
+        )
+        active = Player.objects.create(first_name='Jane', last_name='Doe')
+        League.objects.create(ladder=div, player=anon, sort_order=10)
+        League.objects.create(ladder=div, player=active, sort_order=20)
+
+        xlsx_bytes, filename = render_season_excel_bytes(season)
+        self.assertEqual(filename, 'ladderJan-Apr2026Results.xlsx')
+
+        wb = load_workbook(io.BytesIO(xlsx_bytes), data_only=False)
+        ws = wb['Sheet1']
+        self.assertEqual(ws['B6'].value, 'Former Member')
+        self.assertIn(ws['C6'].value, ('', None))
+        self.assertEqual(ws['B7'].value, 'Jane')
+        self.assertEqual(ws['C7'].value, 'Doe')
