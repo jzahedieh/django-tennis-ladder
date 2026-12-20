@@ -137,6 +137,16 @@ export function formatHandicapPoints(points: number): string {
   return points > 0 ? `+${points}` : `${points}`;
 }
 
+export function formatHandicapTableLabel(
+  tableUsed: string | null | undefined,
+  mixedUsesWomenTable?: boolean | null
+): string {
+  if (tableUsed === "table_2" || tableUsed === "table2") {
+    return mixedUsesWomenTable ? "Table 2 (Women & Mixed)" : "Table 2 (Women)";
+  }
+  return mixedUsesWomenTable ? "Table 1 (Men)" : "Table 1 (Men & Mixed)";
+}
+
 export function formatSetScores(sets: readonly SetScoreOut[]): string {
   if (!sets || sets.length === 0) return "";
   return sets

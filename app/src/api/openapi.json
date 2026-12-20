@@ -10751,6 +10751,11 @@
             "title": "Table Used",
             "type": "string"
           },
+          "mixed_uses_women_table": {
+            "default": false,
+            "title": "Mixed Uses Women Table",
+            "type": "boolean"
+          },
           "higher_side": {
             "anyOf": [
               {
@@ -11611,6 +11616,11 @@
             "title": "Year",
             "type": "integer"
           },
+          "mixed_uses_women_table": {
+            "default": false,
+            "title": "Mixed Uses Women Table",
+            "type": "boolean"
+          },
           "notes": {
             "title": "Notes",
             "type": "string"
@@ -11920,6 +11930,11 @@
           "year": {
             "title": "Year",
             "type": "integer"
+          },
+          "mixed_uses_women_table": {
+            "default": false,
+            "title": "Mixed Uses Women Table",
+            "type": "boolean"
           },
           "notes": {
             "title": "Notes",

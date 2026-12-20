@@ -23,6 +23,7 @@ import type {
   DrawDetailMetaOut,
   DrawEntrantOut,
   HandicapCalcOut,
+  HandicapRuleSetSummaryOut,
   MatchOut,
   OrganiserMatchUpdateIn,
   RoundOut,
@@ -46,6 +47,7 @@ import {
 import {
   type CompetitionTheme,
   formatHandicapPoints,
+  formatHandicapTableLabel,
   formatOutcomePill,
   formatSetScores,
   formatShortDeadline,
@@ -176,6 +178,7 @@ export function MatchDetailSheet({
   match,
   edition,
   draw,
+  handicapRuleset,
   round,
   entrantA,
   entrantB,
@@ -188,6 +191,7 @@ export function MatchDetailSheet({
   match: MatchOut | null;
   edition: CompetitionEditionSummaryOut;
   draw: DrawDetailMetaOut;
+  handicapRuleset?: HandicapRuleSetSummaryOut | null;
   round: RoundOut | undefined;
   entrantA: DrawEntrantOut | undefined;
   entrantB: DrawEntrantOut | undefined;
@@ -918,9 +922,11 @@ export function MatchDetailSheet({
                   </Text>
                   {hc?.table_used ? (
                     <Badge
-                      label={
-                        hc.table_used === "table_2" ? "Table 2 (Women)" : "Table 1"
-                      }
+                      label={formatHandicapTableLabel(
+                        hc.table_used,
+                        hc.mixed_uses_women_table ??
+                          handicapRuleset?.mixed_uses_women_table
+                      )}
                       variant="neutral"
                     />
                   ) : null}
@@ -934,8 +940,10 @@ export function MatchDetailSheet({
                       color="#92400E"
                     />
                     <Text style={styles.exemptionText}>
-                      Mixed Doubles Exemption: Mixed pairs use their standalone
-                      Mixed rating directly in Table 1 (Table 3 is never applied).
+                      {(hc?.mixed_uses_women_table ??
+                        handicapRuleset?.mixed_uses_women_table)
+                        ? "Historic Ruleset (2003–2005): Mixed Doubles matches use Table 2 (Women & Mixed) rather than Table 1."
+                        : "Mixed Doubles Exemption: Mixed pairs use their standalone Mixed rating directly in Table 1 (Table 3 is never applied)."}
                     </Text>
                   </View>
                 ) : null}

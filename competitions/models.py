@@ -38,6 +38,7 @@ class HandicapRuleSet(models.Model):
     men_mixed_table_json = models.JSONField(default=dict)
     women_table_json = models.JSONField(default=dict)
     doubles_combined_table_json = models.JSONField(default=dict)
+    mixed_uses_women_table = models.BooleanField(default=False)
     notes = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

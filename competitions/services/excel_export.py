@@ -413,7 +413,11 @@ def _format_handicap_columns(hc: dict | None) -> tuple[str, str, str]:
         return "TBC", "TBC", "TBC"
     if status != "ok":
         return "", "", ""
-    table_lbl = "Table 2 (W)" if hc.get("table_used") == "table_2" else "Table 1 (M/X)"
+    mixed_uses_women = bool(hc.get("mixed_uses_women_table"))
+    if hc.get("table_used") == "table_2":
+        table_lbl = "Table 2 (W/X)" if mixed_uses_women else "Table 2 (W)"
+    else:
+        table_lbl = "Table 1 (M)" if mixed_uses_women else "Table 1 (M/X)"
     if hc.get("higher_side") == "level":
         return table_lbl, "0 / 0", "0 / 0"
     hg = hc.get("higher_grade") or ""
@@ -2408,11 +2412,33 @@ def _build_handicap_rules_sheet(
     calc_val_row = calc_hdr_row + 1
     matrices_start = calc_val_row + 2
 
+    mixed_uses_women = bool(getattr(ruleset, "mixed_uses_women_table", False))
+    t1_title = (
+        "3. Table 1 — Men's (Singles & Doubles) Starting Scores"
+        if mixed_uses_women
+        else "3. Table 1 — Men's (Singles & Doubles) & Mixed Starting Scores"
+    )
+    t2_title = (
+        "4. Table 2 — Women's & Mixed Starting Scores"
+        if mixed_uses_women
+        else "4. Table 2 — Women's (Singles & Doubles) Starting Scores"
+    )
+    t2_sub = (
+        "Symmetric 12×12 matrix for Women's Singles, Women's Doubles, and Mixed Doubles matches."
+        if mixed_uses_women
+        else "Symmetric 12×12 matrix for Women's Singles and Women's Doubles matches."
+    )
+    t3_warn = (
+        "2003–2005 historic ruleset: Mixed Doubles pairs combine converted Mixed Ranks via this table and score using Table 2."
+        if mixed_uses_women
+        else "DO NOT USE FOR MIXED DOUBLES — Mixed pairs carry a standalone Mixed grade used directly in Table 1."
+    )
+
     # Section 3, 4, 5: Complete 12x12 Symmetric Matrices
     next_r, t1_hr, t1_hc, t1_data = _write_symmetric_points_matrix(
         ws,
         start_row=matrices_start,
-        title="3. Table 1 — Men's (Singles & Doubles) & Mixed Starting Scores",
+        title=t1_title,
         subtitle="Symmetric 12×12 matrix: look up Side A down the left and Side B across the top (upper triangle bold; lower triangle mirrors the same matchup).",
         table_json=ruleset.men_mixed_table_json or {},
         theme=theme,
@@ -2420,8 +2446,8 @@ def _build_handicap_rules_sheet(
     next_r, t2_hr, t2_hc, t2_data = _write_symmetric_points_matrix(
         ws,
         start_row=next_r,
-        title="4. Table 2 — Women's (Singles & Doubles) Starting Scores",
-        subtitle="Symmetric 12×12 matrix for Women's Singles and Women's Doubles matches.",
+        title=t2_title,
+        subtitle=t2_sub,
         table_json=ruleset.women_table_json or {},
         theme=theme,
     )
@@ -2429,7 +2455,7 @@ def _build_handicap_rules_sheet(
         ws,
         start_row=next_r,
         title="5. Table 3 — Men's & Women's Doubles Combined Grade",
-        warning="DO NOT USE FOR MIXED DOUBLES — Mixed pairs carry a standalone Mixed grade used directly in Table 1.",
+        warning=t3_warn,
         table_json=ruleset.doubles_combined_table_json or {},
         theme=theme,
     )
@@ -2446,8 +2472,8 @@ def _build_handicap_rules_sheet(
     calc_blocks = [
         (1, 1, "Side A Grade"),
         (2, 2, "Side B Grade"),
-        (3, 5, "Table 1 — Men's & Mixed Score"),
-        (6, 8, "Table 2 — Women's Score"),
+        (3, 5, "Table 1 — Men's Score" if mixed_uses_women else "Table 1 — Men's & Mixed Score"),
+        (6, 8, "Table 2 — Women's & Mixed Score" if mixed_uses_women else "Table 2 — Women's Score"),
         (9, 11, "Table 3 — Doubles Combined Grade"),
     ]
     ws.row_dimensions[calc_hdr_row].height = 21

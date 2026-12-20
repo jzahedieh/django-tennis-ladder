@@ -18,6 +18,7 @@ import type {
 import {
   BROOKSIDE_THEME,
   formatHandicapPoints,
+  formatHandicapTableLabel,
 } from "../../theme/competitionThemes";
 import { colors, radii, spacing } from "../../theme/tokens";
 import { Badge, Card, EmptyState } from "../ui";
@@ -228,10 +229,12 @@ export function HandicapPreviewPanel({
     if (rA === undefined || rB === undefined) {
       return { status: "tbc" as const };
     }
-    const table =
-      catDef.tableType === "table_2"
-        ? ruleset.women_table
-        : ruleset.men_mixed_table;
+    const useWomenTable =
+      catDef.tableType === "table_2" ||
+      (catDef.id === "mixed_doubles" && Boolean(ruleset.mixed_uses_women_table));
+    const table = useWomenTable
+      ? ruleset.women_table
+      : ruleset.men_mixed_table;
     const higherSide = rA < rB ? "a" : rB < rA ? "b" : "level";
     const higherGrade = rA <= rB ? effA : effB;
     const lowerGrade = rA <= rB ? effB : effA;
@@ -245,7 +248,7 @@ export function HandicapPreviewPanel({
       rowKey,
       entry,
     };
-  }, [ruleset, effA, effB, gradeRank, catDef.tableType]);
+  }, [ruleset, effA, effB, gradeRank, catDef.tableType, catDef.id]);
 
   if (!ruleset) {
     return (
@@ -336,8 +339,9 @@ export function HandicapPreviewPanel({
               color="#92400E"
             />
             <Text style={styles.exemptionText}>
-              Mixed Doubles Exemption: standalone Mixed ratings map directly to
-              Table 1 (Table 3 is never used for Mixed Doubles).
+              {ruleset.mixed_uses_women_table
+                ? "Historic Ruleset (2003–2005): Mixed Doubles matches use Table 2 (Women & Mixed) rather than Table 1."
+                : "Mixed Doubles Exemption: standalone Mixed ratings map directly to Table 1 (Table 3 is never used for Mixed Doubles)."}
             </Text>
           </View>
         ) : null}
@@ -430,11 +434,12 @@ export function HandicapPreviewPanel({
               Starting Handicap Result
             </Text>
             <Badge
-              label={
-                catDef.tableType === "table_2"
-                  ? "Table 2 (Women)"
-                  : "Table 1 (Men & Mixed)"
-              }
+              label={formatHandicapTableLabel(
+                catDef.id === "mixed_doubles" && ruleset.mixed_uses_women_table
+                  ? "table_2"
+                  : catDef.tableType,
+                ruleset.mixed_uses_women_table
+              )}
               variant="neutral"
             />
           </View>

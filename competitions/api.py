@@ -610,6 +610,7 @@ def draw_graph(request, slug: str, year: int, draw_slug: str):
             "id": rs.id,
             "name": rs.name,
             "year": rs.year,
+            "mixed_uses_women_table": bool(rs.mixed_uses_women_table),
             "notes": rs.notes,
         }
 
@@ -772,6 +773,7 @@ def edition_ratings(request, slug: str, year: int):
             "id": rs.id,
             "name": rs.name,
             "year": rs.year,
+            "mixed_uses_women_table": bool(rs.mixed_uses_women_table),
             "notes": rs.notes,
             "grade_scale": list(GRADE_SCALE),
             "men_mixed_table": rs.men_mixed_table_json or {},

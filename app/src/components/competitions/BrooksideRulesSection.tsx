@@ -25,6 +25,7 @@ import { useAuth } from "../../auth/AuthContext";
 import {
   type CompetitionTheme,
   formatHandicapPoints,
+  formatHandicapTableLabel,
 } from "../../theme/competitionThemes";
 import { colors, radii, spacing } from "../../theme/tokens";
 import { Badge, Card, EmptyState, ErrorState, LoadingState } from "../ui";
@@ -829,8 +830,9 @@ export function BrooksideRulesSection({
                       color="#92400E"
                     />
                     <Text style={styles.exemptionText}>
-                      Mixed Doubles Exemption: Mixed pairs use their standalone
-                      Mixed rating directly in Table 1 (Table 3 is never applied).
+                      {ruleset.mixed_uses_women_table
+                        ? "Historic Ruleset (2003–2005): Mixed Doubles matches use Table 2 (Women & Mixed) rather than Table 1."
+                        : "Mixed Doubles Exemption: Mixed pairs use their standalone Mixed rating directly in Table 1 (Table 3 is never applied)."}
                     </Text>
                   </View>
                 ) : null}
@@ -870,11 +872,10 @@ export function BrooksideRulesSection({
                         Court-Side Starting Score
                       </Text>
                       <Badge
-                        label={
-                          hc.table_used === "table_2"
-                            ? "Table 2 (Women)"
-                            : "Table 1 (Men & Mixed)"
-                        }
+                        label={formatHandicapTableLabel(
+                          hc.table_used,
+                          hc.mixed_uses_women_table ?? ruleset.mixed_uses_women_table
+                        )}
                       />
                     </View>
                     <View style={styles.scoreGrid}>
@@ -965,8 +966,18 @@ export function BrooksideRulesSection({
             <View style={styles.catRow}>
               {(
                 [
-                  { id: "table1", label: "Table 1 (Men/Mix)" },
-                  { id: "table2", label: "Table 2 (Women)" },
+                  {
+                    id: "table1",
+                    label: ruleset.mixed_uses_women_table
+                      ? "Table 1 (Men)"
+                      : "Table 1 (Men/Mix)",
+                  },
+                  {
+                    id: "table2",
+                    label: ruleset.mixed_uses_women_table
+                      ? "Table 2 (Women/Mix)"
+                      : "Table 2 (Women)",
+                  },
                   { id: "table3", label: "Table 3 (Doubles)" },
                 ] as const
               ).map((tb) => {
@@ -1007,8 +1018,9 @@ export function BrooksideRulesSection({
                   color="#92400E"
                 />
                 <Text style={styles.exemptionText}>
-                  Do NOT use Table 3 for Mixed Doubles — Mixed pairs carry a
-                  standalone Mixed rating used directly in Table 1.
+                  {ruleset.mixed_uses_women_table
+                    ? "Historic Ruleset (2003–2005): Mixed pairs combined their converted Mixed Ranks here and scored via Table 2 (Women & Mixed)."
+                    : "Do NOT use Table 3 for Mixed Doubles — Mixed pairs carry a standalone Mixed rating used directly in Table 1."}
                 </Text>
               </View>
             ) : null}
