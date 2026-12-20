@@ -49,6 +49,7 @@ import {
 import {
   type CompetitionTheme,
   formatHandicapPoints,
+  formatHandicapTableLabel,
   formatShortDeadline,
   getCompetitionTheme,
 } from "../../theme/competitionThemes";
@@ -120,7 +121,10 @@ function InlineMatchHandicapBox({
           Court-Side Starting Score
         </Text>
         <Badge
-          label={hc.table_used === "table_2" ? "Table 2 (Women)" : "Table 1"}
+          label={formatHandicapTableLabel(
+            hc.table_used,
+            hc.mixed_uses_women_table
+          )}
           variant="neutral"
         />
       </View>

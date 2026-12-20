@@ -125,6 +125,7 @@ class HandicapResult:
     lower_grade: str | None
     higher_serving: dict[str, int] | None
     lower_serving: dict[str, int] | None
+    mixed_uses_women_table: bool = False
     doubles_derivation: dict | None = None
     reason: str | None = None
 
@@ -134,6 +135,7 @@ class HandicapResult:
             "category": self.category,
             "is_doubles": self.is_doubles,
             "table_used": self.table_used,
+            "mixed_uses_women_table": self.mixed_uses_women_table,
             "higher_side": self.higher_side,
             "effective_grade_a": self.effective_grade_a,
             "effective_grade_b": self.effective_grade_b,
@@ -158,10 +160,12 @@ def calculate_handicap(
     Pure-Python deterministic Brookside handicap calculator backed by HandicapRuleSet.
 
     Rules:
-    - Men's Singles, Men's Doubles, Mixed Doubles -> Table 1 (men_mixed_table_json)
+    - Men's Singles, Men's Doubles -> Table 1 (men_mixed_table_json)
     - Women's Singles, Women's Doubles -> Table 2 (women_table_json)
+    - Mixed Doubles -> Table 1 by default (2006–2026), or Table 2 (women_table_json)
+      when ruleset.mixed_uses_women_table is True (2003–2005 Ladies & Mixed)
     - Men's & Women's Doubles combine individual grades via Table 3 first
-    - Mixed Doubles NEVER uses Table 3; uses standalone Mixed rating directly in Table 1
+    - Mixed Doubles NEVER uses Table 3 at lookup time; uses Mixed pair rating directly
     - Returns status='tbc' cleanly when either side is TBC/unrated
     """
     cat = (category or "").strip().lower()
@@ -172,9 +176,11 @@ def calculate_handicap(
     if cat == "mixed":
         is_doubles = True
 
-    table_used = "table_2" if cat == "women" else "table_1"
+    mixed_uses_women = bool(getattr(ruleset, "mixed_uses_women_table", False))
+    use_women_table = cat == "women" or (cat == "mixed" and mixed_uses_women)
+    table_used = "table_2" if use_women_table else "table_1"
     points_table = (
-        ruleset.women_table_json if cat == "women" else ruleset.men_mixed_table_json
+        ruleset.women_table_json if use_women_table else ruleset.men_mixed_table_json
     ) or {}
 
     eff_a, deriv_a = _resolve_side_effective_grade(
@@ -202,6 +208,7 @@ def calculate_handicap(
             category=cat,
             is_doubles=is_doubles,
             table_used=table_used,
+            mixed_uses_women_table=mixed_uses_women,
             higher_side=None,
             effective_grade_a=eff_a,
             effective_grade_b=eff_b,
@@ -246,6 +253,7 @@ def calculate_handicap(
         category=cat,
         is_doubles=is_doubles,
         table_used=table_used,
+        mixed_uses_women_table=mixed_uses_women,
         higher_side=higher_side,
         effective_grade_a=eff_a,
         effective_grade_b=eff_b,

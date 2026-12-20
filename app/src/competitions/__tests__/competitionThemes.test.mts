@@ -6,6 +6,7 @@ import {
   LADDER_THEME,
   SUMMER_THEME,
   formatHandicapPoints,
+  formatHandicapTableLabel,
   formatOutcomePill,
   getCompetitionTheme,
   getDrawEventRank,
@@ -107,6 +108,13 @@ describe("competitionThemes", () => {
     assert.equal(formatHandicapPoints(0), "0");
     assert.equal(formatHandicapPoints(15), "+15");
     assert.equal(formatHandicapPoints(-30), "-30");
+  });
+
+  it("formats handicap table labels for current and 2003-2005 historic rulesets", () => {
+    assert.equal(formatHandicapTableLabel("table_1", false), "Table 1 (Men & Mixed)");
+    assert.equal(formatHandicapTableLabel("table_2", false), "Table 2 (Women)");
+    assert.equal(formatHandicapTableLabel("table_1", true), "Table 1 (Men)");
+    assert.equal(formatHandicapTableLabel("table_2", true), "Table 2 (Women & Mixed)");
   });
 
   it("hides outcome pills for unplayed matches while keeping bye and walkover labels", () => {

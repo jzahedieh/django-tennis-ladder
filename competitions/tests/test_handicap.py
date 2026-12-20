@@ -319,3 +319,53 @@ class BrooksideHandicapTests(TestCase):
                 side_a_grades=["I"],
                 side_b_grades=["C"],
             )
+
+    def test_historic_2003_2005_rulesets_use_table_4_for_women_and_mixed(self):
+        rs_2003 = HandicapRuleSet.objects.get(year=2003)
+        rs_2004 = HandicapRuleSet.objects.get(year=2004)
+        self.assertTrue(rs_2003.mixed_uses_women_table)
+        self.assertTrue(rs_2004.mixed_uses_women_table)
+        self.assertFalse(self.ruleset.mixed_uses_women_table)
+
+        # 2003 preserves F:M -> E whereas 2004+ has F:M -> J
+        self.assertEqual(combine_doubles_grade("F", "M", rs_2003), "E")
+        self.assertEqual(combine_doubles_grade("F", "M", rs_2004), "J")
+
+        # Women's E vs M matches verified 2004 ScheduleD (-15/30, -15/15 vs 2026 -15/30, -15/30)
+        res_wom_04 = calculate_handicap(
+            ruleset=rs_2004,
+            category="women",
+            is_doubles=False,
+            side_a_grades=["E"],
+            side_b_grades=["M"],
+        )
+        self.assertEqual(res_wom_04.table_used, "table_2")
+        self.assertTrue(res_wom_04.mixed_uses_women_table)
+        self.assertEqual(res_wom_04.higher_serving, {"higher": -15, "lower": 30})
+        self.assertEqual(res_wom_04.lower_serving, {"higher": -15, "lower": 15})
+
+        # Mixed Doubles under 2004 ruleset routes to Table 2 (Ladies & Mixed) instead of Table 1
+        res_mix_04 = calculate_handicap(
+            ruleset=rs_2004,
+            category="mixed",
+            is_doubles=True,
+            side_a_grades=["A"],
+            side_b_grades=["M"],
+        )
+        self.assertEqual(res_mix_04.table_used, "table_2")
+        self.assertTrue(res_mix_04.mixed_uses_women_table)
+        self.assertEqual(res_mix_04.higher_serving, {"higher": -15, "lower": 30})
+        self.assertEqual(res_mix_04.lower_serving, {"higher": -15, "lower": 30})
+
+        # 2026 Mixed remains on Table 1 (-30/30, -30/30 for A vs M)
+        res_mix_26 = calculate_handicap(
+            ruleset=self.ruleset,
+            category="mixed",
+            is_doubles=True,
+            side_a_grades=["A"],
+            side_b_grades=["M"],
+        )
+        self.assertEqual(res_mix_26.table_used, "table_1")
+        self.assertFalse(res_mix_26.mixed_uses_women_table)
+        self.assertEqual(res_mix_26.higher_serving, {"higher": -30, "lower": 30})
+        self.assertEqual(res_mix_26.lower_serving, {"higher": -30, "lower": 30})

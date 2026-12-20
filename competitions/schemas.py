@@ -134,6 +134,7 @@ class HandicapRuleSetSummaryOut(Schema):
     id: int
     name: str
     year: int
+    mixed_uses_women_table: bool = False
     notes: str
 
 
@@ -245,6 +246,7 @@ class HandicapCalcOut(Schema):
     category: str
     is_doubles: bool
     table_used: str
+    mixed_uses_women_table: bool = False
     higher_side: str | None = None
     effective_grade_a: str
     effective_grade_b: str

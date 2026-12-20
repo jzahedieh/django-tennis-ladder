@@ -503,3 +503,22 @@ class ImportToolingAndAdminApiTests(TestCase):
             draw__edition__year=2026, draw__slug="mens-singles", source_key="e1"
         )
         self.assertEqual(ant_ent.effective_grade, "B")
+
+        # Historic ruleset year (2004) also auto-seeds when missing
+        hist_payload = {
+            **payload,
+            "edition": {
+                "year": 2005,
+                "name": "Brookside Handicap 2005",
+                "status": "completed",
+                "is_public": True,
+                "handicap_ruleset_year": 2004,
+            },
+        }
+        hist_canonical = CanonicalJSONProvider().load(hist_payload)
+        res_hist = run_import(
+            hist_canonical, provider_name="json", source_ref="test-hist", dry_run=False
+        )
+        self.assertFalse(any("not found" in w for w in res_hist.warnings))
+        rs_2004 = HandicapRuleSet.objects.get(year=2004)
+        self.assertTrue(rs_2004.mixed_uses_women_table)

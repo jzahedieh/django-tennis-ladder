@@ -246,5 +246,6 @@ def get_brookside_2026_tables() -> dict:
         "men_mixed_table_json": _build_table_1_2026(),
         "women_table_json": _build_table_2_2026(),
         "doubles_combined_table_json": _build_table_3_2026(),
+        "mixed_uses_women_table": False,
         "notes": BROOKSIDE_2026_NOTES,
     }

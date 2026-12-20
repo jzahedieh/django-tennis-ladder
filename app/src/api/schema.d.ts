@@ -3667,6 +3667,11 @@ export interface components {
             is_doubles: boolean;
             /** Table Used */
             table_used: string;
+            /**
+             * Mixed Uses Women Table
+             * @default false
+             */
+            mixed_uses_women_table: boolean;
             /** Higher Side */
             higher_side?: string | null;
             /** Effective Grade A */
@@ -3943,6 +3948,11 @@ export interface components {
             name: string;
             /** Year */
             year: number;
+            /**
+             * Mixed Uses Women Table
+             * @default false
+             */
+            mixed_uses_women_table: boolean;
             /** Notes */
             notes: string;
         };
@@ -4044,6 +4054,11 @@ export interface components {
             name: string;
             /** Year */
             year: number;
+            /**
+             * Mixed Uses Women Table
+             * @default false
+             */
+            mixed_uses_women_table: boolean;
             /** Notes */
             notes: string;
             /** Grade Scale */

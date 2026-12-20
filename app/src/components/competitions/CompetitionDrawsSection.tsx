@@ -398,6 +398,7 @@ export function CompetitionDrawsSection({
           match={selectedMatch}
           edition={drawQuery.data.edition}
           draw={drawQuery.data.draw}
+          handicapRuleset={drawQuery.data.handicap_ruleset}
           round={
             selectedMatch
               ? roundsByNumber.get(selectedMatch.round_number)

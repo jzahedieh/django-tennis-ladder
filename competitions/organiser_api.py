@@ -409,6 +409,7 @@ def _list_editions_for_competition(comp: Competition) -> dict:
                 "id": rs.id,
                 "name": rs.name,
                 "year": rs.year,
+                "mixed_uses_women_table": bool(rs.mixed_uses_women_table),
                 "notes": rs.notes or "",
             }
             for rs in rulesets
@@ -550,6 +551,7 @@ def _get_workspace_impl(edition: CompetitionEdition) -> dict:
             "id": rs.id,
             "name": rs.name,
             "year": rs.year,
+            "mixed_uses_women_table": bool(rs.mixed_uses_women_table),
             "notes": rs.notes or "",
             "grade_scale": list(GRADE_SCALE),
             "men_mixed_table": rs.men_mixed_table_json or {},
