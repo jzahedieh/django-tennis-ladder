@@ -46,22 +46,35 @@ _FINISH_PRIORITY = {
 }
 
 
+_A_RANK = GRADE_RANK["A"]
+
+
 def normalize_historical_grade(raw_grade: str | None) -> str:
-    """Normalize Brookside grades to A..M (mapping historical A* -> A under 2026 rules) or TBC."""
+    """Normalize Brookside grades to A*..M (mapping legacy A+ -> A) or TBC."""
     if not raw_grade:
         return TBC_GRADE
     cleaned = str(raw_grade).strip().upper().replace(" ", "")
-    if cleaned in {"A*", "A+"}:
+    if cleaned == "A+":
         return "A"
     if cleaned in GRADE_RANK:
         return cleaned
     return TBC_GRADE
 
 
-def index_to_grade(idx: float) -> str:
-    """Round continuous 0..11 grade index (half-up) and clamp to A..M."""
+def grade_to_model_index(grade: str) -> float:
+    """Convert grade to calibrated model index where A*=-1.0, A=0.0, ..., M=11.0."""
+    return float(GRADE_RANK[grade] - _A_RANK)
+
+
+def index_to_grade(idx: float, *, allow_a_star: bool = False) -> str:
+    """
+    Round continuous model index (A=0..M=11, A*=-1) half-up and map to GRADE_SCALE.
+    Caps at 'A' unless allow_a_star=True so baselines/nudges never auto-award A*.
+    """
     rounded = math.floor(idx + 0.5)
-    clamped = max(0, min(len(GRADE_SCALE) - 1, rounded))
+    rank = rounded + _A_RANK
+    min_rank = 0 if allow_a_star else _A_RANK
+    clamped = max(min_rank, min(len(GRADE_SCALE) - 1, rank))
     return GRADE_SCALE[clamped]
 
 
@@ -233,9 +246,12 @@ def suggest_individual_rating(
             )
 
     if prior_grade is not None:
-        prior_idx = float(GRADE_RANK[prior_grade])
+        prior_idx = grade_to_model_index(prior_grade)
         suggested_idx = prior_idx + finish_nudge + ladder_nudge
-        suggested_grade = index_to_grade(suggested_idx)
+        allow_a_star = prior_grade == "A*"
+        suggested_grade = index_to_grade(suggested_idx, allow_a_star=allow_a_star)
+        if not allow_a_star and suggested_idx <= -0.5:
+            hints.append("Index is stronger than A — consider manual A* review")
 
         parts = [
             f"Prior {prior_grade} ({prior_brookside_year})"
@@ -356,16 +372,16 @@ def suggest_mixed_rating(
             adjustment_hints=(f"Assign {' & '.join(missing)} individual rating to derive Mixed grade",),
         )
 
-    man_idx = GRADE_RANK[mg]
-    woman_idx = GRADE_RANK[wg]
+    man_idx = int(grade_to_model_index(mg))
+    woman_idx = int(grade_to_model_index(wg))
     raw_idx = 0.65 * man_idx + 0.35 * woman_idx + 0.75
     suggested_grade = index_to_grade(raw_idx)
 
-    woman_a = wg == "A"
+    woman_a = wg in {"A*", "A"}
     hints: list[str] = []
     if woman_a:
         hints.append(
-            "Woman is Grade A — Richard historically applies a manual Mixed override (review 1–2 steps stronger)"
+            f"Woman is Grade {wg} — Richard historically applies a manual Mixed override (review 1–2 steps stronger)"
         )
 
     if "low" in {man_confidence, woman_confidence}:

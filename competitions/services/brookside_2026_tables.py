@@ -6,11 +6,12 @@ official 2026 PDFs:
   - Table 3: 9.Doubles Rating Sheet.pdf (Individual -> Combined Doubles Rating;
              NEVER used for Mixed Doubles)
 
-Grades run A (strongest) through M (weakest), skipping I (12 grades, 78 ordered
+Grades run A* (strongest) through M (weakest), skipping I (13 grades, 91 ordered
 pairs where higher <= lower).
 """
 
 GRADE_SCALE: tuple[str, ...] = (
+    "A*",
     "A",
     "B",
     "C",
@@ -36,11 +37,33 @@ def _points_entry(hs_h: int, hs_l: int, ls_h: int, ls_l: int) -> dict:
     }
 
 
+_HANDICAP_PROGRESSION: tuple[tuple[int, int, int, int], ...] = (
+    (0, 0, 0, 0),
+    (0, 15, 0, 0),
+    (0, 15, 0, 15),
+    (-15, 15, 0, 15),
+    (-15, 15, -15, 15),
+    (-15, 30, -15, 15),
+    (-15, 30, -15, 30),
+    (-30, 30, -15, 30),
+    (-30, 30, -30, 30),
+    (-40, 30, -30, 30),
+)
+_HANDICAP_NEXT_STEP: dict[tuple[int, int, int, int], tuple[int, int, int, int]] = {
+    _HANDICAP_PROGRESSION[i]: _HANDICAP_PROGRESSION[
+        min(i + 1, len(_HANDICAP_PROGRESSION) - 1)
+    ]
+    for i in range(len(_HANDICAP_PROGRESSION))
+}
+
+
 def _build_table_1_2026() -> dict[str, dict]:
     """
     Table 1: Men's (singles & doubles) & Mixed Player Rating to Points Table.
-    Stored explicitly as all 78 pairwise keys 'HIGHER:LOWER' so future years
+    Stored explicitly as all 91 pairwise keys 'HIGHER:LOWER' so future years
     can adjust individual pairs without changing lookup logic.
+    Non-A* grades (A..M) remain capped at (-30, 30, -30, 30); A* steps one
+    point further from A vs X up to (-40, 30, -30, 30).
     """
     diff_to_scores: dict[int, tuple[int, int, int, int]] = {
         0: (0, 0, 0, 0),
@@ -52,10 +75,15 @@ def _build_table_1_2026() -> dict[str, dict]:
         6: (-15, 30, -15, 30),
         7: (-30, 30, -15, 30),
     }
-    table: dict[str, dict] = {}
-    for i, higher in enumerate(GRADE_SCALE):
-        for j in range(i, len(GRADE_SCALE)):
-            lower = GRADE_SCALE[j]
+    base_grades = GRADE_SCALE[1:]  # A..M
+    table: dict[str, dict] = {"A*:A*": _points_entry(0, 0, 0, 0)}
+    for lower in base_grades:
+        diff_from_a = GRADE_RANK[lower] - GRADE_RANK["A"]
+        a_scores = diff_to_scores.get(diff_from_a, (-30, 30, -30, 30))
+        table[f"A*:{lower}"] = _points_entry(*_HANDICAP_NEXT_STEP[a_scores])
+    for i, higher in enumerate(base_grades):
+        for j in range(i, len(base_grades)):
+            lower = base_grades[j]
             diff = j - i
             scores = diff_to_scores.get(diff, (-30, 30, -30, 30))
             table[f"{higher}:{lower}"] = _points_entry(*scores)
@@ -63,6 +91,21 @@ def _build_table_1_2026() -> dict[str, dict]:
 
 
 _RAW_TABLE_2_2026: dict[str, dict[str, tuple[int, int, int, int]]] = {
+    "A*": {
+        "A*": (0, 0, 0, 0),
+        "A": (0, 15, 0, 0),
+        "B": (0, 15, 0, 15),
+        "C": (-15, 15, 0, 15),
+        "D": (-15, 15, -15, 15),
+        "E": (-15, 30, -15, 15),
+        "F": (-15, 30, -15, 15),
+        "G": (-15, 30, -15, 30),
+        "H": (-30, 30, -15, 30),
+        "J": (-30, 30, -15, 30),
+        "K": (-30, 30, -15, 30),
+        "L": (-30, 30, -30, 30),
+        "M": (-40, 30, -30, 30),
+    },
     "A": {
         "A": (0, 0, 0, 0),
         "B": (0, 15, 0, 0),
@@ -177,6 +220,10 @@ def _build_table_2_2026() -> dict[str, dict]:
 
 
 _RAW_TABLE_3_2026: dict[str, dict[str, str]] = {
+    "A*": {
+        "A*": "A*", "A": "A*", "B": "A*", "C": "A", "D": "A", "E": "B",
+        "F": "B", "G": "C", "H": "C", "J": "D", "K": "D", "L": "E", "M": "E",
+    },
     "A": {
         "A": "A", "B": "A", "C": "B", "D": "B", "E": "C", "F": "C",
         "G": "D", "H": "D", "J": "E", "K": "E", "L": "F", "M": "F",

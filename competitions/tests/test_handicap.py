@@ -27,13 +27,14 @@ class BrooksideHandicapTests(TestCase):
         call_command("seed_brookside_rulesets")
         cls.ruleset = HandicapRuleSet.objects.get(year=2026)
 
-    def test_seed_brookside_rulesets_is_idempotent_and_complete_78_pairs(self):
-        self.assertEqual(len(GRADE_SCALE), 12)
+    def test_seed_brookside_rulesets_is_idempotent_and_complete_91_pairs(self):
+        self.assertEqual(len(GRADE_SCALE), 13)
+        self.assertEqual(GRADE_SCALE[0], "A*")
         self.assertNotIn("I", GRADE_SCALE)
-        # 12 * 13 / 2 = 78 ordered pairs
-        self.assertEqual(len(self.ruleset.men_mixed_table_json), 78)
-        self.assertEqual(len(self.ruleset.women_table_json), 78)
-        self.assertEqual(len(self.ruleset.doubles_combined_table_json), 78)
+        # 13 * 14 / 2 = 91 ordered pairs
+        self.assertEqual(len(self.ruleset.men_mixed_table_json), 91)
+        self.assertEqual(len(self.ruleset.women_table_json), 91)
+        self.assertEqual(len(self.ruleset.doubles_combined_table_json), 91)
 
         # Re-running is 100% idempotent
         call_command("seed_brookside_rulesets")
@@ -369,3 +370,114 @@ class BrooksideHandicapTests(TestCase):
         self.assertFalse(res_mix_26.mixed_uses_women_table)
         self.assertEqual(res_mix_26.higher_serving, {"higher": -30, "lower": 30})
         self.assertEqual(res_mix_26.lower_serving, {"higher": -30, "lower": 30})
+
+        # Historic 2003/2004 Table 4 also has 91 entries and consistent A* rows
+        self.assertEqual(len(rs_2003.women_table_json), 91)
+        self.assertEqual(len(rs_2004.women_table_json), 91)
+        for lower in ("L", "M"):
+            r_hist = calculate_handicap(
+                ruleset=rs_2004,
+                category="women",
+                is_doubles=False,
+                side_a_grades=["A*"],
+                side_b_grades=[lower],
+            )
+            self.assertEqual(r_hist.higher_serving, {"higher": -30, "lower": 30})
+            self.assertEqual(r_hist.lower_serving, {"higher": -15, "lower": 30})
+
+    def test_a_star_tables_1_2_3_and_minus_40_cap(self):
+        # Table 1 (Men's & Mixed): A* steps 1 point harder than A vs X, capped at -40/30 vs -30/30
+        t1_expected = {
+            "A*": ((0, 0), (0, 0)),
+            "A": ((0, 15), (0, 0)),
+            "B": ((0, 15), (0, 15)),
+            "C": ((-15, 15), (0, 15)),
+            "D": ((-15, 15), (-15, 15)),
+            "E": ((-15, 30), (-15, 15)),
+            "F": ((-15, 30), (-15, 30)),
+            "G": ((-30, 30), (-15, 30)),
+            "H": ((-30, 30), (-30, 30)),
+            "J": ((-40, 30), (-30, 30)),
+            "K": ((-40, 30), (-30, 30)),
+            "L": ((-40, 30), (-30, 30)),
+            "M": ((-40, 30), (-30, 30)),
+        }
+        for opp, (hs, ls) in t1_expected.items():
+            res = calculate_handicap(
+                ruleset=self.ruleset,
+                category="men",
+                is_doubles=False,
+                side_a_grades=["A*"],
+                side_b_grades=[opp],
+            )
+            self.assertEqual(res.higher_serving, {"higher": hs[0], "lower": hs[1]}, opp)
+            self.assertEqual(res.lower_serving, {"higher": ls[0], "lower": ls[1]}, opp)
+
+        # Non-A* matchups remain capped at (-30, 30) / (-30, 30)
+        for hg, lg in (("A", "J"), ("A", "K"), ("A", "L"), ("A", "M"), ("B", "M")):
+            res = calculate_handicap(
+                ruleset=self.ruleset,
+                category="men",
+                is_doubles=False,
+                side_a_grades=[hg],
+                side_b_grades=[lg],
+            )
+            self.assertEqual(res.higher_serving, {"higher": -30, "lower": 30}, f"{hg}:{lg}")
+            self.assertEqual(res.lower_serving, {"higher": -30, "lower": 30}, f"{hg}:{lg}")
+
+        # Table 2 (Women's): includes E/F and H/J/K flat spots plus -40 cap vs M
+        t2_expected = {
+            "A*": ((0, 0), (0, 0)),
+            "A": ((0, 15), (0, 0)),
+            "E": ((-15, 30), (-15, 15)),
+            "F": ((-15, 30), (-15, 15)),
+            "G": ((-15, 30), (-15, 30)),
+            "H": ((-30, 30), (-15, 30)),
+            "J": ((-30, 30), (-15, 30)),
+            "K": ((-30, 30), (-15, 30)),
+            "L": ((-30, 30), (-30, 30)),
+            "M": ((-40, 30), (-30, 30)),
+        }
+        for opp, (hs, ls) in t2_expected.items():
+            res = calculate_handicap(
+                ruleset=self.ruleset,
+                category="women",
+                is_doubles=False,
+                side_a_grades=["A*"],
+                side_b_grades=[opp],
+            )
+            self.assertEqual(res.higher_serving, {"higher": hs[0], "lower": hs[1]}, opp)
+            self.assertEqual(res.lower_serving, {"higher": ls[0], "lower": ls[1]}, opp)
+
+        # Table 3 (Doubles Combined): A* + partner is 1 grade stronger than A + partner (capped at A*)
+        t3_expected = {
+            "A*": "A*",
+            "A": "A*",
+            "B": "A*",
+            "C": "A",
+            "D": "A",
+            "E": "B",
+            "F": "B",
+            "G": "C",
+            "H": "C",
+            "J": "D",
+            "K": "D",
+            "L": "E",
+            "M": "E",
+        }
+        for partner, expected in t3_expected.items():
+            self.assertEqual(combine_doubles_grade("A*", partner, self.ruleset), expected)
+            self.assertEqual(combine_doubles_grade(partner, "A*", self.ruleset), expected)
+
+        # Full doubles calculation: (A*, C) -> A vs (D, E) -> D -> Table 1 A:D (-15/15, 0/15)
+        dbl = calculate_handicap(
+            ruleset=self.ruleset,
+            category="men",
+            is_doubles=True,
+            side_a_grades=["A*", "C"],
+            side_b_grades=["D", "E"],
+        )
+        self.assertEqual(dbl.effective_grade_a, "A")
+        self.assertEqual(dbl.effective_grade_b, "D")
+        self.assertEqual(dbl.higher_serving, {"higher": -15, "lower": 15})
+        self.assertEqual(dbl.lower_serving, {"higher": 0, "lower": 15})

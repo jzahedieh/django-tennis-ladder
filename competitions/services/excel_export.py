@@ -431,7 +431,7 @@ def _format_handicap_columns(hc: dict | None) -> tuple[str, str, str]:
 
 def _grade_fill_colors(grade: str) -> tuple[str, str]:
     g = (grade or "").strip().upper()
-    if g in {"A", "B", "C"}:
+    if g in {"A*", "A", "B", "C"}:
         return _GRADE_BAND_COLORS[0]
     if g in {"D", "E", "F", "G"}:
         return _GRADE_BAND_COLORS[1]
@@ -1802,13 +1802,14 @@ def _build_ratings_sheet(
     ws.sheet_properties.tabColor = _NAVY
     _configure_print_setup(ws, hide_gridlines=True)
 
-    # Columns: Men (A:D), spacer E, Women (F:I), spacer J, Mixed (K:O)
+    # Columns: Men (A:D), spacer E, Women (F:I), spacer J, Mixed (K:O), summary Total (P)
     widths = {
         1: 24, 2: 8, 3: 9, 4: 22,
         5: 2.5,
         6: 24, 7: 8, 8: 9, 9: 22,
         10: 2.5,
         11: 34, 12: 9, 13: 10, 14: 9, 15: 22,
+        16: 10,
     }
     for ci, w in widths.items():
         ws.column_dimensions[get_column_letter(ci)].width = w
@@ -1816,9 +1817,9 @@ def _build_ratings_sheet(
     row = _draw_banner(
         ws,
         theme=theme,
-        max_col=15,
+        max_col=16,
         title=f"BROOKSIDE RATINGS  ·  {edition.name}",
-        subtitle="Individual Men's & Women's grades (A strongest → M weakest, omitting I) plus standalone Mixed Doubles pair grades.",
+        subtitle="Individual Men's & Women's grades (A* strongest → M weakest, omitting I) plus standalone Mixed Doubles pair grades.",
         show_back_link=True,
     )
 
@@ -1941,11 +1942,12 @@ def _build_ratings_sheet(
         for g_idx, g in enumerate(summary_grades, start=2):
             if count > 0:
                 end_r = data_start_row + count - 1
+                excel_criteria = g.replace("*", "~*")
                 _set_formula_cell(
                     ws,
                     rr,
                     g_idx,
-                    f'=COUNTIF(${grade_col_ltr}${data_start_row}:${grade_col_ltr}${end_r},"{g}")',
+                    f'=COUNTIF(${grade_col_ltr}${data_start_row}:${grade_col_ltr}${end_r},"{excel_criteria}")',
                     font=Font(name="Calibri", size=9, color=_TEXT_SECONDARY),
                     fill=_fill(bg),
                     alignment=Alignment(horizontal="center", vertical="center"),
@@ -2178,8 +2180,10 @@ def _write_symmetric_points_matrix(
     table_json: dict,
     theme: ExcelTheme,
 ) -> tuple[int, str, str, str]:
-    """Write a 12x12 symmetric matrix and return (next_row, hdr_row_range, hdr_col_range, data_range)."""
-    ws.merge_cells(start_row=start_row, start_column=1, end_row=start_row, end_column=13)
+    """Write a symmetric GRADE_SCALE matrix and return (next_row, hdr_row_range, hdr_col_range, data_range)."""
+    max_col = 1 + len(GRADE_SCALE)
+    last_col_ltr = get_column_letter(max_col)
+    ws.merge_cells(start_row=start_row, start_column=1, end_row=start_row, end_column=max_col)
     ws.row_dimensions[start_row].height = 24
     _set_text_cell(
         ws, start_row, 1, title,
@@ -2187,7 +2191,7 @@ def _write_symmetric_points_matrix(
         fill=_fill(theme.primary),
         alignment=Alignment(horizontal="left", vertical="center", indent=1),
     )
-    ws.merge_cells(start_row=start_row + 1, start_column=1, end_row=start_row + 1, end_column=13)
+    ws.merge_cells(start_row=start_row + 1, start_column=1, end_row=start_row + 1, end_column=max_col)
     ws.row_dimensions[start_row + 1].height = 18
     _set_text_cell(
         ws, start_row + 1, 1, subtitle,
@@ -2244,9 +2248,9 @@ def _write_symmetric_points_matrix(
             )
 
     data_end = data_start + len(GRADE_SCALE) - 1
-    hdr_row_range = f"$B${hdr_row}:$M${hdr_row}"
+    hdr_row_range = f"$B${hdr_row}:${last_col_ltr}${hdr_row}"
     hdr_col_range = f"$A${data_start}:$A${data_end}"
-    data_range = f"$B${data_start}:$M${data_end}"
+    data_range = f"$B${data_start}:${last_col_ltr}${data_end}"
     return data_end + 2, hdr_row_range, hdr_col_range, data_range
 
 
@@ -2259,7 +2263,9 @@ def _write_symmetric_doubles_matrix(
     table_json: dict,
     theme: ExcelTheme,
 ) -> tuple[int, str, str, str]:
-    ws.merge_cells(start_row=start_row, start_column=1, end_row=start_row, end_column=13)
+    max_col = 1 + len(GRADE_SCALE)
+    last_col_ltr = get_column_letter(max_col)
+    ws.merge_cells(start_row=start_row, start_column=1, end_row=start_row, end_column=max_col)
     ws.row_dimensions[start_row].height = 24
     _set_text_cell(
         ws, start_row, 1, title,
@@ -2267,7 +2273,7 @@ def _write_symmetric_doubles_matrix(
         fill=_fill(theme.primary),
         alignment=Alignment(horizontal="left", vertical="center", indent=1),
     )
-    ws.merge_cells(start_row=start_row + 1, start_column=1, end_row=start_row + 1, end_column=13)
+    ws.merge_cells(start_row=start_row + 1, start_column=1, end_row=start_row + 1, end_column=max_col)
     ws.row_dimensions[start_row + 1].height = 20
     _set_text_cell(
         ws, start_row + 1, 1, warning,
@@ -2327,9 +2333,9 @@ def _write_symmetric_doubles_matrix(
             )
 
     data_end = data_start + len(GRADE_SCALE) - 1
-    hdr_row_range = f"$B${hdr_row}:$M${hdr_row}"
+    hdr_row_range = f"$B${hdr_row}:${last_col_ltr}${hdr_row}"
     hdr_col_range = f"$A${data_start}:$A${data_end}"
-    data_range = f"$B${data_start}:$M${data_end}"
+    data_range = f"$B${data_start}:${last_col_ltr}${data_end}"
     return data_end + 2, hdr_row_range, hdr_col_range, data_range
 
 
@@ -2344,15 +2350,16 @@ def _build_handicap_rules_sheet(
     ws.sheet_properties.tabColor = _SLATE
     _configure_print_setup(ws, hide_gridlines=True)
 
+    matrix_cols = 1 + len(GRADE_SCALE)
     ws.column_dimensions["A"].width = 18
-    for ci in range(2, 14):
+    for ci in range(2, matrix_cols + 1):
         ws.column_dimensions[get_column_letter(ci)].width = 15
 
     ruleset_title = f"{ruleset.name} ({ruleset.year})"
     row = _draw_banner(
         ws,
         theme=theme,
-        max_col=13,
+        max_col=matrix_cols,
         title=f"BROOKSIDE HANDICAP RULES & TABLES  ·  {ruleset_title}",
         subtitle="Official Highgate CLTC handicap formula matrices with live interactive lookup calculator.",
         show_back_link=True,
@@ -2360,7 +2367,7 @@ def _build_handicap_rules_sheet(
     row += 1
 
     # Section 1: Rules & Match Format Guide
-    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=13)
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=matrix_cols)
     ws.row_dimensions[row].height = 23
     _set_text_cell(
         ws, row, 1, "1. Brookside Handicap Rules & Match Format",
@@ -2370,7 +2377,7 @@ def _build_handicap_rules_sheet(
     row += 1
 
     guide_rows = [
-        ("Grade Scale", "A (strongest) through M (weakest), omitting I (12 grades total). Historical A* grades normalize to A under 2026 rules.", False),
+        ("Grade Scale", f"A* (strongest) through M (weakest), omitting I ({len(GRADE_SCALE)} grades total). A* sits one rank above A and carries a -40 top penalty on the widest grade gaps.", False),
         ("Table Usage", "Table 1 = Men's Singles, Men's Doubles & Mixed Doubles.   Table 2 = Women's Singles & Women's Doubles.   Table 3 = Men's & Women's Doubles combined pair grade.", False),
         ("Mixed Doubles Exemption", "DO NOT apply Table 3 to Mixed Doubles. Every Mixed pair carries a standalone Mixed rating looked up directly in Table 1.", True),
         ("Match Format", "Best of 3 sets. Handicap starting scores apply at the start of EVERY game (0-0 / 15-0 / -15-15 etc.). The 3rd set is win-by-2 games.", False),
@@ -2378,17 +2385,17 @@ def _build_handicap_rules_sheet(
     ]
     for lbl, body, is_warning in guide_rows:
         ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=2)
-        ws.merge_cells(start_row=row, start_column=3, end_row=row, end_column=13)
+        ws.merge_cells(start_row=row, start_column=3, end_row=row, end_column=matrix_cols)
         ws.row_dimensions[row].height = 26
         bg = _WARN_BG if is_warning else _WHITE
         fg = _WARN_TEXT if is_warning else _TEXT_SECONDARY
         bdr_col = _WARN_BORDER if is_warning else _BORDER_SUBTLE
-        for cc in range(1, 14):
+        for cc in range(1, matrix_cols + 1):
             ws.cell(row=row, column=cc).fill = _fill(bg)
             _merge_border(
                 ws.cell(row=row, column=cc),
                 left=_side(bdr_col, "medium" if is_warning and cc == 1 else "thin") if cc in (1, 3) else None,
-                right=_side(bdr_col) if cc == 13 else None,
+                right=_side(bdr_col) if cc == matrix_cols else None,
                 top=_side(bdr_col),
                 bottom=_side(bdr_col),
             )
@@ -2413,6 +2420,7 @@ def _build_handicap_rules_sheet(
     matrices_start = calc_val_row + 2
 
     mixed_uses_women = bool(getattr(ruleset, "mixed_uses_women_table", False))
+    dim_lbl = f"{len(GRADE_SCALE)}×{len(GRADE_SCALE)}"
     t1_title = (
         "3. Table 1 — Men's (Singles & Doubles) Starting Scores"
         if mixed_uses_women
@@ -2424,9 +2432,9 @@ def _build_handicap_rules_sheet(
         else "4. Table 2 — Women's (Singles & Doubles) Starting Scores"
     )
     t2_sub = (
-        "Symmetric 12×12 matrix for Women's Singles, Women's Doubles, and Mixed Doubles matches."
+        f"Symmetric {dim_lbl} matrix for Women's Singles, Women's Doubles, and Mixed Doubles matches."
         if mixed_uses_women
-        else "Symmetric 12×12 matrix for Women's Singles and Women's Doubles matches."
+        else f"Symmetric {dim_lbl} matrix for Women's Singles and Women's Doubles matches."
     )
     t3_warn = (
         "2003–2005 historic ruleset: Mixed Doubles pairs combine converted Mixed Ranks via this table and score using Table 2."
@@ -2434,12 +2442,12 @@ def _build_handicap_rules_sheet(
         else "DO NOT USE FOR MIXED DOUBLES — Mixed pairs carry a standalone Mixed grade used directly in Table 1."
     )
 
-    # Section 3, 4, 5: Complete 12x12 Symmetric Matrices
+    # Section 3, 4, 5: Complete Symmetric Matrices
     next_r, t1_hr, t1_hc, t1_data = _write_symmetric_points_matrix(
         ws,
         start_row=matrices_start,
         title=t1_title,
-        subtitle="Symmetric 12×12 matrix: look up Side A down the left and Side B across the top (upper triangle bold; lower triangle mirrors the same matchup).",
+        subtitle=f"Symmetric {dim_lbl} matrix: look up Side A down the left and Side B across the top (upper triangle bold; lower triangle mirrors the same matchup).",
         table_json=ruleset.men_mixed_table_json or {},
         theme=theme,
     )
@@ -2461,7 +2469,7 @@ def _build_handicap_rules_sheet(
     )
 
     # Now populate Section 2: Interactive Matchup Handicap Lookup Calculator (INDEX/MATCH)
-    ws.merge_cells(start_row=calc_title_row, start_column=1, end_row=calc_title_row, end_column=13)
+    ws.merge_cells(start_row=calc_title_row, start_column=1, end_row=calc_title_row, end_column=matrix_cols)
     ws.row_dimensions[calc_title_row].height = 23
     _set_text_cell(
         ws, calc_title_row, 1, "2. Interactive Matchup Handicap Calculator (Edit Grades in Yellow Cells)",
@@ -2520,10 +2528,12 @@ def _build_handicap_rules_sheet(
         top=_side(_BORDER_LIGHT),
         bottom=_side(_BORDER_LIGHT),
     )
+    match_a = f'SUBSTITUTE(UPPER(TRIM({input_a_ref})),"*","~*")'
+    match_b = f'SUBSTITUTE(UPPER(TRIM({input_b_ref})),"*","~*")'
     formula_defs = [
-        (3, 5, f'=IFERROR(INDEX({t1_data},MATCH(UPPER(TRIM({input_a_ref})),{t1_hc},0),MATCH(UPPER(TRIM({input_b_ref})),{t1_hr},0)),"Enter A-M")'),
-        (6, 8, f'=IFERROR(INDEX({t2_data},MATCH(UPPER(TRIM({input_a_ref})),{t2_hc},0),MATCH(UPPER(TRIM({input_b_ref})),{t2_hr},0)),"Enter A-M")'),
-        (9, 11, f'=IFERROR(INDEX({t3_data},MATCH(UPPER(TRIM({input_a_ref})),{t3_hc},0),MATCH(UPPER(TRIM({input_b_ref})),{t3_hr},0)),"Enter A-M")'),
+        (3, 5, f'=IFERROR(INDEX({t1_data},MATCH({match_a},{t1_hc},0),MATCH({match_b},{t1_hr},0)),"Enter A*-M")'),
+        (6, 8, f'=IFERROR(INDEX({t2_data},MATCH({match_a},{t2_hc},0),MATCH({match_b},{t2_hr},0)),"Enter A*-M")'),
+        (9, 11, f'=IFERROR(INDEX({t3_data},MATCH({match_a},{t3_hc},0),MATCH({match_b},{t3_hr},0)),"Enter A*-M")'),
     ]
     for cs, ce, formula in formula_defs:
         _set_formula_cell(

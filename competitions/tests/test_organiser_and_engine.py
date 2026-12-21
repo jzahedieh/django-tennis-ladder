@@ -40,20 +40,57 @@ class HandicapEngineUnitTests(TestCase):
         cls.ruleset = HandicapRuleSet.objects.get(year=2026)
 
     def test_grade_scale_and_historical_a_star_normalization(self):
-        self.assertEqual(len(GRADE_SCALE), 12)
-        self.assertEqual(GRADE_RANK["A"], 0)
-        self.assertEqual(GRADE_RANK["M"], 11)
+        self.assertEqual(len(GRADE_SCALE), 13)
+        self.assertEqual(GRADE_RANK["A*"], 0)
+        self.assertEqual(GRADE_RANK["A"], 1)
+        self.assertEqual(GRADE_RANK["M"], 12)
         self.assertNotIn("I", GRADE_RANK)
 
-        self.assertEqual(normalize_historical_grade("A*"), "A")
-        self.assertEqual(normalize_historical_grade(" a * "), "A")
+        self.assertEqual(normalize_historical_grade("A*"), "A*")
+        self.assertEqual(normalize_historical_grade(" a * "), "A*")
         self.assertEqual(normalize_historical_grade("A+"), "A")
         self.assertEqual(normalize_historical_grade("I"), "TBC")
         self.assertEqual(normalize_historical_grade(""), "TBC")
         self.assertEqual(index_to_grade(-1.0), "A")
+        self.assertEqual(index_to_grade(-1.0, allow_a_star=True), "A*")
         self.assertEqual(index_to_grade(0.4), "A")
         self.assertEqual(index_to_grade(0.5), "B")
         self.assertEqual(index_to_grade(14.0), "M")
+
+        # Returning A* preserves A* (unless nudged weaker); A + champion nudge caps at A with review hint
+        s_keep_astar = suggest_individual_rating(
+            category="men",
+            team_tier=1,
+            ladder_div=1,
+            ladder_matches_recent=5,
+            prior_brookside_grade="A*",
+            prior_brookside_year=2025,
+            target_year=2026,
+        )
+        self.assertEqual(s_keep_astar.suggested_grade, "A*")
+        s_drop_astar = suggest_individual_rating(
+            category="men",
+            team_tier=1,
+            ladder_div=3,
+            ladder_matches_recent=5,
+            ladder_div_delta=2,
+            prior_brookside_grade="A*",
+            prior_brookside_year=2025,
+            target_year=2026,
+        )
+        self.assertEqual(s_drop_astar.suggested_grade, "A")
+        s_cap_a = suggest_individual_rating(
+            category="men",
+            team_tier=1,
+            ladder_div=1,
+            ladder_matches_recent=5,
+            prior_brookside_grade="A",
+            prior_brookside_year=2025,
+            target_year=2026,
+            prior_brookside_finish={"level": "main_champion", "label": "2025 Men's Singles Winner"},
+        )
+        self.assertEqual(s_cap_a.suggested_grade, "A")
+        self.assertTrue(any("A* review" in h for h in s_cap_a.adjustment_hints))
 
     def test_mens_and_womens_baseline_formulas_and_fallbacks(self):
         # Men two-signal: 0.50 * team + 0.75 * ladder_div - 0.5
@@ -152,7 +189,8 @@ class HandicapEngineUnitTests(TestCase):
         self.assertEqual(suggest_doubles_grade("D", "D", self.ruleset), "C")
         self.assertEqual(suggest_doubles_grade("F", "F", self.ruleset), "E")
         self.assertEqual(suggest_doubles_grade("L", "L", self.ruleset), "M")
-        self.assertEqual(suggest_doubles_grade("A*", "B", self.ruleset), "A")
+        self.assertEqual(suggest_doubles_grade("A*", "B", self.ruleset), "A*")
+        self.assertEqual(suggest_doubles_grade("A*", "C", self.ruleset), "A")
         self.assertEqual(suggest_doubles_grade("G", "K", None), "H")
 
         # Mixed formula: 0.65 * man_idx + 0.35 * woman_idx + 0.75
@@ -178,6 +216,17 @@ class HandicapEngineUnitTests(TestCase):
         self.assertTrue(mix_wa.woman_a_override_indicator)
         self.assertEqual(mix_wa.confidence, "medium")
         self.assertTrue(any("Woman is Grade A" in h for h in mix_wa.adjustment_hints))
+
+        # Woman = A* also sets override indicator & never auto-awards A*
+        mix_w_astar = suggest_mixed_rating(
+            man_grade="A*",
+            woman_grade="A*",
+            man_confidence="high",
+            woman_confidence="high",
+        )
+        self.assertTrue(mix_w_astar.woman_a_override_indicator)
+        self.assertEqual(mix_w_astar.suggested_grade, "A")
+        self.assertTrue(any("Woman is Grade A*" in h for h in mix_w_astar.adjustment_hints))
 
 
 class BrooksideOrganiserApiAndWorkflowTests(TestCase):
@@ -629,7 +678,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
         # Table 3: Tom(D) + Alex(D) -> C!
         self.assertEqual(self.ent_md.effective_grade, "C")
 
-        # Upsert rating with A* normalization + override reason + syncs Men's Singles, Men's Doubles, Mixed
+        # Upsert rating with A* preserved + override reason + syncs Men's Singles, Men's Doubles, Mixed
         put_tom = self.client.put(
             "/v1/competitions/organiser/brookside/2026/ratings/",
             data=json.dumps(
@@ -646,13 +695,13 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
             **org_headers,
         )
         self.assertEqual(put_tom.status_code, 200)
-        self.assertEqual(put_tom.json()["final_grade"], "A")
+        self.assertEqual(put_tom.json()["final_grade"], "A*")
         self.assertEqual(put_tom.json()["overridden_by"], "Richard Organiser")
         self.ent_ms_tom.refresh_from_db()
         self.ent_md.refresh_from_db()
-        self.assertEqual(self.ent_ms_tom.effective_grade, "A")
-        # Table 3: Tom(A) + Alex(D) -> B
-        self.assertEqual(self.ent_md.effective_grade, "B")
+        self.assertEqual(self.ent_ms_tom.effective_grade, "A*")
+        # Table 3: Tom(A*) + Alex(D) -> A
+        self.assertEqual(self.ent_md.effective_grade, "A")
 
         # Upsert Mixed rating (passing IDs in reverse order verifies canonicalization)
         put_xd = self.client.put(

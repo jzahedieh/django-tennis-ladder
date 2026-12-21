@@ -108,6 +108,7 @@ describe("competitionThemes", () => {
     assert.equal(formatHandicapPoints(0), "0");
     assert.equal(formatHandicapPoints(15), "+15");
     assert.equal(formatHandicapPoints(-30), "-30");
+    assert.equal(formatHandicapPoints(-40), "-40");
   });
 
   it("formats handicap table labels for current and 2003-2005 historic rulesets", () => {

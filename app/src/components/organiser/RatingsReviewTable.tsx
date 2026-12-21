@@ -26,6 +26,7 @@ import { colors, radii, spacing } from "../../theme/tokens";
 import { Badge, Button, Card, EmptyState } from "../ui";
 
 const DEFAULT_GRADE_SCALE = [
+  "A*",
   "A",
   "B",
   "C",
@@ -820,7 +821,7 @@ export function RatingsReviewTable({
                     filterWomanA && styles.chipFilterTextActive,
                   ]}
                 >
-                  Woman=A
+                  Woman=A/A*
                 </Text>
               </Pressable>
             )}
@@ -1293,7 +1294,7 @@ export function RatingsReviewTable({
                             <span>{renderMixedPartnerLabel(woman)}</span>
                             {row.woman_a_override_indicator ? (
                               <span
-                                title="Woman is Grade A — check manual Mixed override (typically 1–2 steps stronger)"
+                                title="Woman is Grade A / A* — check manual Mixed override (typically 1–2 steps stronger)"
                                 style={miniTagStyle("#FEE2E2", "#991B1B")}
                               >
                                 A!

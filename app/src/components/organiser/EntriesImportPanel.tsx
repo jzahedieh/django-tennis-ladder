@@ -67,6 +67,7 @@ const EVENTS = [
 
 const GRADES = [
   "TBC",
+  "A*",
   "A",
   "B",
   "C",

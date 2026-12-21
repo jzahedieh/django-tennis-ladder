@@ -456,15 +456,21 @@ def run_import(
                     rs_qs = rs_qs.filter(name=ed_meta.handicap_ruleset_name)
                 ruleset = rs_qs.first()
                 if (
-                    ruleset is None
-                    and not ed_meta.handicap_ruleset_name
+                    not ed_meta.handicap_ruleset_name
                 ):
                     tables = (
                         get_brookside_2026_tables()
                         if ed_meta.handicap_ruleset_year == BROOKSIDE_2026_YEAR
                         else get_built_in_brookside_tables(ed_meta.handicap_ruleset_year)
                     )
-                    if tables is not None:
+                    needs_refresh = tables is not None and (
+                        ruleset is None
+                        or (
+                            ruleset.name == tables["name"]
+                            and "A*:A*" not in (ruleset.doubles_combined_table_json or {})
+                        )
+                    )
+                    if needs_refresh and tables is not None:
                         ruleset, _ = HandicapRuleSet.objects.update_or_create(
                             name=tables["name"],
                             year=tables["year"],
@@ -530,7 +536,7 @@ def run_import(
 
             # 1. Upsert EditionRatings (optional)
             for rating_in in edition_payload.ratings:
-                grade = rating_in.grade.strip().upper()
+                grade = rating_in.grade.strip().upper().replace(" ", "")
                 if grade not in EditionRating.Grade.values:
                     warnings.append(
                         f"Invalid rating grade {rating_in.grade!r} for {rating_in.members}; defaulting to TBC."

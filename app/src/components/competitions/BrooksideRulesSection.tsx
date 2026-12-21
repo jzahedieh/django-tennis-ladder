@@ -222,7 +222,7 @@ export function BrooksideRulesSection({
     () =>
       ruleset?.grade_scale && ruleset.grade_scale.length > 0
         ? ruleset.grade_scale
-        : ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M"],
+        : ["A*", "A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M"],
     [ruleset?.grade_scale]
   );
 
@@ -504,7 +504,7 @@ export function BrooksideRulesSection({
             <TextInput
               value={ratingsSearch}
               onChangeText={setRatingsSearch}
-              placeholder="Filter player or grade (e.g. C)..."
+              placeholder="Filter player or grade (e.g. A*, C)..."
               placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
               autoCorrect={false}

@@ -1165,6 +1165,14 @@ def sync_draw_entrant_grades_for_edition(
         if ent.effective_grade != new_grade:
             ent.effective_grade = new_grade
             ent.save(update_fields=["effective_grade"])
+            TournamentMatch.objects.filter(
+                draw=draw,
+                winner__isnull=True,
+                outcome_type=TournamentMatch.OutcomeType.UNPLAYED,
+                handicap_snapshot_json__isnull=False,
+            ).filter(
+                Q(entrant_a=ent) | Q(entrant_b=ent)
+            ).update(handicap_snapshot_json=None)
             updated += 1
 
     return updated

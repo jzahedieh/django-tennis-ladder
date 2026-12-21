@@ -354,6 +354,7 @@ class EditionRating(models.Model):
         MIXED = "mixed", "Mixed"
 
     class Grade(models.TextChoices):
+        A_STAR = "A*", "A*"
         A = "A", "A"
         B = "B", "B"
         C = "C", "C"

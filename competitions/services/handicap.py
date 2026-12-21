@@ -16,7 +16,7 @@ class HandicapCalculationError(ValueError):
 def normalize_grade(raw_grade: str | None) -> str:
     if raw_grade is None:
         return TBC_GRADE
-    cleaned = str(raw_grade).strip().upper()
+    cleaned = str(raw_grade).strip().upper().replace(" ", "")
     if not cleaned:
         return TBC_GRADE
     if cleaned not in VALID_GRADES:
