@@ -896,7 +896,7 @@ export function CompetitionStatsScreen({ slug }: { slug: string }) {
         <Card style={styles.compactCard}>
           <SectionHeader
             title="Handicap Performance by Grade"
-            subtitle="Completed matches by entrant grade (A strongest – M)"
+            subtitle="Completed matches by entrant grade (A* strongest – M)"
             right={
               data.handicap_upsets_total > 0 ? (
                 <Badge

@@ -24,6 +24,7 @@ import { colors, radii, spacing } from "../../theme/tokens";
 import { Badge, Card, EmptyState } from "../ui";
 
 const DEFAULT_GRADE_SCALE = [
+  "A*",
   "A",
   "B",
   "C",
@@ -388,7 +389,7 @@ export function HandicapPreviewPanel({
                         onPress={() => stepGrade(side, idx, -1)}
                         style={styles.stepBtn}
                       >
-                        <Text style={styles.stepBtnText}>Stronger (↑A)</Text>
+                        <Text style={styles.stepBtnText}>Stronger (↑A*)</Text>
                       </Pressable>
                       <View
                         style={[

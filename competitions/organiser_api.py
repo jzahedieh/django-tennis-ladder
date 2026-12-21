@@ -176,7 +176,7 @@ def _validate_grade_input(raw_grade: str | None) -> str:
     cleaned = str(raw_grade or "").strip().upper().replace(" ", "")
     if not cleaned:
         return TBC_GRADE
-    if cleaned in {"A*", "A+"}:
+    if cleaned == "A+":
         return "A"
     if cleaned not in VALID_GRADES:
         raise HttpError(

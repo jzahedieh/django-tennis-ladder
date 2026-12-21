@@ -22,8 +22,10 @@ BROOKSIDE_2003_YEAR = 2003
 BROOKSIDE_2004_NAME = "Brookside Handicap"
 BROOKSIDE_2004_YEAR = 2004
 
-# Exact 10 cells where 2003–2005 Table 4 (Ladies & Mixed) differs from 2026 Table 2.
+# Exact cells where 2003–2005 Table 4 (Ladies & Mixed) differs from 2026 Table 2.
 _TABLE_4_HISTORIC_OVERRIDES: dict[str, tuple[int, int, int, int]] = {
+    "A*:L": (-30, 30, -15, 30),
+    "A*:M": (-30, 30, -15, 30),
     "A:L": (-15, 30, -15, 30),
     "A:M": (-15, 30, -15, 30),
     "B:M": (-15, 30, -15, 30),

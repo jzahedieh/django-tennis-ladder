@@ -49,7 +49,7 @@ When sign-ups close on ClubSolution:
 
 The **Ratings** tab works like three side-by-side spreadsheets—**Men**, **Women**, and **Mixed**—with **auto-saving**:
 
-- Change any **M/W**, **Team** (`T1`–`T6` or `Soc`), or **Final** grade dropdown (`A` through `M`), and it saves immediately and updates every Singles and Doubles draw that player is in.
+- Change any **M/W**, **Team** (`T1`–`T6` or `Soc`), or **Final** grade dropdown (`A*` through `M`), and it saves immediately and updates every Singles and Doubles draw that player is in.
 - Type into **Note / Override Reason** and press **Enter** (or click away) to save coach word-of-mouth notes or explain why you moved someone from the recommended grade.
 - **Hover tooltips:**
   - Hover **Ladder** to see their latest Singles Ladder division, recent match count, win rate, and division change since last year.
@@ -60,7 +60,7 @@ The **Ratings** tab works like three side-by-side spreadsheets—**Men**, **Wome
   - Click **Fill TBC from Rec** at the top right of a sheet to fill all remaining blank/`TBC` rows on that sheet in one click (you can still adjust any row manually afterwards).
 - **Filters:** Use the search box or **`TBC`**, **`New/Low`**, and **`Team ?`** pills to focus on newcomers, missing ladies’ club teams (which strongly drive Women’s ratings), or blank grades.
 - **Doubles teams (`Men's Doubles`, `Women's Doubles`):** You do not rate same-sex doubles pairs separately—their combined pair grade is automatically looked up from **Table 3** using the two players’ individual **Final** grades.
-- **Mixed Doubles (`Mixed` tab):** Once you pair Mixed partners (step 5 below), the **Mixed** sheet lists every pair with a suggested rating (`0.65 × Man + 0.35 × Woman + 0.75`, plus a warning flag when the woman is grade `A`). Set or tweak the pair’s **Final** grade directly there.
+- **Mixed Doubles (`Mixed` tab):** Once you pair Mixed partners (step 5 below), the **Mixed** sheet lists every pair with a suggested rating (`0.65 × Man + 0.35 × Woman + 0.75`, plus a warning flag when the woman is grade `A` or `A*`). Set or tweak the pair’s **Final** grade directly there.
 
 ---
 

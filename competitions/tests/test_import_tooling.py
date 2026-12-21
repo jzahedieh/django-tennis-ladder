@@ -522,3 +522,70 @@ class ImportToolingAndAdminApiTests(TestCase):
         self.assertFalse(any("not found" in w for w in res_hist.warnings))
         rs_2004 = HandicapRuleSet.objects.get(year=2004)
         self.assertTrue(rs_2004.mixed_uses_women_table)
+
+    def test_run_import_refreshes_stale_ruleset_and_hydrates_a_star(self):
+        Competitor.objects.create(first_name="Player", last_name="Alpha", gender="men")
+        Competitor.objects.create(first_name="Player", last_name="Beta", gender="men")
+        rs = HandicapRuleSet.objects.get(year=2026)
+        stale_t1 = {k: v for k, v in rs.men_mixed_table_json.items() if not k.startswith("A*:")}
+        stale_t2 = {k: v for k, v in rs.women_table_json.items() if not k.startswith("A*:")}
+        stale_t3 = {k: v for k, v in rs.doubles_combined_table_json.items() if not k.startswith("A*:")}
+        self.assertEqual(len(stale_t3), 78)
+        rs.men_mixed_table_json = stale_t1
+        rs.women_table_json = stale_t2
+        rs.doubles_combined_table_json = stale_t3
+        rs.save(update_fields=["men_mixed_table_json", "women_table_json", "doubles_combined_table_json"])
+
+        payload = {
+            "competition": {
+                "slug": "brookside-handicap",
+                "name": "Brookside Handicap",
+                "competition_type": "handicap",
+            },
+            "edition": {
+                "year": 2022,
+                "name": "Brookside Handicap 2022",
+                "status": "completed",
+                "is_public": True,
+                "handicap_ruleset_year": 2026,
+            },
+            "ratings": [
+                {"category": "men", "grade": "A*", "members": ["Player Alpha"]},
+                {"category": "men", "grade": "C", "members": ["Player Beta"]},
+            ],
+            "draws": [
+                {
+                    "slug": "mens-singles",
+                    "name": "Men's Singles",
+                    "gender_category": "men",
+                    "is_doubles": False,
+                    "entrants": [{"key": "s1", "members": ["Player Alpha"]}],
+                    "rounds": [],
+                    "matches": [],
+                },
+                {
+                    "slug": "mens-doubles",
+                    "name": "Men's Doubles",
+                    "gender_category": "men",
+                    "is_doubles": True,
+                    "entrants": [{"key": "d1", "members": ["Player Alpha", "Player Beta"]}],
+                    "rounds": [],
+                    "matches": [],
+                },
+            ],
+        }
+        canonical = CanonicalJSONProvider().load(payload)
+        res = run_import(canonical, provider_name="json", source_ref="test-astar", dry_run=False)
+        self.assertEqual(res.warnings, [])
+        rs.refresh_from_db()
+        self.assertEqual(len(rs.men_mixed_table_json), 91)
+        self.assertEqual(len(rs.women_table_json), 91)
+        self.assertEqual(len(rs.doubles_combined_table_json), 91)
+        self.assertEqual(
+            DrawEntrant.objects.get(draw__edition__year=2022, draw__slug="mens-singles", source_key="s1").effective_grade,
+            "A*",
+        )
+        self.assertEqual(
+            DrawEntrant.objects.get(draw__edition__year=2022, draw__slug="mens-doubles", source_key="d1").effective_grade,
+            "A",
+        )

@@ -203,7 +203,8 @@ class CompetitionsApiAndAdminTests(TestCase):
         self.assertEqual(len(rat_data["men"]), 2)
         self.assertEqual(len(rat_data["women"]), 1)
         self.assertEqual(len(rat_data["mixed"]), 2)
-        self.assertEqual(len(rat_data["handicap_ruleset"]["men_mixed_table"]), 78)
+        self.assertEqual(rat_data["handicap_ruleset"]["grade_scale"][0], "A*")
+        self.assertEqual(len(rat_data["handicap_ruleset"]["men_mixed_table"]), 91)
 
         # 5. Handicap calc by explicit grades
         hc_grades = self.client.get(
@@ -229,6 +230,17 @@ class CompetitionsApiAndAdminTests(TestCase):
         self.assertEqual(hc_c_data["effective_grade_b"], "E")
         self.assertEqual(hc_c_data["higher_serving"], {"higher": -15, "lower": 15})
         self.assertEqual(hc_c_data["side_a_labels"], ["Jonathan Z.", "Elena V."])
+
+        # 6b. A* handicap calc returning -40 / 30 and -30 / 30
+        hc_astar = self.client.get(
+            "/v1/competitions/brookside-handicap/2026/handicap-calc/"
+            "?category=men&is_doubles=false&side_a_grades=A*&side_b_grades=J"
+        )
+        self.assertEqual(hc_astar.status_code, 200)
+        hc_a_data = hc_astar.json()
+        self.assertEqual(hc_a_data["effective_grade_a"], "A*")
+        self.assertEqual(hc_a_data["higher_serving"], {"higher": -40, "lower": 30})
+        self.assertEqual(hc_a_data["lower_serving"], {"higher": -30, "lower": 30})
 
         # 7. Invalid params return 400
         self.assertEqual(

@@ -499,10 +499,11 @@ class TournamentExcelExportTests(TestCase):
         self.assertTrue(any("D srv -15/+15" in v for v in mx_vals))
         self.assertTrue(any("W/O" in v for v in mx_vals))
 
-        # Brookside Ratings has live COUNTIF / SUM formulas & safe notes
+        # Brookside Ratings has live COUNTIF (escaping A~*) / SUM formulas & safe notes
         rt = wb["Brookside Ratings"]
         rt_formulas = [str(c.value) for row in rt.iter_rows() for c in row if isinstance(c.value, str) and c.value.startswith("=")]
         self.assertTrue(any("COUNTIF(" in f for f in rt_formulas))
+        self.assertTrue(any('"A~*"' in f for f in rt_formulas))
         self.assertTrue(any("SUM(" in f for f in rt_formulas))
         bad_note_cells = [
             c for row in rt.iter_rows() for c in row
@@ -511,7 +512,7 @@ class TournamentExcelExportTests(TestCase):
         self.assertTrue(bad_note_cells)
         self.assertEqual(bad_note_cells[0].data_type, "s")
 
-        # Handicap Rules has interactive INDEX/MATCH formulas + 12x12 matrices
+        # Handicap Rules has interactive INDEX/MATCH formulas escaping * + 13x13 matrices with A* & -40
         hr = wb["Handicap Rules"]
         hr_formulas = [
             str(c.value)
@@ -520,8 +521,11 @@ class TournamentExcelExportTests(TestCase):
             if isinstance(c.value, str) and c.value.startswith("=IFERROR(INDEX(")
         ]
         self.assertEqual(len(hr_formulas), 3)
+        self.assertTrue(all('SUBSTITUTE(' in f and '"*","~*"' in f for f in hr_formulas))
         hr_vals = [str(c.value) for row in hr.iter_rows() for c in row if c.value is not None]
         self.assertTrue(any("DO NOT USE FOR MIXED DOUBLES" in v for v in hr_vals))
+        self.assertIn("A*", hr_vals)
+        self.assertTrue(any("-40/+30" in v for v in hr_vals))
 
     def test_championship_workbook_seedings_rules_and_zero_match_draws(self):
         url = "/v1/competitions/organiser/competitions/summer-club-champs/2026/export/"
