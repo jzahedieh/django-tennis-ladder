@@ -10,7 +10,6 @@ Welcome! It is **awesome** to have you here. Feel free to get in touch about any
 
 * `docker compose up -d` starts the development stack with the environment variables defined in `.env.dev`:
   * **Django web app:** [http://127.0.0.1:8000/](http://127.0.0.1:8000/)
-  * **Adminer (MySQL database UI):** [http://127.0.0.1:8001/](http://127.0.0.1:8001/) *(see `.env.dev` for login details)*
   * **MailHog (captured emails):** [http://127.0.0.1:8002/](http://127.0.0.1:8002/)
 * Run `docker compose exec web python manage.py migrate` to apply migrations and seed initial data.
 * Run `docker compose exec web python manage.py createsuperuser` to create an admin user.
