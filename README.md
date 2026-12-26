@@ -39,7 +39,6 @@ Monorepo powering the tennis ladder, knockout tournaments, API, and universal we
    docker compose up -d
    ```
    - **Django Web App:** [http://127.0.0.1:8000/](http://127.0.0.1:8000/)
-   - **Adminer (MySQL UI):** [http://127.0.0.1:8001/](http://127.0.0.1:8001/) *(see `.env.dev` for login details)*
    - **MailHog (Email testing):** [http://127.0.0.1:8002/](http://127.0.0.1:8002/)
 
 2. Run database migrations and create an admin user:
