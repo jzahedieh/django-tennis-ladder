@@ -300,18 +300,18 @@ export function BrooksideRulesSection({
     }
   }, [calcDef, ratingsQuery.data]);
 
-  const calcCompetitorIds = (
+  const calcPlayerIds = (
     entries: RatingEntryOut[]
   ): number[] | null => {
     if (calcDef.category === "mixed") {
       const first = entries[0];
-      if (!first?.competitor_a?.id || !first?.competitor_b?.id) return null;
-      return [first.competitor_a.id, first.competitor_b.id];
+      if (!first?.player_a?.id || !first?.player_b?.id) return null;
+      return [first.player_a.id, first.player_b.id];
     }
     const expected = calcDef.needsTwoPerSide ? 2 : 1;
     if (entries.length !== expected) return null;
     const ids = entries
-      .map((e) => e.competitor?.id)
+      .map((e) => e.player?.id)
       .filter((id): id is number => id !== null && id !== undefined);
     if (ids.length !== expected) return null;
     if (expected === 2 && ids[0] === ids[1]) return null;
@@ -319,11 +319,11 @@ export function BrooksideRulesSection({
   };
 
   const playerIdsA = useMemo(
-    () => (calcMode === "player" ? calcCompetitorIds(selectedEntriesA) : null),
+    () => (calcMode === "player" ? calcPlayerIds(selectedEntriesA) : null),
     [calcMode, selectedEntriesA, calcDef]
   );
   const playerIdsB = useMemo(
-    () => (calcMode === "player" ? calcCompetitorIds(selectedEntriesB) : null),
+    () => (calcMode === "player" ? calcPlayerIds(selectedEntriesB) : null),
     [calcMode, selectedEntriesB, calcDef]
   );
 
@@ -357,8 +357,8 @@ export function BrooksideRulesSection({
           ? `${gradesB[0]},${gradesB[1]}`
           : gradesB[0];
       } else if (playerIdsA && playerIdsB) {
-        query.side_a_competitors = playerIdsA.join(",");
-        query.side_b_competitors = playerIdsB.join(",");
+        query.side_a_players = playerIdsA.join(",");
+        query.side_b_players = playerIdsB.join(",");
       }
       const { data, error } = await apiClient.GET(
         "/v1/competitions/{slug}/{year}/handicap-calc/",
@@ -534,8 +534,8 @@ export function BrooksideRulesSection({
             <View style={styles.rankingsList}>
               {filteredRankings.map((entry, idx) => {
                 const isTbc = entry.grade === "TBC";
-                const singleCompKey =
-                  entry.competitor?.slug || entry.competitor?.id || null;
+                const singlePlayerKey =
+                  entry.player?.slug || entry.player?.id || null;
 
                 return (
                   <View
@@ -548,40 +548,40 @@ export function BrooksideRulesSection({
                   >
                     {entry.category === "mixed" ? (
                       <View style={styles.mixedNamesWrap}>
-                        {entry.competitor_a ? (
+                        {entry.player_a ? (
                           <Pressable
                             onPress={() =>
                               router.push(
-                                `/competitor/${entry.competitor_a!.slug || entry.competitor_a!.id}` as never
+                                `/player/${entry.player_a!.slug || entry.player_a!.id}?tab=competitions` as never
                               )
                             }
                           >
                             <Text style={styles.ratingNameLink}>
-                              {entry.competitor_a.display_name}
+                              {entry.player_a.display_name}
                             </Text>
                           </Pressable>
                         ) : null}
-                        {entry.competitor_a && entry.competitor_b ? (
+                        {entry.player_a && entry.player_b ? (
                           <Text style={styles.ampText}> &amp; </Text>
                         ) : null}
-                        {entry.competitor_b ? (
+                        {entry.player_b ? (
                           <Pressable
                             onPress={() =>
                               router.push(
-                                `/competitor/${entry.competitor_b!.slug || entry.competitor_b!.id}` as never
+                                `/player/${entry.player_b!.slug || entry.player_b!.id}?tab=competitions` as never
                               )
                             }
                           >
                             <Text style={styles.ratingNameLink}>
-                              {entry.competitor_b.display_name}
+                              {entry.player_b.display_name}
                             </Text>
                           </Pressable>
                         ) : null}
                       </View>
-                    ) : singleCompKey !== null ? (
+                    ) : singlePlayerKey !== null ? (
                       <Pressable
                         onPress={() =>
-                          router.push(`/competitor/${singleCompKey}` as never)
+                          router.push(`/player/${singlePlayerKey}?tab=competitions` as never)
                         }
                         style={{ flex: 1 }}
                       >

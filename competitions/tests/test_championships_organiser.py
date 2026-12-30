@@ -9,7 +9,6 @@ from api.auth import create_access_token
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
@@ -18,6 +17,7 @@ from competitions.models import (
     Round,
     TournamentMatch,
 )
+from ladder.models import Player
 from competitions.permissions import (
     BROOKSIDE_ORGANISER_GROUP,
     CHAMPIONSHIP_ORGANISER_GROUP,
@@ -106,16 +106,16 @@ class ChampionshipsOrganiserAndSeedingTests(TestCase):
             },
         )
 
-        cls.comp_a = Competitor.objects.create(
+        cls.comp_a = Player.objects.create(
             first_name="Alice", last_name="Smith", gender="women"
         )
-        cls.comp_b = Competitor.objects.create(
+        cls.comp_b = Player.objects.create(
             first_name="Bob", last_name="Jones", gender="men"
         )
-        cls.comp_c = Competitor.objects.create(
+        cls.comp_c = Player.objects.create(
             first_name="Carol", last_name="White", gender="women"
         )
-        cls.comp_d = Competitor.objects.create(
+        cls.comp_d = Player.objects.create(
             first_name="Dave", last_name="Green", gender="men"
         )
 
@@ -133,11 +133,11 @@ class ChampionshipsOrganiserAndSeedingTests(TestCase):
         )
         e1 = DrawEntrant.objects.create(draw=draw, raw_label="Alice Smith")
         DrawEntrantMember.objects.create(
-            entrant=e1, competitor=self.comp_a, slot=1, raw_name="Alice Smith"
+            entrant=e1, player=self.comp_a, slot=1, raw_name="Alice Smith"
         )
         e2 = DrawEntrant.objects.create(draw=draw, raw_label="Bob Jones")
         DrawEntrantMember.objects.create(
-            entrant=e2, competitor=self.comp_b, slot=1, raw_name="Bob Jones"
+            entrant=e2, player=self.comp_b, slot=1, raw_name="Bob Jones"
         )
         rnd = Round.objects.create(draw=draw, round_number=1, name="Final")
         match = TournamentMatch.objects.create(
@@ -396,8 +396,7 @@ class ChampionshipsOrganiserAndSeedingTests(TestCase):
                     "event_key": r["event_key"],
                     "members": [
                         {
-                            "competitor_id": m["competitor_id"],
-                            "ladder_player_id": m["ladder_player_id"],
+                            "player_id": m["player_id"],
                             "raw_name": m["raw_name"],
                             "gender": "",
                         }
@@ -432,8 +431,8 @@ class ChampionshipsOrganiserAndSeedingTests(TestCase):
         )
 
         # Manual entry of a 3rd chosen doubles pair also creates 0 ratings & empty effective_grade
-        comp_e = Competitor.objects.create(first_name="Evan", last_name="Young", gender="men")
-        comp_f = Competitor.objects.create(first_name="Fay", last_name="King", gender="women")
+        comp_e = Player.objects.create(first_name="Evan", last_name="Young", gender="men")
+        comp_f = Player.objects.create(first_name="Fay", last_name="King", gender="women")
         manual_resp = self.client.post(
             "/v1/competitions/organiser/competitions/championships/2026/entries/",
             data=json.dumps(
@@ -441,7 +440,7 @@ class ChampionshipsOrganiserAndSeedingTests(TestCase):
                     "category": "mixed",
                     "is_doubles": True,
                     "add_to_draw": True,
-                    "competitor_ids": [comp_e.id, comp_f.id],
+                    "player_ids": [comp_e.id, comp_f.id],
                     "grade": "B",
                 }
             ),
@@ -473,7 +472,7 @@ class ChampionshipsOrganiserAndSeedingTests(TestCase):
         )
         entrants = []
         for idx in range(1, count + 1):
-            comp = Competitor.objects.create(
+            comp = Player.objects.create(
                 first_name=f"Player{idx}", last_name=f"Seed{idx if idx <= seed_count else 0}"
             )
             ent = DrawEntrant.objects.create(
@@ -483,7 +482,7 @@ class ChampionshipsOrganiserAndSeedingTests(TestCase):
             )
             DrawEntrantMember.objects.create(
                 entrant=ent,
-                competitor=comp,
+                player=comp,
                 slot=1,
                 raw_name=comp.full_display_name,
             )

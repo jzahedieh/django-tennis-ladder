@@ -14,14 +14,13 @@ from competitions.importers.scores import parse_tennis_score
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
-    CompetitorAlias,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
     EditionRating,
     HandicapRuleSet,
     ImportRun,
+    PlayerAlias,
     Round,
     TournamentMatch,
     UnresolvedIdentity,
@@ -44,7 +43,7 @@ from competitions.services.notifications import (
     notify_draws_published,
     notify_tournament_match_decided,
 )
-from ladder.models import Player as LadderPlayer
+from ladder.models import Player
 
 
 @dataclass
@@ -62,17 +61,18 @@ class ImportPipelineResult:
 def _provider_to_alias_source(provider_name: str) -> str:
     p = (provider_name or "").strip().lower()
     if p in {"gsheets", "google_sheets", "sheets"}:
-        return CompetitorAlias.Source.GSHEETS
+        return PlayerAlias.Source.GSHEETS
     if p in {"json", "canonical_json"}:
-        return CompetitorAlias.Source.JSON
+        return PlayerAlias.Source.JSON
     if p in {"lta", "lta_tournament_software"}:
-        return CompetitorAlias.Source.LTA
-    return CompetitorAlias.Source.MANUAL
+        return PlayerAlias.Source.LTA
+    return PlayerAlias.Source.MANUAL
 
 
 class _IdentityResolver:
     """
-    Deterministic 5-step identity resolver. NEVER auto-merges fuzzy matches.
+    Deterministic 3-step identity resolver over the unified Player table.
+    NEVER auto-merges fuzzy matches.
     """
 
     def __init__(self, import_run: ImportRun, alias_source: str):
@@ -81,53 +81,36 @@ class _IdentityResolver:
         self.stats = {
             "resolved_by_external_id": 0,
             "resolved_by_alias": 0,
-            "resolved_by_competitor": 0,
-            "auto_linked_from_ladder": 0,
+            "resolved_by_player": 0,
             "unresolved_identities": 0,
         }
         self.unresolved_records: list[dict] = []
         self._unresolved_seen: set[str] = set()
-        self._resolved_cache: dict[tuple[str, str | None], Competitor | None] = {}
+        self._resolved_cache: dict[tuple[str, str | None], Player | None] = {}
 
-        # Snapshot existing entities once for fast lookup & candidate suggestion
-        self._competitors: list[Competitor] = list(Competitor.objects.all())
-        self._competitors_by_id: dict[int, Competitor] = {
-            c.id: c for c in self._competitors
-        }
-        self._competitors_by_norm: dict[str, list[Competitor]] = {}
-        self._competitors_by_ladder_id: dict[int, Competitor] = {}
-        for c in self._competitors:
-            norm = c.normalized_full_name
+        self._players: list[Player] = list(Player.objects.all())
+        self._players_by_norm: dict[str, list[Player]] = {}
+        for p in self._players:
+            norm = p.normalized_full_name
             if norm:
-                self._competitors_by_norm.setdefault(norm, []).append(c)
-            if c.ladder_player_id is not None:
-                self._competitors_by_ladder_id[c.ladder_player_id] = c
+                self._players_by_norm.setdefault(norm, []).append(p)
 
-        self._aliases_by_ext: dict[str, list[Competitor]] = {}
-        self._aliases_by_norm: dict[str, list[Competitor]] = {}
-        for alias in CompetitorAlias.objects.select_related("competitor"):
+        self._aliases_by_ext: dict[str, list[Player]] = {}
+        self._aliases_by_norm: dict[str, list[Player]] = {}
+        for alias in PlayerAlias.objects.select_related("player"):
             if alias.external_id:
                 self._aliases_by_ext.setdefault(alias.external_id.strip(), []).append(
-                    alias.competitor
+                    alias.player
                 )
             if alias.normalized_name:
                 self._aliases_by_norm.setdefault(alias.normalized_name, []).append(
-                    alias.competitor
+                    alias.player
                 )
 
-        self._ladder_players: list[LadderPlayer] = list(
-            LadderPlayer.objects.filter(is_anonymized=False)
-        )
-        self._ladder_by_norm: dict[str, list[LadderPlayer]] = {}
-        for lp in self._ladder_players:
-            norm = normalize_name(f"{lp.first_name} {lp.last_name}".strip())
-            if norm:
-                self._ladder_by_norm.setdefault(norm, []).append(lp)
-
-    def _dedupe_competitors(self, items: list[Competitor]) -> list[Competitor]:
-        seen: dict[int, Competitor] = {}
-        for c in items:
-            seen[c.id] = c
+    def _dedupe_players(self, items: list[Player]) -> list[Player]:
+        seen: dict[int, Player] = {}
+        for p in items:
+            seen[p.id] = p
         return list(seen.values())
 
     def _suggest_candidates(self, raw_name: str, norm_name: str) -> list[dict]:
@@ -137,16 +120,15 @@ class _IdentityResolver:
 
         scored: list[tuple[float, dict]] = []
 
-        # Score existing Competitors
-        for comp in self._competitors:
-            if comp.is_anonymized:
+        for player in self._players:
+            if player.is_anonymized:
                 continue
-            cand_norm = comp.normalized_full_name
+            cand_norm = player.normalized_full_name
             if not cand_norm:
                 continue
             ratio = SequenceMatcher(None, norm_name, cand_norm).ratio()
-            c_first = normalize_name(comp.first_name)
-            c_last = normalize_name(comp.last_name)
+            c_first = normalize_name(player.first_name)
+            c_last = normalize_name(player.last_name)
             reasons = []
             score = ratio
 
@@ -167,46 +149,9 @@ class _IdentityResolver:
                     (
                         min(round(score, 3), 1.0),
                         {
-                            "kind": "competitor",
-                            "competitor_id": comp.id,
-                            "ladder_player_id": comp.ladder_player_id,
-                            "name": f"{comp.first_name} {comp.last_name}".strip(),
-                            "score": min(round(score, 3), 1.0),
-                            "reasons": reasons or ["fuzzy_name"],
-                        },
-                    )
-                )
-
-        # Also score unlinked Ladder Players
-        for lp in self._ladder_players:
-            if lp.id in self._competitors_by_ladder_id:
-                continue
-            full = f"{lp.first_name} {lp.last_name}".strip()
-            cand_norm = normalize_name(full)
-            if not cand_norm:
-                continue
-            ratio = SequenceMatcher(None, norm_name, cand_norm).ratio()
-            l_first = normalize_name(lp.first_name)
-            l_last = normalize_name(lp.last_name)
-            reasons = []
-            score = ratio
-
-            if last_q_norm and l_last and last_q_norm == l_last:
-                score += 0.25
-                reasons.append("exact_surname")
-            if first_q_norm and l_first and are_nicknames(first_q_norm, l_first):
-                score += 0.25
-                reasons.append("nickname_match")
-
-            if score >= 0.55 or reasons:
-                scored.append(
-                    (
-                        min(round(score, 3), 1.0),
-                        {
-                            "kind": "ladder_player",
-                            "competitor_id": None,
-                            "ladder_player_id": lp.id,
-                            "name": full,
+                            "kind": "player",
+                            "player_id": player.id,
+                            "name": f"{player.first_name} {player.last_name}".strip(),
                             "score": min(round(score, 3), 1.0),
                             "reasons": reasons or ["fuzzy_name"],
                         },
@@ -218,7 +163,7 @@ class _IdentityResolver:
 
     def resolve(
         self, raw_name: str, external_id: str | None = None
-    ) -> Competitor | None:
+    ) -> Player | None:
         cleaned = clean_display_name(raw_name)
         norm = normalize_name(cleaned)
         ext = external_id.strip() if external_id else None
@@ -229,61 +174,29 @@ class _IdentityResolver:
         if cache_key in self._resolved_cache:
             return self._resolved_cache[cache_key]
 
-        # 1. Exact CompetitorAlias.external_id
+        # 1. Exact PlayerAlias.external_id
         if ext:
-            ext_matches = self._dedupe_competitors(self._aliases_by_ext.get(ext, []))
+            ext_matches = self._dedupe_players(self._aliases_by_ext.get(ext, []))
             if len(ext_matches) == 1:
                 self.stats["resolved_by_external_id"] += 1
                 self._resolved_cache[cache_key] = ext_matches[0]
                 return ext_matches[0]
 
-        # 2. Exact normalized CompetitorAlias.normalized_name
-        alias_matches = self._dedupe_competitors(self._aliases_by_norm.get(norm, []))
+        # 2. Exact normalized PlayerAlias.normalized_name
+        alias_matches = self._dedupe_players(self._aliases_by_norm.get(norm, []))
         if len(alias_matches) == 1:
             self.stats["resolved_by_alias"] += 1
             self._resolved_cache[cache_key] = alias_matches[0]
             return alias_matches[0]
 
-        # 3. Exact normalized Competitor full name (only if unambiguous)
-        comp_matches = self._dedupe_competitors(self._competitors_by_norm.get(norm, []))
-        if len(comp_matches) == 1:
-            self.stats["resolved_by_competitor"] += 1
-            self._resolved_cache[cache_key] = comp_matches[0]
-            return comp_matches[0]
+        # 3. Exact normalized Player full name (only if unambiguous)
+        player_matches = self._dedupe_players(self._players_by_norm.get(norm, []))
+        if len(player_matches) == 1:
+            self.stats["resolved_by_player"] += 1
+            self._resolved_cache[cache_key] = player_matches[0]
+            return player_matches[0]
 
-        # 4. Exact unambiguous match against existing ladder.Player
-        ladder_matches = self._ladder_by_norm.get(norm, [])
-        if len(ladder_matches) == 1 and len(comp_matches) == 0 and len(alias_matches) == 0:
-            lp = ladder_matches[0]
-            comp = self._competitors_by_ladder_id.get(lp.id)
-            if comp is None:
-                comp = Competitor.objects.create(
-                    first_name=clean_display_name(lp.first_name),
-                    last_name=clean_display_name(lp.last_name),
-                    ladder_player=lp,
-                    user=lp.user,
-                )
-                self._competitors.append(comp)
-                self._competitors_by_id[comp.id] = comp
-                self._competitors_by_norm.setdefault(comp.normalized_full_name, []).append(
-                    comp
-                )
-                self._competitors_by_ladder_id[lp.id] = comp
-
-            CompetitorAlias.objects.get_or_create(
-                competitor=comp,
-                normalized_name=norm,
-                source=self.alias_source,
-                defaults={"raw_name": cleaned, "external_id": ext},
-            )
-            self._aliases_by_norm.setdefault(norm, []).append(comp)
-            if ext:
-                self._aliases_by_ext.setdefault(ext, []).append(comp)
-            self.stats["auto_linked_from_ladder"] += 1
-            self._resolved_cache[cache_key] = comp
-            return comp
-
-        # 5. Unresolved -> stage in UnresolvedIdentity with top fuzzy suggestions
+        # Unresolved -> stage in UnresolvedIdentity with top fuzzy suggestions
         if norm not in self._unresolved_seen:
             self._unresolved_seen.add(norm)
             candidates = self._suggest_candidates(cleaned, norm)
@@ -314,11 +227,11 @@ def _build_edition_rating_lookup(
     mixed_grades: dict[tuple[int, int], str] = {}
     for r in EditionRating.objects.filter(edition=edition):
         if r.category == EditionRating.Category.MIXED:
-            if r.competitor_a_id and r.competitor_b_id:
-                low_id, high_id = sorted((r.competitor_a_id, r.competitor_b_id))
+            if r.player_a_id and r.player_b_id:
+                low_id, high_id = sorted((r.player_a_id, r.player_b_id))
                 mixed_grades[(low_id, high_id)] = r.grade
-        elif r.competitor_id:
-            single_grades[(r.category, r.competitor_id)] = r.grade
+        elif r.player_id:
+            single_grades[(r.category, r.player_id)] = r.grade
     return single_grades, mixed_grades
 
 
@@ -352,9 +265,9 @@ def _hydrate_draw_entrant_grades(
             continue
 
         comp_ids = [
-            m.competitor_id
+            m.player_id
             for m in entrant.members.order_by("slot")
-            if m.competitor_id is not None
+            if m.player_id is not None
         ]
 
         if draw.gender_category == Draw.GenderCategory.MIXED:
@@ -570,7 +483,7 @@ def run_import(
                         continue
                     if comp_a.id == comp_b.id:
                         warnings.append(
-                            f"Mixed rating skipped: duplicate competitor for {rating_in.members!r}."
+                            f"Mixed rating skipped: duplicate player for {rating_in.members!r}."
                         )
                         stats["ratings_skipped_unresolved"] += 1
                         continue
@@ -580,8 +493,8 @@ def run_import(
                     EditionRating.objects.update_or_create(
                         edition=edition,
                         category=EditionRating.Category.MIXED,
-                        competitor_a=low_c,
-                        competitor_b=high_c,
+                        player_a=low_c,
+                        player_b=high_c,
                         defaults={"grade": grade, "notes": rating_in.notes},
                     )
                     stats["ratings_upserted"] += 1
@@ -601,7 +514,7 @@ def run_import(
                     EditionRating.objects.update_or_create(
                         edition=edition,
                         category=rating_in.category,
-                        competitor=comp,
+                        player=comp,
                         defaults={"grade": grade, "notes": rating_in.notes},
                     )
                     stats["ratings_upserted"] += 1
@@ -701,7 +614,7 @@ def run_import(
                                 entrant=entrant,
                                 slot=slot_idx,
                                 defaults={
-                                    "competitor": comp,
+                                    "player": comp,
                                     "raw_name": raw_member[:150],
                                 },
                             )

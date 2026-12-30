@@ -11,25 +11,22 @@ from api.auth import create_access_token
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
-    CompetitorAlias,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
     EditionRating,
     HandicapRuleSet,
     ImportRun,
+    PlayerAlias,
     Round,
     TournamentMatch,
     UnresolvedIdentity,
 )
 from competitions.services.identity_admin import (
-    anonymize_competitors,
-    link_competitor_to_ladder_player,
     resolve_unresolved_create_new,
     resolve_unresolved_to_existing,
 )
-from ladder.models import Player as LadderPlayer
+from ladder.models import Player
 
 
 class CompetitionsApiAndAdminTests(TestCase):
@@ -49,26 +46,16 @@ class CompetitionsApiAndAdminTests(TestCase):
             password="AdminPassword123!",
         )
 
-        cls.lp_jon = LadderPlayer.objects.create(
+        cls.jon = Player.objects.create(
             first_name="Jonathan", last_name="Zahedieh", user=cls.user
         )
-        cls.lp_unlinked = LadderPlayer.objects.create(
-            first_name="Gavin", last_name="Kiggundu"
-        )
-
-        cls.jon = Competitor.objects.create(
-            first_name="Jonathan",
-            last_name="Zahedieh",
-            ladder_player=cls.lp_jon,
-            user=cls.user,
-        )
-        cls.elena = Competitor.objects.create(
+        cls.elena = Player.objects.create(
             first_name="Elena", last_name="Valarche"
         )
-        cls.gavin = Competitor.objects.create(
+        cls.gavin = Player.objects.create(
             first_name="Gavin", last_name="Kiggundu"
         )
-        cls.kylie = Competitor.objects.create(
+        cls.kylie = Player.objects.create(
             first_name="Kylie", last_name="Agbim"
         )
 
@@ -89,27 +76,27 @@ class CompetitionsApiAndAdminTests(TestCase):
         )
 
         EditionRating.objects.create(
-            edition=cls.edition, category="men", grade="C", competitor=cls.jon
+            edition=cls.edition, category="men", grade="C", player=cls.jon
         )
         EditionRating.objects.create(
-            edition=cls.edition, category="men", grade="A", competitor=cls.gavin
+            edition=cls.edition, category="men", grade="A", player=cls.gavin
         )
         EditionRating.objects.create(
-            edition=cls.edition, category="women", grade="D", competitor=cls.elena
+            edition=cls.edition, category="women", grade="D", player=cls.elena
         )
         EditionRating.objects.create(
             edition=cls.edition,
             category="mixed",
             grade="B",
-            competitor_a=cls.jon,
-            competitor_b=cls.elena,
+            player_a=cls.jon,
+            player_b=cls.elena,
         )
         EditionRating.objects.create(
             edition=cls.edition,
             category="mixed",
             grade="E",
-            competitor_a=cls.gavin,
-            competitor_b=cls.kylie,
+            player_a=cls.gavin,
+            player_b=cls.kylie,
         )
 
         cls.draw = Draw.objects.create(
@@ -125,16 +112,16 @@ class CompetitionsApiAndAdminTests(TestCase):
             draw=cls.draw, source_key="e1", seed=1, effective_grade="B",
             raw_label="Jonathan Zahedieh & Elena Valarche",
         )
-        DrawEntrantMember.objects.create(entrant=cls.ent1, competitor=cls.jon, slot=1, raw_name="Jonathan Zahedieh")
-        DrawEntrantMember.objects.create(entrant=cls.ent1, competitor=cls.elena, slot=2, raw_name="Elena Valarche")
+        DrawEntrantMember.objects.create(entrant=cls.ent1, player=cls.jon, slot=1, raw_name="Jonathan Zahedieh")
+        DrawEntrantMember.objects.create(entrant=cls.ent1, player=cls.elena, slot=2, raw_name="Elena Valarche")
         cls.ent1.recompute_pair_key(save=True)
 
         cls.ent2 = DrawEntrant.objects.create(
             draw=cls.draw, source_key="e2", seed=2, effective_grade="E",
             raw_label="Gavin Kiggundu & Kylie Agbim",
         )
-        DrawEntrantMember.objects.create(entrant=cls.ent2, competitor=cls.gavin, slot=1, raw_name="Gavin Kiggundu")
-        DrawEntrantMember.objects.create(entrant=cls.ent2, competitor=cls.kylie, slot=2, raw_name="Kylie Agbim")
+        DrawEntrantMember.objects.create(entrant=cls.ent2, player=cls.gavin, slot=1, raw_name="Gavin Kiggundu")
+        DrawEntrantMember.objects.create(entrant=cls.ent2, player=cls.kylie, slot=2, raw_name="Kylie Agbim")
         cls.ent2.recompute_pair_key(save=True)
 
         cls.draw.champion_entrant = cls.ent1
@@ -217,12 +204,12 @@ class CompetitionsApiAndAdminTests(TestCase):
         self.assertEqual(hc_data["effective_grade_b"], "H")
         self.assertEqual(hc_data["higher_serving"], {"higher": -30, "lower": 30})
 
-        # 6. Handicap calc by competitor IDs (Mixed)
+        # 6. Handicap calc by player IDs (Mixed)
         hc_comps = self.client.get(
             f"/v1/competitions/brookside-handicap/2026/handicap-calc/"
             f"?category=mixed&is_doubles=true"
-            f"&side_a_competitors={self.jon.id},{self.elena.id}"
-            f"&side_b_competitors={self.gavin.id},{self.kylie.id}"
+            f"&side_a_players={self.jon.id},{self.elena.id}"
+            f"&side_b_players={self.gavin.id},{self.kylie.id}"
         )
         self.assertEqual(hc_comps.status_code, 200)
         hc_c_data = hc_comps.json()
@@ -250,14 +237,14 @@ class CompetitionsApiAndAdminTests(TestCase):
             400,
         )
 
-    def test_competitor_profile_and_by_ladder_player_endpoints(self):
+    def test_player_competition_profile_endpoint(self):
         headers = self._auth_header()
         prof_resp = self.client.get(
-            f"/v1/competitions/competitors/{self.jon.slug}/", **headers
+            f"/v1/players/{self.jon.slug}/competitions/", **headers
         )
         self.assertEqual(prof_resp.status_code, 200)
         prof = prof_resp.json()
-        self.assertEqual(prof["competitor"]["display_name"], "Jonathan Zahedieh")
+        self.assertEqual(prof["player"]["display_name"], "Jonathan Zahedieh")
         self.assertEqual(prof["stats"]["wins"], 1)
         self.assertEqual(prof["stats"]["titles"], 1)
         self.assertEqual(prof["stats"]["finals"], 1)
@@ -268,21 +255,7 @@ class CompetitionsApiAndAdminTests(TestCase):
         )
         self.assertEqual(len(prof["ratings_history"]), 2)
 
-        by_lp = self.client.get(
-            f"/v1/competitions/by-ladder-player/{self.lp_jon.id}/", **headers
-        )
-        self.assertEqual(by_lp.status_code, 200)
-        self.assertEqual(by_lp.json()["competitor"]["id"], self.jon.id)
-
-        # Unlinked ladder player -> 404
-        self.assertEqual(
-            self.client.get(
-                f"/v1/competitions/by-ladder-player/{self.lp_unlinked.id}/"
-            ).status_code,
-            404,
-        )
-
-    def test_export_openapi_includes_competitions_paths(self):
+    def test_export_openapi_includes_unified_player_and_competitions_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             out_file = Path(tmp) / "openapi.json"
             call_command("export_openapi", output=str(out_file))
@@ -294,9 +267,13 @@ class CompetitionsApiAndAdminTests(TestCase):
             self.assertIn("/v1/competitions/{slug}/{year}/draws/{draw_slug}/", paths)
             self.assertIn("/v1/competitions/{slug}/{year}/ratings/", paths)
             self.assertIn("/v1/competitions/{slug}/{year}/handicap-calc/", paths)
-            self.assertIn("/v1/competitions/competitors/search/", paths)
-            self.assertIn("/v1/competitions/competitors/{competitor_id}/", paths)
-            self.assertIn("/v1/competitions/by-ladder-player/{player_id}/", paths)
+            self.assertIn("/v1/players/search/", paths)
+            self.assertIn("/v1/players/{player_id}/competitions/", paths)
+            self.assertIn("/v1/competitions/admin/players/", paths)
+            self.assertIn("/v1/competitions/admin/players/merge/", paths)
+            self.assertNotIn("/v1/competitions/competitors/search/", paths)
+            self.assertNotIn("/v1/competitions/competitors/{competitor_id}/", paths)
+            self.assertNotIn("/v1/competitions/by-ladder-player/{player_id}/", paths)
 
     def test_admin_identity_resolution_backfill_and_anonymize_actions(self):
         run = ImportRun.objects.create(
@@ -312,45 +289,45 @@ class CompetitionsApiAndAdminTests(TestCase):
             draw=self.draw, source_key="e3", raw_label="Jonathan Zahedieh & Gav Kiggundu"
         )
         DrawEntrantMember.objects.create(
-            entrant=ent_unlinked, competitor=self.jon, slot=1, raw_name="Jonathan Zahedieh"
+            entrant=ent_unlinked, player=self.jon, slot=1, raw_name="Jonathan Zahedieh"
         )
         m_unlinked = DrawEntrantMember.objects.create(
-            entrant=ent_unlinked, competitor=None, slot=2, raw_name="Gav Kiggundu"
+            entrant=ent_unlinked, player=None, slot=2, raw_name="Gav Kiggundu"
         )
         unres = UnresolvedIdentity.objects.create(
             import_run=run,
             raw_name="Gav Kiggundu",
             normalized_name="gav kiggundu",
             suggested_candidates_json=[
-                {"competitor_id": self.gavin.id, "name": "Gavin Kiggundu", "score": 0.9}
+                {"player_id": self.gavin.id, "name": "Gavin Kiggundu", "score": 0.9}
             ],
         )
 
-        # 1. Resolve by linking to existing Competitor -> creates alias + backfills member + pair_key
+        # 1. Resolve by linking to existing Player -> creates alias + backfills member + pair_key
         res = resolve_unresolved_to_existing(unres, self.gavin)
         self.assertEqual(res["backfilled_members"], 1)
         unres.refresh_from_db()
         m_unlinked.refresh_from_db()
         ent_unlinked.refresh_from_db()
         self.assertEqual(unres.status, UnresolvedIdentity.Status.LINKED)
-        self.assertEqual(unres.resolved_competitor_id, self.gavin.id)
-        self.assertEqual(m_unlinked.competitor_id, self.gavin.id)
+        self.assertEqual(unres.resolved_player_id, self.gavin.id)
+        self.assertEqual(m_unlinked.player_id, self.gavin.id)
         self.assertEqual(
             ent_unlinked.pair_key,
             ",".join(str(i) for i in sorted([self.jon.id, self.gavin.id])),
         )
         self.assertTrue(
-            CompetitorAlias.objects.filter(
-                competitor=self.gavin, normalized_name="gav kiggundu"
+            PlayerAlias.objects.filter(
+                player=self.gavin, normalized_name="gav kiggundu"
             ).exists()
         )
 
-        # 2. Resolve by creating new Competitor -> creates Competitor + alias + backfills
+        # 2. Resolve by creating new Player -> creates Player + alias + backfills
         ent_new = DrawEntrant.objects.create(
             draw=self.draw, source_key="e4", raw_label="Brand Newplayer"
         )
         m_new = DrawEntrantMember.objects.create(
-            entrant=ent_new, competitor=None, slot=1, raw_name="Brand Newplayer"
+            entrant=ent_new, player=None, slot=1, raw_name="Brand Newplayer"
         )
         unres2 = UnresolvedIdentity.objects.create(
             import_run=run,
@@ -360,17 +337,14 @@ class CompetitionsApiAndAdminTests(TestCase):
         res_new = resolve_unresolved_create_new(unres2)
         self.assertEqual(res_new["backfilled_members"], 1)
         m_new.refresh_from_db()
-        self.assertEqual(m_new.competitor_id, res_new["competitor"].id)
+        self.assertEqual(m_new.player_id, res_new["player"].id)
 
-        # 3. Link Competitor to ladder.Player & Anonymize
-        link_competitor_to_ladder_player(self.gavin, self.lp_unlinked)
-        self.gavin.refresh_from_db()
-        self.assertEqual(self.gavin.ladder_player_id, self.lp_unlinked.id)
-
-        updated = anonymize_competitors(Competitor.objects.filter(pk=self.kylie.pk))
-        self.assertEqual(updated, 1)
+        # 3. Anonymize Player
+        self.kylie.is_anonymized = True
+        self.kylie.save(update_fields=["is_anonymized"])
         self.kylie.refresh_from_db()
         self.assertTrue(self.kylie.is_anonymized)
+        self.assertEqual(self.kylie.slug, f"former-member-{self.kylie.pk}")
 
         # 4. Smoke-test Django Admin views as superuser
         self.client.force_login(self.superuser)
@@ -378,12 +352,13 @@ class CompetitionsApiAndAdminTests(TestCase):
             "admin:competitions_competition_changelist",
             "admin:competitions_competitionedition_changelist",
             "admin:competitions_handicapruleset_changelist",
-            "admin:competitions_competitor_changelist",
+            "admin:competitions_playeralias_changelist",
             "admin:competitions_unresolvedidentity_changelist",
             "admin:competitions_importrun_changelist",
             "admin:competitions_draw_changelist",
             "admin:competitions_drawentrant_changelist",
             "admin:competitions_tournamentmatch_changelist",
+            "admin:ladder_player_changelist",
         ]:
             r = self.client.get(reverse(url_name))
             self.assertEqual(r.status_code, 200, url_name)
@@ -406,34 +381,34 @@ class CompetitionsApiAndAdminTests(TestCase):
         inter_resp = self.client.post(
             changelist_url,
             {
-                "action": "link_to_existing_competitor",
+                "action": "link_to_existing_player",
                 "_selected_action": [str(unres_post.pk)],
             },
         )
         self.assertEqual(inter_resp.status_code, 200)
-        self.assertContains(inter_resp, "Link Unresolved Identities to Existing Competitor")
+        self.assertContains(inter_resp, "Link Unresolved Identities to Existing Player")
         # Step B: submit intermediate form
         apply_resp = self.client.post(
             changelist_url,
             {
-                "action": "link_to_existing_competitor",
+                "action": "link_to_existing_player",
                 "_selected_action": [str(unres_post.pk)],
                 "apply": "1",
-                "competitor": str(self.jon.pk),
+                "player": str(self.jon.pk),
             },
             follow=True,
         )
         self.assertEqual(apply_resp.status_code, 200)
         unres_post.refresh_from_db()
         self.assertEqual(unres_post.status, UnresolvedIdentity.Status.LINKED)
-        self.assertEqual(unres_post.resolved_competitor_id, self.jon.pk)
+        self.assertEqual(unres_post.resolved_player_id, self.jon.pk)
 
-        # Admin POST anonymize action on Competitor
-        comp_cl = reverse("admin:competitions_competitor_changelist")
+        # Admin POST anonymize action on Player
+        player_cl = reverse("admin:ladder_player_changelist")
         anon_resp = self.client.post(
-            comp_cl,
+            player_cl,
             {
-                "action": "anonymize_selected_competitors",
+                "action": "anonymize_selected_players",
                 "_selected_action": [str(self.elena.pk)],
             },
             follow=True,
@@ -457,7 +432,7 @@ class CompetitionsApiAndAdminTests(TestCase):
             status=CompetitionEdition.Status.COMPLETED,
             is_public=True,
         )
-        c_player = Competitor.objects.create(first_name="Order", last_name="Tester")
+        c_player = Player.objects.create(first_name="Order", last_name="Tester")
 
         specs = [
             ("mixed-doubles", "Mixed Doubles", Draw.GenderCategory.MIXED, True),
@@ -482,7 +457,7 @@ class CompetitionsApiAndAdminTests(TestCase):
                 draw=main, source_key=f"{slug}-e1", raw_label="Order Tester"
             )
             DrawEntrantMember.objects.create(
-                entrant=ent, competitor=c_player, slot=1, raw_name="Order Tester"
+                entrant=ent, player=c_player, slot=1, raw_name="Order Tester"
             )
             main.champion_entrant = ent
             main.save(update_fields=["champion_entrant"])
@@ -521,7 +496,7 @@ class CompetitionsApiAndAdminTests(TestCase):
         )
 
         prof_res = self.client.get(
-            f"/v1/competitions/competitors/{c_player.slug}/",
+            f"/v1/players/{c_player.slug}/competitions/",
             **self._auth_header(),
         )
         self.assertEqual(prof_res.status_code, 200)
@@ -530,29 +505,29 @@ class CompetitionsApiAndAdminTests(TestCase):
             expected_main,
         )
 
-    def test_competitor_slug_generation_and_lookup(self):
+    def test_player_slug_generation_and_lookup(self):
         self.assertEqual(self.jon.slug, "jonathan-z")
 
-        c1 = Competitor.objects.create(first_name="Alice", last_name="Vance")
+        c1 = Player.objects.create(first_name="Alice", last_name="Vance")
         self.assertEqual(c1.slug, "alice-v")
 
         # Collision appends -<id>
-        c2 = Competitor.objects.create(first_name="Alice", last_name="Vaughan")
+        c2 = Player.objects.create(first_name="Alice", last_name="Vaughan")
         self.assertEqual(c2.slug, f"alice-v-{c2.id}")
 
-        # Anonymized competitor uses former-member-<id>
-        c3 = Competitor.objects.create(
+        # Anonymized player uses former-member-<id>
+        c3 = Player.objects.create(
             first_name="Hidden", last_name="Person", is_anonymized=True
         )
         self.assertEqual(c3.slug, f"former-member-{c3.id}")
 
         # Profile endpoint resolves both slug and legacy numeric id
-        by_slug = self.client.get(f"/v1/competitions/competitors/{c1.slug}/")
+        by_slug = self.client.get(f"/v1/players/{c1.slug}/competitions/")
         self.assertEqual(by_slug.status_code, 200)
-        self.assertEqual(by_slug.json()["competitor"]["id"], c1.id)
-        self.assertEqual(by_slug.json()["competitor"]["slug"], "alice-v")
+        self.assertEqual(by_slug.json()["player"]["id"], c1.id)
+        self.assertEqual(by_slug.json()["player"]["slug"], "alice-v")
 
-        by_slug_collision = self.client.get(f"/v1/competitions/competitors/{c2.slug}/")
+        by_slug_collision = self.client.get(f"/v1/players/{c2.slug}/competitions/")
         self.assertEqual(by_slug_collision.status_code, 200)
-        self.assertEqual(by_slug_collision.json()["competitor"]["id"], c2.id)
-        self.assertEqual(by_slug_collision.json()["competitor"]["slug"], c2.slug)
+        self.assertEqual(by_slug_collision.json()["player"]["id"], c2.id)
+        self.assertEqual(by_slug_collision.json()["player"]["slug"], c2.slug)

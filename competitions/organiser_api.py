@@ -13,7 +13,6 @@ from competitions.importers.scores import parse_tennis_score
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
@@ -29,16 +28,13 @@ from competitions.permissions import (
     require_competition_organiser,
 )
 from competitions.privacy import (
-    format_competitor_name,
     format_entrant_label,
+    format_player_name,
 )
 from competitions.schemas import (
     OrganiserBulkApplyIn,
     OrganiserBulkApplyOut,
     OrganiserCompetitionsListOut,
-    OrganiserCompetitorCreateIn,
-    OrganiserCompetitorOut,
-    OrganiserCompetitorUpdateIn,
     OrganiserCsvCommitIn,
     OrganiserCsvCommitOut,
     OrganiserCsvPreviewIn,
@@ -65,6 +61,9 @@ from competitions.schemas import (
     OrganiserPairDrawOut,
     OrganiserPeopleSearchOut,
     OrganiserPlatePreviewOut,
+    OrganiserPlayerCreateIn,
+    OrganiserPlayerOut,
+    OrganiserPlayerUpdateIn,
     OrganiserRandomPairIn,
     OrganiserRatingUpsertIn,
     OrganiserRatingUpsertOut,
@@ -79,7 +78,7 @@ from competitions.services.brookside_2026_tables import (
     VALID_GRADES,
 )
 from competitions.services.draw_builder import (
-    _load_draw_competitor_context,
+    _load_draw_player_context,
     generate_knockout_bracket,
     pair_draw_entrants_manually,
     pair_draw_entrants_randomly,
@@ -91,7 +90,7 @@ from competitions.services.entries import (
     commit_csv_entries,
     preview_csv_entries,
     propagate_match_winner,
-    resolve_or_create_competitor,
+    resolve_or_create_player,
     search_organiser_people,
     sync_draw_entrant_grades_for_edition,
     withdraw_or_delete_entrant,
@@ -104,10 +103,11 @@ from competitions.services.finals_schedule import (
     save_organiser_finals_schedule,
 )
 from competitions.services.handicap_engine import (
-    _resolve_genders_for_competitors,
+    _resolve_genders_for_players,
     build_edition_organiser_workspace,
-    is_tbc_competitor,
+    is_tbc_player,
 )
+from ladder.models import Player
 from competitions.services.notifications import (
     capture_match_notification_context,
     notify_draws_published,
@@ -314,8 +314,8 @@ def _list_editions_for_competition(comp: Competition) -> dict:
             .filter(
                 Q(effective_grade="")
                 | Q(effective_grade="TBC")
-                | Q(members__competitor__isnull=True)
-                | Q(members__competitor__first_name__iexact="TBC")
+                | Q(members__player__isnull=True)
+                | Q(members__player__first_name__iexact="TBC")
                 | Q(raw_label__icontains="TBC")
             )
             .values("draw__edition_id")
@@ -331,8 +331,8 @@ def _list_editions_for_competition(comp: Competition) -> dict:
             )
             .exclude(feeder_match__isnull=False, members__isnull=True)
             .filter(
-                Q(members__competitor__isnull=True)
-                | Q(members__competitor__first_name__iexact="TBC")
+                Q(members__player__isnull=True)
+                | Q(members__player__first_name__iexact="TBC")
                 | Q(raw_label__icontains="TBC")
             )
             .values("draw__edition_id")
@@ -586,20 +586,20 @@ def _upsert_rating_impl(
 
     with transaction.atomic():
         if cat == EditionRating.Category.MIXED:
-            if body.competitor_a_id is None or body.competitor_b_id is None:
+            if body.player_a_id is None or body.player_b_id is None:
                 raise HttpError(
-                    400, "Mixed rating requires competitor_a_id and competitor_b_id."
+                    400, "Mixed rating requires player_a_id and player_b_id."
                 )
-            if body.competitor_a_id == body.competitor_b_id:
-                raise HttpError(400, "Mixed rating requires two distinct competitors.")
-            ca = get_object_or_404(Competitor, pk=body.competitor_a_id)
-            cb = get_object_or_404(Competitor, pk=body.competitor_b_id)
-            low_c, high_c = (ca, cb) if ca.id < cb.id else (cb, ca)
+            if body.player_a_id == body.player_b_id:
+                raise HttpError(400, "Mixed rating requires two distinct players.")
+            pa = get_object_or_404(Player, pk=body.player_a_id)
+            pb = get_object_or_404(Player, pk=body.player_b_id)
+            low_p, high_p = (pa, pb) if pa.id < pb.id else (pb, pa)
             rating_obj, _ = EditionRating.objects.update_or_create(
                 edition=edition,
                 category=EditionRating.Category.MIXED,
-                competitor_a=low_c,
-                competitor_b=high_c,
+                player_a=low_p,
+                player_b=high_p,
                 defaults={
                     "grade": final_grade,
                     "suggested_grade": suggested_grade,
@@ -611,19 +611,19 @@ def _upsert_rating_impl(
             )
             updated_entrants = (
                 sync_draw_entrant_grades_for_edition(
-                    edition, mixed_pair=(low_c.id, high_c.id)
+                    edition, mixed_pair=(low_p.id, high_p.id)
                 )
                 if body.sync_draw_entrants
                 else 0
             )
         else:
-            if body.competitor_id is None:
-                raise HttpError(400, f"{cat.title()} rating requires competitor_id.")
-            comp = get_object_or_404(Competitor, pk=body.competitor_id)
+            if body.player_id is None:
+                raise HttpError(400, f"{cat.title()} rating requires player_id.")
+            player = get_object_or_404(Player, pk=body.player_id)
             rating_obj, _ = EditionRating.objects.update_or_create(
                 edition=edition,
                 category=cat,
-                competitor=comp,
+                player=player,
                 defaults={
                     "grade": final_grade,
                     "suggested_grade": suggested_grade,
@@ -634,7 +634,7 @@ def _upsert_rating_impl(
                 },
             )
             updated_entrants = (
-                sync_draw_entrant_grades_for_edition(edition, competitor_ids={comp.id})
+                sync_draw_entrant_grades_for_edition(edition, player_ids={player.id})
                 if body.sync_draw_entrants
                 else 0
             )
@@ -687,14 +687,14 @@ def _bulk_apply_ratings_impl(
                 continue
 
             if row["category"] == EditionRating.Category.MIXED:
-                ca_id = row["competitor_a"]["id"]
-                cb_id = row["competitor_b"]["id"]
-                low_id, high_id = sorted((ca_id, cb_id))
+                pa_id = row["player_a"]["id"]
+                pb_id = row["player_b"]["id"]
+                low_id, high_id = sorted((pa_id, pb_id))
                 EditionRating.objects.update_or_create(
                     edition=edition,
                     category=EditionRating.Category.MIXED,
-                    competitor_a_id=low_id,
-                    competitor_b_id=high_id,
+                    player_a_id=low_id,
+                    player_b_id=high_id,
                     defaults={
                         "grade": sugg_grade,
                         "suggested_grade": sugg_grade,
@@ -703,11 +703,11 @@ def _bulk_apply_ratings_impl(
                     },
                 )
             else:
-                comp_id = row["competitor"]["id"]
+                pid = row["player"]["id"]
                 EditionRating.objects.update_or_create(
                     edition=edition,
                     category=row["category"],
-                    competitor_id=comp_id,
+                    player_id=pid,
                     defaults={
                         "grade": sugg_grade,
                         "suggested_grade": sugg_grade,
@@ -734,8 +734,8 @@ def _delete_rating_impl(edition: CompetitionEdition, rating_id: int) -> dict:
     with transaction.atomic():
         if rating_obj.category == EditionRating.Category.MIXED:
             pair = (
-                tuple(sorted((rating_obj.competitor_a_id, rating_obj.competitor_b_id)))
-                if rating_obj.competitor_a_id and rating_obj.competitor_b_id
+                tuple(sorted((rating_obj.player_a_id, rating_obj.player_b_id)))
+                if rating_obj.player_a_id and rating_obj.player_b_id
                 else None
             )
             rating_obj.delete()
@@ -745,11 +745,11 @@ def _delete_rating_impl(edition: CompetitionEdition, rating_id: int) -> dict:
                 else 0
             )
         else:
-            cid = rating_obj.competitor_id
+            pid = rating_obj.player_id
             rating_obj.delete()
             updated_entrants = (
-                sync_draw_entrant_grades_for_edition(edition, competitor_ids={cid})
-                if cid
+                sync_draw_entrant_grades_for_edition(edition, player_ids={pid})
+                if pid
                 else 0
             )
 
@@ -770,35 +770,30 @@ def _add_manual_entry_impl(
     member_gender = cat if cat in {"men", "women"} else ""
 
     with transaction.atomic():
-        resolved_comps: list[Competitor] = []
-        for cid in body.competitor_ids:
-            comp, _ = resolve_or_create_competitor(
-                competitor_id=cid, gender=member_gender
+        resolved_comps: list[Player] = []
+        for pid in body.player_ids:
+            player, _ = resolve_or_create_player(
+                player_id=pid, gender=member_gender
             )
-            resolved_comps.append(comp)
-        for lpid in body.ladder_player_ids:
-            comp, _ = resolve_or_create_competitor(
-                ladder_player_id=lpid, gender=member_gender
-            )
-            resolved_comps.append(comp)
+            resolved_comps.append(player)
         for np in body.new_players:
             raw_name = f"{np.first_name} {np.last_name}".strip()
-            comp, _ = resolve_or_create_competitor(
+            player, _ = resolve_or_create_player(
                 raw_name=raw_name,
                 gender=np.gender or member_gender,
                 club_team_tier=np.club_team_tier,
             )
-            resolved_comps.append(comp)
+            resolved_comps.append(player)
 
         if len(resolved_comps) not in allowed_counts:
-            expect_lbl = "1 or 2 competitors" if is_doubles else "1 competitor"
+            expect_lbl = "1 or 2 players" if is_doubles else "1 player"
             raise HttpError(
                 400,
                 f"Expected {expect_lbl} for {cat} {'doubles' if is_doubles else 'singles'}, got {len(resolved_comps)}.",
             )
         if len(resolved_comps) == 2 and resolved_comps[0].id == resolved_comps[1].id:
             raise HttpError(
-                400, "Doubles pair cannot reference the same competitor twice."
+                400, "Doubles pair cannot reference the same player twice."
             )
 
         rating_obj = None
@@ -813,8 +808,8 @@ def _add_manual_entry_impl(
                     rating_obj, _ = EditionRating.objects.update_or_create(
                         edition=edition,
                         category=EditionRating.Category.MIXED,
-                        competitor_a=low_c,
-                        competitor_b=high_c,
+                        player_a=low_c,
+                        player_b=high_c,
                         defaults={
                             "grade": grade,
                             "override_reason": body.override_reason or "",
@@ -827,7 +822,7 @@ def _add_manual_entry_impl(
                     comp = resolved_comps[0]
                     g = comp.gender
                     if g not in {"men", "women"}:
-                        g = _resolve_genders_for_competitors(
+                        g = _resolve_genders_for_players(
                             {comp.id: comp},
                             list(edition.ratings.all()),
                             list(edition.draws.prefetch_related("entrants__members")),
@@ -835,12 +830,12 @@ def _add_manual_entry_impl(
                     if g in {"men", "women"}:
                         if not comp.gender:
                             comp.gender = g
-                            comp.save(update_fields=["gender", "updated_at"])
+                            comp.save(update_fields=["gender"])
                         if grade != TBC_GRADE or body.override_reason or body.notes:
                             rating_obj, _ = EditionRating.objects.update_or_create(
                                 edition=edition,
                                 category=g,
-                                competitor=comp,
+                                player=comp,
                                 defaults={
                                     "grade": grade,
                                     "override_reason": body.override_reason or "",
@@ -853,14 +848,14 @@ def _add_manual_entry_impl(
                             rating_obj, _ = EditionRating.objects.get_or_create(
                                 edition=edition,
                                 category=g,
-                                competitor=comp,
+                                player=comp,
                                 defaults={"grade": TBC_GRADE},
                             )
             elif len(resolved_comps) == 1:
                 rating_obj, _ = EditionRating.objects.update_or_create(
                     edition=edition,
                     category=cat,
-                    competitor=resolved_comps[0],
+                    player=resolved_comps[0],
                     defaults={
                         "grade": grade,
                         "override_reason": body.override_reason or "",
@@ -874,7 +869,7 @@ def _add_manual_entry_impl(
                     EditionRating.objects.get_or_create(
                         edition=edition,
                         category=cat,
-                        competitor=comp,
+                        player=comp,
                         defaults={"grade": TBC_GRADE},
                     )
 
@@ -902,7 +897,7 @@ def _add_manual_entry_impl(
             target_set = tuple(sorted(c.id for c in resolved_comps))
             for existing in draw.entrants.filter(is_bye=False).prefetch_related("members"):
                 ex_set = tuple(
-                    sorted(m.competitor_id for m in existing.members.all() if m.competitor_id)
+                    sorted(m.player_id for m in existing.members.all() if m.player_id)
                 )
                 if ex_set == target_set:
                     entrant = existing
@@ -925,7 +920,7 @@ def _add_manual_entry_impl(
                 for slot_idx, comp in enumerate(resolved_comps, start=1):
                     DrawEntrantMember.objects.create(
                         entrant=entrant,
-                        competitor=comp,
+                        player=comp,
                         slot=slot_idx,
                         raw_name=comp.full_display_name[:150],
                     )
@@ -933,7 +928,7 @@ def _add_manual_entry_impl(
 
         if uses_hc:
             sync_draw_entrant_grades_for_edition(
-                edition, competitor_ids={c.id for c in resolved_comps}
+                edition, player_ids={c.id for c in resolved_comps}
             )
             if entrant is not None:
                 entrant.refresh_from_db()
@@ -942,7 +937,7 @@ def _add_manual_entry_impl(
         "rating_id": rating_obj.id if rating_obj else None,
         "entrant_id": entrant.id if entrant else None,
         "draw_slug": draw_slug,
-        "competitor_ids": [c.id for c in resolved_comps],
+        "player_ids": [c.id for c in resolved_comps],
         "display_label": " & ".join(c.full_display_name for c in resolved_comps),
         "grade": entrant.effective_grade if entrant else grade,
     }
@@ -958,10 +953,10 @@ def _list_draw_matches_impl(edition: CompetitionEdition, draw_slug: str) -> dict
                     "feeder_match__round",
                     "feeder_eligible_entrant",
                 ).prefetch_related(
-                    "members__competitor",
-                    "feeder_match__entrant_a__members__competitor",
-                    "feeder_match__entrant_b__members__competitor",
-                    "feeder_eligible_entrant__members__competitor",
+                    "members__player",
+                    "feeder_match__entrant_a__members__player",
+                    "feeder_match__entrant_b__members__player",
+                    "feeder_eligible_entrant__members__player",
                 ),
             ),
             Prefetch(
@@ -974,14 +969,14 @@ def _list_draw_matches_impl(edition: CompetitionEdition, draw_slug: str) -> dict
                     "entrant_b__feeder_match__round",
                     "entrant_b__feeder_eligible_entrant",
                 ).prefetch_related(
-                    "entrant_a__members__competitor",
-                    "entrant_a__feeder_match__entrant_a__members__competitor",
-                    "entrant_a__feeder_match__entrant_b__members__competitor",
-                    "entrant_a__feeder_eligible_entrant__members__competitor",
-                    "entrant_b__members__competitor",
-                    "entrant_b__feeder_match__entrant_a__members__competitor",
-                    "entrant_b__feeder_match__entrant_b__members__competitor",
-                    "entrant_b__feeder_eligible_entrant__members__competitor",
+                    "entrant_a__members__player",
+                    "entrant_a__feeder_match__entrant_a__members__player",
+                    "entrant_a__feeder_match__entrant_b__members__player",
+                    "entrant_a__feeder_eligible_entrant__members__player",
+                    "entrant_b__members__player",
+                    "entrant_b__feeder_match__entrant_a__members__player",
+                    "entrant_b__feeder_match__entrant_b__members__player",
+                    "entrant_b__feeder_eligible_entrant__members__player",
                 ),
             ),
         ),
@@ -1000,7 +995,7 @@ def _list_draw_matches_impl(edition: CompetitionEdition, draw_slug: str) -> dict
     for m in matches:
         matches_per_round[m.round_id] = matches_per_round.get(m.round_id, 0) + 1
     rounds = sorted(draw.rounds.all(), key=lambda r: r.round_number)
-    genders, single_grades = _load_draw_competitor_context(draw)
+    genders, single_grades = _load_draw_player_context(draw)
     uses_hc = edition_uses_handicap(edition)
 
     return {
@@ -1277,7 +1272,7 @@ def csv_commit_endpoint(
             create_draw_if_missing=body.create_draw_if_missing,
             auto_assign_ratings=body.auto_assign_ratings,
         )
-    except (ValueError, Competitor.DoesNotExist) as exc:
+    except (ValueError, Player.DoesNotExist) as exc:
         raise HttpError(400, str(exc)) from exc
 
 
@@ -1300,7 +1295,7 @@ def competition_csv_commit_endpoint(
             create_draw_if_missing=body.create_draw_if_missing,
             auto_assign_ratings=body.auto_assign_ratings,
         )
-    except (ValueError, Competitor.DoesNotExist) as exc:
+    except (ValueError, Player.DoesNotExist) as exc:
         raise HttpError(400, str(exc)) from exc
 
 
@@ -1336,8 +1331,8 @@ def organiser_people_search(request, q: str = "", limit: int = 15):
     return {"options": search_organiser_people(q, limit=clamped)}
 
 
-@organiser_router.post("/competitors/", response={201: OrganiserCompetitorOut})
-def create_organiser_competitor(request, body: OrganiserCompetitorCreateIn):
+@organiser_router.post("/players/", response={201: OrganiserPlayerOut})
+def create_organiser_player(request, body: OrganiserPlayerCreateIn):
     require_any_competition_organiser(request)
     first = clean_display_name(body.first_name)
     last = clean_display_name(body.last_name)
@@ -1349,14 +1344,14 @@ def create_organiser_competitor(request, body: OrganiserCompetitorCreateIn):
         raise HttpError(400, "club_team_tier must be between 0 and 6.")
 
     norm = normalize_name(f"{first} {last}".strip())
-    for existing in Competitor.objects.filter(is_anonymized=False):
+    for existing in Player.objects.filter(is_anonymized=False):
         if existing.normalized_full_name == norm:
             raise HttpError(
                 409,
-                f"Competitor '{existing.full_display_name}' already exists (ID {existing.id}).",
+                f"Player '{existing.full_display_name}' already exists (ID {existing.id}).",
             )
 
-    comp = Competitor.objects.create(
+    player = Player.objects.create(
         first_name=first,
         last_name=last,
         gender=body.gender,
@@ -1364,63 +1359,61 @@ def create_organiser_competitor(request, body: OrganiserCompetitorCreateIn):
         coach_notes=body.coach_notes or "",
     )
     return 201, {
-        "id": comp.id,
-        "slug": comp.slug or str(comp.id),
-        "display_name": comp.full_display_name,
-        "first_name": comp.first_name,
-        "last_name": comp.last_name,
-        "is_anonymized": bool(comp.is_anonymized),
-        "ladder_player_id": comp.ladder_player_id,
-        "club_team_tier": comp.club_team_tier,
-        "gender": comp.gender or "",
-        "coach_notes": comp.coach_notes or "",
+        "id": player.id,
+        "slug": player.slug or str(player.id),
+        "display_name": player.full_display_name,
+        "first_name": player.first_name,
+        "last_name": player.last_name,
+        "is_anonymized": bool(player.is_anonymized),
+        "club_team_tier": player.club_team_tier,
+        "gender": player.gender or "",
+        "coach_notes": player.coach_notes or "",
     }
 
 
-@organiser_router.patch("/competitors/{competitor_id}/", response=OrganiserCompetitorOut)
-def update_organiser_competitor(
-    request, competitor_id: int, body: OrganiserCompetitorUpdateIn
+@organiser_router.patch("/players/{player_id}/", response=OrganiserPlayerOut)
+def update_organiser_player(
+    request, player_id: int, body: OrganiserPlayerUpdateIn
 ):
     require_any_competition_organiser(request)
-    comp = get_object_or_404(Competitor, pk=competitor_id)
+    player = get_object_or_404(Player, pk=player_id)
     fields = body.model_fields_set
     updated_fields: list[str] = []
 
     if body.clear_club_team_tier:
-        comp.club_team_tier = None
+        player.club_team_tier = None
         updated_fields.append("club_team_tier")
     elif "club_team_tier" in fields:
         if body.club_team_tier is not None and not (0 <= body.club_team_tier <= 6):
             raise HttpError(400, "club_team_tier must be between 0 and 6.")
-        comp.club_team_tier = body.club_team_tier
+        player.club_team_tier = body.club_team_tier
         updated_fields.append("club_team_tier")
 
     if "gender" in fields and body.gender is not None:
         if body.gender not in {"", "men", "women"}:
             raise HttpError(400, "gender must be 'men', 'women', or ''.")
-        comp.gender = body.gender
+        player.gender = body.gender
         updated_fields.append("gender")
 
     if "coach_notes" in fields and body.coach_notes is not None:
-        comp.coach_notes = body.coach_notes
+        player.coach_notes = body.coach_notes
         updated_fields.append("coach_notes")
 
     if updated_fields:
-        comp.save(update_fields=[*updated_fields, "updated_at"])
+        player.save(update_fields=updated_fields)
 
-    is_anon = bool(comp.is_anonymized)
-    anon_label = comp.anonymized_label or "Former Member"
+    is_anon = bool(player.is_anonymized)
+    anon_label = player.anonymized_label or "Former Member"
     return {
-        "id": comp.id,
-        "slug": comp.slug or str(comp.id),
-        "display_name": format_competitor_name(comp, authenticated=True),
-        "first_name": anon_label if is_anon else comp.first_name,
-        "last_name": "" if is_anon else comp.last_name,
+        "id": player.id,
+        "slug": player.slug or str(player.id),
+        "display_name": format_player_name(player, authenticated=True),
+        "first_name": anon_label if is_anon else player.first_name,
+        "last_name": "" if is_anon else player.last_name,
         "is_anonymized": is_anon,
-        "ladder_player_id": None if is_anon else comp.ladder_player_id,
-        "club_team_tier": comp.club_team_tier,
-        "gender": comp.gender or "",
-        "coach_notes": comp.coach_notes or "",
+        "club_team_tier": player.club_team_tier,
+        "gender": player.gender or "",
+        "coach_notes": player.coach_notes or "",
     }
 
 
@@ -1431,7 +1424,7 @@ def update_organiser_entrant(
     entrant = get_object_or_404(
         DrawEntrant.objects.select_related(
             "draw__edition__competition", "draw__edition__handicap_ruleset"
-        ).prefetch_related("members__competitor"),
+        ).prefetch_related("members__player"),
         pk=entrant_id,
     )
     draw = entrant.draw
@@ -1462,39 +1455,37 @@ def update_organiser_entrant(
                 if draw.gender_category in {"men", "women"}
                 else ""
             )
-            seen_comp_ids: set[int] = set()
+            seen_player_ids: set[int] = set()
             kept_slots: set[int] = set()
             labels_for_slots: list[tuple[int, str]] = []
             for slot_in in sorted(body.members, key=lambda s: s.slot):
                 if slot_in.slot not in {1, 2}:
                     raise HttpError(400, "Member slot must be 1 or 2.")
                 if (
-                    slot_in.competitor_id is not None
-                    or slot_in.ladder_player_id is not None
+                    slot_in.player_id is not None
                     or clean_display_name(slot_in.raw_name)
                 ):
-                    comp, _ = resolve_or_create_competitor(
-                        competitor_id=slot_in.competitor_id,
-                        ladder_player_id=slot_in.ladder_player_id,
+                    player, _ = resolve_or_create_player(
+                        player_id=slot_in.player_id,
                         raw_name=slot_in.raw_name,
                         gender=member_gender,
                     )
-                    if is_tbc_competitor(comp):
-                        raise HttpError(400, "Cannot assign placeholder TBC competitor.")
-                    if comp.id in seen_comp_ids:
+                    if is_tbc_player(player):
+                        raise HttpError(400, "Cannot assign placeholder TBC player.")
+                    if player.id in seen_player_ids:
                         raise HttpError(
-                            400, "Doubles entrant cannot contain the same competitor twice."
+                            400, "Doubles entrant cannot contain the same player twice."
                         )
-                    seen_comp_ids.add(comp.id)
+                    seen_player_ids.add(player.id)
                     DrawEntrantMember.objects.update_or_create(
                         entrant=entrant,
                         slot=slot_in.slot,
                         defaults={
-                            "competitor": comp,
-                            "raw_name": comp.full_display_name[:150],
+                            "player": player,
+                            "raw_name": player.full_display_name[:150],
                         },
                     )
-                    labels_for_slots.append((slot_in.slot, comp.full_display_name))
+                    labels_for_slots.append((slot_in.slot, player.full_display_name))
                     kept_slots.add(slot_in.slot)
 
             DrawEntrantMember.objects.filter(entrant=entrant).exclude(
@@ -1534,22 +1525,22 @@ def update_organiser_entrant(
             entrant.save(update_fields=["effective_grade"])
 
             if body.also_save_edition_rating:
-                comp_ids = [
-                    m.competitor_id
+                pids = [
+                    m.player_id
                     for m in entrant.members.order_by("slot")
-                    if m.competitor_id is not None
+                    if m.player_id is not None
                 ]
                 now_ts = timezone.now()
                 if (
                     draw.gender_category == Draw.GenderCategory.MIXED
-                    and len(comp_ids) == 2
+                    and len(pids) == 2
                 ):
-                    low_id, high_id = sorted(comp_ids)
+                    low_id, high_id = sorted(pids)
                     EditionRating.objects.update_or_create(
                         edition=edition,
                         category=EditionRating.Category.MIXED,
-                        competitor_a_id=low_id,
-                        competitor_b_id=high_id,
+                        player_a_id=low_id,
+                        player_b_id=high_id,
                         defaults={
                             "grade": new_grade,
                             "overridden_by": actor,
@@ -1559,12 +1550,12 @@ def update_organiser_entrant(
                 elif (
                     draw.gender_category in {"men", "women"}
                     and not draw.is_doubles
-                    and len(comp_ids) == 1
+                    and len(pids) == 1
                 ):
                     EditionRating.objects.update_or_create(
                         edition=edition,
                         category=draw.gender_category,
-                        competitor_id=comp_ids[0],
+                        player_id=pids[0],
                         defaults={
                             "grade": new_grade,
                             "overridden_by": actor,
@@ -1572,17 +1563,17 @@ def update_organiser_entrant(
                         },
                     )
         elif members_changed and uses_hc:
-            comp_ids = {
-                m.competitor_id
+            pids = {
+                m.player_id
                 for m in entrant.members.all()
-                if m.competitor_id is not None
+                if m.player_id is not None
             }
-            if comp_ids:
-                sync_draw_entrant_grades_for_edition(edition, competitor_ids=comp_ids)
+            if pids:
+                sync_draw_entrant_grades_for_edition(edition, player_ids=pids)
             entrant.refresh_from_db()
 
     entrant = (
-        DrawEntrant.objects.prefetch_related("members__competitor")
+        DrawEntrant.objects.prefetch_related("members__player")
         .get(pk=entrant.pk)
     )
     return {
@@ -1599,7 +1590,7 @@ def update_organiser_entrant(
 def delete_organiser_entrant(request, entrant_id: int):
     entrant = get_object_or_404(
         DrawEntrant.objects.select_related("draw__edition__competition").prefetch_related(
-            "members__competitor"
+            "members__player"
         ),
         pk=entrant_id,
     )
@@ -1979,14 +1970,14 @@ def update_organiser_match(request, match_id: int, body: OrganiserMatchUpdateIn)
             "entrant_b__feeder_match__round",
             "entrant_b__feeder_eligible_entrant",
         ).prefetch_related(
-            "entrant_a__members__competitor",
-            "entrant_a__feeder_match__entrant_a__members__competitor",
-            "entrant_a__feeder_match__entrant_b__members__competitor",
-            "entrant_a__feeder_eligible_entrant__members__competitor",
-            "entrant_b__members__competitor",
-            "entrant_b__feeder_match__entrant_a__members__competitor",
-            "entrant_b__feeder_match__entrant_b__members__competitor",
-            "entrant_b__feeder_eligible_entrant__members__competitor",
+            "entrant_a__members__player",
+            "entrant_a__feeder_match__entrant_a__members__player",
+            "entrant_a__feeder_match__entrant_b__members__player",
+            "entrant_a__feeder_eligible_entrant__members__player",
+            "entrant_b__members__player",
+            "entrant_b__feeder_match__entrant_a__members__player",
+            "entrant_b__feeder_match__entrant_b__members__player",
+            "entrant_b__feeder_eligible_entrant__members__player",
         ),
         pk=match_id,
     )
@@ -2103,14 +2094,14 @@ def update_organiser_match(request, match_id: int, body: OrganiserMatchUpdateIn)
             "entrant_b__feeder_eligible_entrant",
         )
         .prefetch_related(
-            "entrant_a__members__competitor",
-            "entrant_a__feeder_match__entrant_a__members__competitor",
-            "entrant_a__feeder_match__entrant_b__members__competitor",
-            "entrant_a__feeder_eligible_entrant__members__competitor",
-            "entrant_b__members__competitor",
-            "entrant_b__feeder_match__entrant_a__members__competitor",
-            "entrant_b__feeder_match__entrant_b__members__competitor",
-            "entrant_b__feeder_eligible_entrant__members__competitor",
+            "entrant_a__members__player",
+            "entrant_a__feeder_match__entrant_a__members__player",
+            "entrant_a__feeder_match__entrant_b__members__player",
+            "entrant_a__feeder_eligible_entrant__members__player",
+            "entrant_b__members__player",
+            "entrant_b__feeder_match__entrant_a__members__player",
+            "entrant_b__feeder_match__entrant_b__members__player",
+            "entrant_b__feeder_eligible_entrant__members__player",
         )
         .get(pk=match_obj.pk)
     )

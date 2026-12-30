@@ -595,6 +595,43 @@
         ]
       }
     },
+    "/v1/players/{player_id}/competitions/": {
+      "get": {
+        "operationId": "api_routers_players_player_competitions_profile",
+        "summary": "Player Competitions Profile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "schema": {
+              "title": "Player Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerCompetitionProfileOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Players"
+        ],
+        "security": [
+          {
+            "OptionalJWTAuth": []
+          }
+        ]
+      }
+    },
     "/v1/players/{player_id}/vs/{opponent_id}/": {
       "get": {
         "operationId": "api_routers_players_head_to_head",
@@ -1142,128 +1179,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CompetitionsListOut"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Competitions"
-        ],
-        "security": [
-          {
-            "OptionalJWTAuth": []
-          }
-        ]
-      }
-    },
-    "/v1/competitions/competitors/search/": {
-      "get": {
-        "operationId": "competitions_api_search_competitors_endpoint",
-        "summary": "Search Competitors Endpoint",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "schema": {
-              "default": "",
-              "title": "Q",
-              "type": "string"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "default": 10,
-              "title": "Limit",
-              "type": "integer"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CompetitorSearchOut"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Competitions"
-        ],
-        "security": [
-          {
-            "OptionalJWTAuth": []
-          }
-        ]
-      }
-    },
-    "/v1/competitions/competitors/{competitor_id}/": {
-      "get": {
-        "operationId": "competitions_api_competitor_profile",
-        "summary": "Competitor Profile",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "competitor_id",
-            "schema": {
-              "title": "Competitor Id",
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CompetitorProfileOut"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Competitions"
-        ],
-        "security": [
-          {
-            "OptionalJWTAuth": []
-          }
-        ]
-      }
-    },
-    "/v1/competitions/by-ladder-player/{player_id}/": {
-      "get": {
-        "operationId": "competitions_api_competitor_by_ladder_player",
-        "summary": "Competitor By Ladder Player",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "player_id",
-            "schema": {
-              "title": "Player Id",
-              "type": "integer"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CompetitorProfileOut"
                 }
               }
             }
@@ -2038,7 +1953,7 @@
           },
           {
             "in": "query",
-            "name": "side_a_competitors",
+            "name": "side_a_players",
             "schema": {
               "anyOf": [
                 {
@@ -2048,13 +1963,13 @@
                   "type": "null"
                 }
               ],
-              "title": "Side A Competitors"
+              "title": "Side A Players"
             },
             "required": false
           },
           {
             "in": "query",
-            "name": "side_b_competitors",
+            "name": "side_b_players",
             "schema": {
               "anyOf": [
                 {
@@ -2064,7 +1979,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Side B Competitors"
+              "title": "Side B Players"
             },
             "required": false
           }
@@ -2137,10 +2052,10 @@
         ]
       }
     },
-    "/v1/competitions/admin/competitors/": {
+    "/v1/competitions/admin/players/": {
       "get": {
-        "operationId": "competitions_admin_api_admin_list_competitors",
-        "summary": "Admin List Competitors",
+        "operationId": "competitions_admin_api_admin_list_players",
+        "summary": "Admin List Players",
         "parameters": [
           {
             "in": "query",
@@ -2164,11 +2079,33 @@
           },
           {
             "in": "query",
-            "name": "unlinked_only",
+            "name": "has_competitions",
             "schema": {
-              "default": false,
-              "title": "Unlinked Only",
-              "type": "boolean"
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Competitions"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "has_ladder",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Ladder"
             },
             "required": false
           },
@@ -2231,7 +2168,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminCompetitorsListOut"
+                  "$ref": "#/components/schemas/AdminPlayersListOut"
                 }
               }
             }
@@ -2250,10 +2187,10 @@
         ]
       }
     },
-    "/v1/competitions/admin/competitors/merge/": {
+    "/v1/competitions/admin/players/merge/": {
       "post": {
-        "operationId": "competitions_admin_api_admin_merge_competitors",
-        "summary": "Admin Merge Competitors",
+        "operationId": "competitions_admin_api_admin_merge_players",
+        "summary": "Admin Merge Players",
         "parameters": [
           {
             "in": "query",
@@ -2272,7 +2209,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminCompetitorMergeOut"
+                  "$ref": "#/components/schemas/AdminPlayerMergeOut"
                 }
               }
             }
@@ -2282,7 +2219,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminCompetitorMergeOut"
+                  "$ref": "#/components/schemas/AdminPlayerMergeOut"
                 }
               }
             }
@@ -2295,7 +2232,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdminCompetitorMergeIn"
+                "$ref": "#/components/schemas/AdminPlayerMergeIn"
               }
             }
           },
@@ -2311,10 +2248,10 @@
         ]
       }
     },
-    "/v1/competitions/admin/competitors/merge/batch/": {
+    "/v1/competitions/admin/players/merge/batch/": {
       "post": {
-        "operationId": "competitions_admin_api_admin_merge_competitors_batch",
-        "summary": "Admin Merge Competitors Batch",
+        "operationId": "competitions_admin_api_admin_merge_players_batch",
+        "summary": "Admin Merge Players Batch",
         "parameters": [
           {
             "in": "query",
@@ -2333,7 +2270,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminCompetitorMergeBatchOut"
+                  "$ref": "#/components/schemas/AdminPlayerMergeBatchOut"
                 }
               }
             }
@@ -2343,7 +2280,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminCompetitorMergeBatchOut"
+                  "$ref": "#/components/schemas/AdminPlayerMergeBatchOut"
                 }
               }
             }
@@ -2356,7 +2293,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdminCompetitorMergeBatchIn"
+                "$ref": "#/components/schemas/AdminPlayerMergeBatchIn"
               }
             }
           },
@@ -2372,16 +2309,16 @@
         ]
       }
     },
-    "/v1/competitions/admin/competitors/{competitor_id}/": {
+    "/v1/competitions/admin/players/{player_id}/": {
       "get": {
-        "operationId": "competitions_admin_api_admin_competitor_detail",
-        "summary": "Admin Competitor Detail",
+        "operationId": "competitions_admin_api_admin_player_detail",
+        "summary": "Admin Player Detail",
         "parameters": [
           {
             "in": "path",
-            "name": "competitor_id",
+            "name": "player_id",
             "schema": {
-              "title": "Competitor Id",
+              "title": "Player Id",
               "type": "integer"
             },
             "required": true
@@ -2393,7 +2330,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminCompetitorDetailOut"
+                  "$ref": "#/components/schemas/AdminPlayerDetailOut"
                 }
               }
             }
@@ -2412,261 +2349,8 @@
         ]
       },
       "patch": {
-        "operationId": "competitions_admin_api_admin_update_competitor",
-        "summary": "Admin Update Competitor",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "competitor_id",
-            "schema": {
-              "title": "Competitor Id",
-              "type": "integer"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminCompetitorDetailOut"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Competition Admin"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminCompetitorUpdateIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "ImportAPIKeyAuth": []
-          },
-          {
-            "StaffJWTAuth": []
-          }
-        ]
-      }
-    },
-    "/v1/competitions/admin/ladder-players/": {
-      "get": {
-        "operationId": "competitions_admin_api_admin_list_ladder_players",
-        "summary": "Admin List Ladder Players",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "schema": {
-              "default": "",
-              "title": "Q",
-              "type": "string"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "unlinked_only",
-            "schema": {
-              "default": false,
-              "title": "Unlinked Only",
-              "type": "boolean"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "include_anonymized",
-            "schema": {
-              "default": false,
-              "title": "Include Anonymized",
-              "type": "boolean"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "default": 500,
-              "title": "Limit",
-              "type": "integer"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "schema": {
-              "default": 0,
-              "title": "Offset",
-              "type": "integer"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminLadderPlayersListOut"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Competition Admin"
-        ],
-        "security": [
-          {
-            "ImportAPIKeyAuth": []
-          },
-          {
-            "StaffJWTAuth": []
-          }
-        ]
-      }
-    },
-    "/v1/competitions/admin/ladder-players/merge/": {
-      "post": {
-        "operationId": "competitions_admin_api_admin_merge_ladder_players",
-        "summary": "Admin Merge Ladder Players",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "dry_run",
-            "schema": {
-              "default": false,
-              "title": "Dry Run",
-              "type": "boolean"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminLadderPlayerMergeOut"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminLadderPlayerMergeOut"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Competition Admin"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminLadderPlayerMergeIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "ImportAPIKeyAuth": []
-          },
-          {
-            "StaffJWTAuth": []
-          }
-        ]
-      }
-    },
-    "/v1/competitions/admin/ladder-players/merge/batch/": {
-      "post": {
-        "operationId": "competitions_admin_api_admin_merge_ladder_players_batch",
-        "summary": "Admin Merge Ladder Players Batch",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "dry_run",
-            "schema": {
-              "default": false,
-              "title": "Dry Run",
-              "type": "boolean"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminLadderPlayerMergeBatchOut"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminLadderPlayerMergeBatchOut"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Competition Admin"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminLadderPlayerMergeBatchIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "ImportAPIKeyAuth": []
-          },
-          {
-            "StaffJWTAuth": []
-          }
-        ]
-      }
-    },
-    "/v1/competitions/admin/ladder-players/{player_id}/": {
-      "get": {
-        "operationId": "competitions_admin_api_admin_ladder_player_detail",
-        "summary": "Admin Ladder Player Detail",
+        "operationId": "competitions_admin_api_admin_update_player",
+        "summary": "Admin Update Player",
         "parameters": [
           {
             "in": "path",
@@ -2684,45 +2368,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminLadderPlayerDetailOut"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Competition Admin"
-        ],
-        "security": [
-          {
-            "ImportAPIKeyAuth": []
-          },
-          {
-            "StaffJWTAuth": []
-          }
-        ]
-      },
-      "patch": {
-        "operationId": "competitions_admin_api_admin_update_ladder_player",
-        "summary": "Admin Update Ladder Player",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "player_id",
-            "schema": {
-              "title": "Player Id",
-              "type": "integer"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminLadderPlayerDetailOut"
+                  "$ref": "#/components/schemas/AdminPlayerDetailOut"
                 }
               }
             }
@@ -2735,7 +2381,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdminLadderPlayerUpdateIn"
+                "$ref": "#/components/schemas/AdminPlayerUpdateIn"
               }
             }
           },
@@ -4000,10 +3646,10 @@
         ]
       }
     },
-    "/v1/competitions/organiser/competitors/": {
+    "/v1/competitions/organiser/players/": {
       "post": {
-        "operationId": "competitions_organiser_api_create_organiser_competitor",
-        "summary": "Create Organiser Competitor",
+        "operationId": "competitions_organiser_api_create_organiser_player",
+        "summary": "Create Organiser Player",
         "parameters": [],
         "responses": {
           "201": {
@@ -4011,7 +3657,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganiserCompetitorOut"
+                  "$ref": "#/components/schemas/OrganiserPlayerOut"
                 }
               }
             }
@@ -4024,7 +3670,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OrganiserCompetitorCreateIn"
+                "$ref": "#/components/schemas/OrganiserPlayerCreateIn"
               }
             }
           },
@@ -4037,16 +3683,16 @@
         ]
       }
     },
-    "/v1/competitions/organiser/competitors/{competitor_id}/": {
+    "/v1/competitions/organiser/players/{player_id}/": {
       "patch": {
-        "operationId": "competitions_organiser_api_update_organiser_competitor",
-        "summary": "Update Organiser Competitor",
+        "operationId": "competitions_organiser_api_update_organiser_player",
+        "summary": "Update Organiser Player",
         "parameters": [
           {
             "in": "path",
-            "name": "competitor_id",
+            "name": "player_id",
             "schema": {
-              "title": "Competitor Id",
+              "title": "Player Id",
               "type": "integer"
             },
             "required": true
@@ -4058,7 +3704,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrganiserCompetitorOut"
+                  "$ref": "#/components/schemas/OrganiserPlayerOut"
                 }
               }
             }
@@ -4071,7 +3717,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OrganiserCompetitorUpdateIn"
+                "$ref": "#/components/schemas/OrganiserPlayerUpdateIn"
               }
             }
           },
@@ -6519,8 +6165,23 @@
             "title": "Player Name",
             "type": "string"
           },
+          "is_anonymized": {
+            "default": false,
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
           "is_authenticated_view": {
             "title": "Is Authenticated View",
+            "type": "boolean"
+          },
+          "has_ladder_history": {
+            "default": false,
+            "title": "Has Ladder History",
+            "type": "boolean"
+          },
+          "has_competition_history": {
+            "default": false,
+            "title": "Has Competition History",
             "type": "boolean"
           },
           "stats": {
@@ -6773,6 +6434,395 @@
           "total_players"
         ],
         "title": "PlayerSeasonHistoryOut",
+        "type": "object"
+      },
+      "DoublesPartnershipOut": {
+        "properties": {
+          "pair_key": {
+            "title": "Pair Key",
+            "type": "string"
+          },
+          "partner": {
+            "$ref": "#/components/schemas/PlayerRefOut"
+          },
+          "draws_together": {
+            "title": "Draws Together",
+            "type": "integer"
+          },
+          "matches_played": {
+            "title": "Matches Played",
+            "type": "integer"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "titles": {
+            "title": "Titles",
+            "type": "integer"
+          },
+          "finals": {
+            "title": "Finals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pair_key",
+          "partner",
+          "draws_together",
+          "matches_played",
+          "wins",
+          "losses",
+          "titles",
+          "finals"
+        ],
+        "title": "DoublesPartnershipOut",
+        "type": "object"
+      },
+      "PlayerCompetitionHonourOut": {
+        "properties": {
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "competition_slug",
+          "competition_name",
+          "year",
+          "draw_slug",
+          "draw_name",
+          "gender_category",
+          "is_doubles",
+          "is_plate",
+          "result"
+        ],
+        "title": "PlayerCompetitionHonourOut",
+        "type": "object"
+      },
+      "PlayerCompetitionProfileOut": {
+        "properties": {
+          "player": {
+            "$ref": "#/components/schemas/PlayerRefOut"
+          },
+          "is_authenticated_view": {
+            "title": "Is Authenticated View",
+            "type": "boolean"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/PlayerCompetitionStatsOut"
+          },
+          "titles": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerCompetitionHonourOut"
+            },
+            "title": "Titles",
+            "type": "array"
+          },
+          "finals": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerCompetitionHonourOut"
+            },
+            "title": "Finals",
+            "type": "array"
+          },
+          "ratings_history": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerRatingHistoryOut"
+            },
+            "title": "Ratings History",
+            "type": "array"
+          },
+          "doubles_partnerships": {
+            "items": {
+              "$ref": "#/components/schemas/DoublesPartnershipOut"
+            },
+            "title": "Doubles Partnerships",
+            "type": "array"
+          },
+          "tournament_history": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerDrawHistoryOut"
+            },
+            "title": "Tournament History",
+            "type": "array"
+          }
+        },
+        "required": [
+          "player",
+          "is_authenticated_view",
+          "stats",
+          "titles",
+          "finals",
+          "ratings_history",
+          "doubles_partnerships",
+          "tournament_history"
+        ],
+        "title": "PlayerCompetitionProfileOut",
+        "type": "object"
+      },
+      "PlayerCompetitionStatsOut": {
+        "properties": {
+          "draws_entered": {
+            "title": "Draws Entered",
+            "type": "integer"
+          },
+          "matches_played": {
+            "title": "Matches Played",
+            "type": "integer"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "titles": {
+            "title": "Titles",
+            "type": "integer"
+          },
+          "finals": {
+            "title": "Finals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "draws_entered",
+          "matches_played",
+          "wins",
+          "losses",
+          "titles",
+          "finals"
+        ],
+        "title": "PlayerCompetitionStatsOut",
+        "type": "object"
+      },
+      "PlayerDrawHistoryOut": {
+        "properties": {
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "draw_id": {
+            "title": "Draw Id",
+            "type": "integer"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "effective_grade": {
+            "default": "",
+            "title": "Effective Grade",
+            "type": "string"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matches_played": {
+            "title": "Matches Played",
+            "type": "integer"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "best_round": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Round"
+          },
+          "is_champion": {
+            "title": "Is Champion",
+            "type": "boolean"
+          },
+          "is_runner_up": {
+            "title": "Is Runner Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "competition_slug",
+          "competition_name",
+          "year",
+          "draw_id",
+          "draw_slug",
+          "draw_name",
+          "gender_category",
+          "is_doubles",
+          "is_plate",
+          "matches_played",
+          "wins",
+          "losses",
+          "is_champion",
+          "is_runner_up"
+        ],
+        "title": "PlayerDrawHistoryOut",
+        "type": "object"
+      },
+      "PlayerRatingHistoryOut": {
+        "properties": {
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "competition_name": {
+            "title": "Competition Name",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "competition_slug",
+          "competition_name",
+          "year",
+          "category",
+          "grade"
+        ],
+        "title": "PlayerRatingHistoryOut",
+        "type": "object"
+      },
+      "PlayerRefOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "default": "",
+            "title": "Slug",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "is_anonymized"
+        ],
+        "title": "PlayerRefOut",
         "type": "object"
       },
       "H2HMatchOut": {
@@ -9279,478 +9329,6 @@
         "title": "EditionRulesConfigSchema",
         "type": "object"
       },
-      "CompetitorSearchOptionOut": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "slug": {
-            "default": "",
-            "title": "Slug",
-            "type": "string"
-          },
-          "display_name": {
-            "title": "Display Name",
-            "type": "string"
-          },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
-          },
-          "ladder_player_slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Slug"
-          }
-        },
-        "required": [
-          "id",
-          "display_name"
-        ],
-        "title": "CompetitorSearchOptionOut",
-        "type": "object"
-      },
-      "CompetitorSearchOut": {
-        "properties": {
-          "options": {
-            "items": {
-              "$ref": "#/components/schemas/CompetitorSearchOptionOut"
-            },
-            "title": "Options",
-            "type": "array"
-          }
-        },
-        "required": [
-          "options"
-        ],
-        "title": "CompetitorSearchOut",
-        "type": "object"
-      },
-      "CompetitorDrawHistoryOut": {
-        "properties": {
-          "competition_slug": {
-            "title": "Competition Slug",
-            "type": "string"
-          },
-          "competition_name": {
-            "title": "Competition Name",
-            "type": "string"
-          },
-          "year": {
-            "title": "Year",
-            "type": "integer"
-          },
-          "draw_id": {
-            "title": "Draw Id",
-            "type": "integer"
-          },
-          "draw_slug": {
-            "title": "Draw Slug",
-            "type": "string"
-          },
-          "draw_name": {
-            "title": "Draw Name",
-            "type": "string"
-          },
-          "gender_category": {
-            "title": "Gender Category",
-            "type": "string"
-          },
-          "is_doubles": {
-            "title": "Is Doubles",
-            "type": "boolean"
-          },
-          "is_plate": {
-            "title": "Is Plate",
-            "type": "boolean"
-          },
-          "effective_grade": {
-            "default": "",
-            "title": "Effective Grade",
-            "type": "string"
-          },
-          "partner": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CompetitorRefOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "matches_played": {
-            "title": "Matches Played",
-            "type": "integer"
-          },
-          "wins": {
-            "title": "Wins",
-            "type": "integer"
-          },
-          "losses": {
-            "title": "Losses",
-            "type": "integer"
-          },
-          "best_round": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Best Round"
-          },
-          "is_champion": {
-            "title": "Is Champion",
-            "type": "boolean"
-          },
-          "is_runner_up": {
-            "title": "Is Runner Up",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "competition_slug",
-          "competition_name",
-          "year",
-          "draw_id",
-          "draw_slug",
-          "draw_name",
-          "gender_category",
-          "is_doubles",
-          "is_plate",
-          "matches_played",
-          "wins",
-          "losses",
-          "is_champion",
-          "is_runner_up"
-        ],
-        "title": "CompetitorDrawHistoryOut",
-        "type": "object"
-      },
-      "CompetitorHonourOut": {
-        "properties": {
-          "competition_slug": {
-            "title": "Competition Slug",
-            "type": "string"
-          },
-          "competition_name": {
-            "title": "Competition Name",
-            "type": "string"
-          },
-          "year": {
-            "title": "Year",
-            "type": "integer"
-          },
-          "draw_slug": {
-            "title": "Draw Slug",
-            "type": "string"
-          },
-          "draw_name": {
-            "title": "Draw Name",
-            "type": "string"
-          },
-          "gender_category": {
-            "title": "Gender Category",
-            "type": "string"
-          },
-          "is_doubles": {
-            "title": "Is Doubles",
-            "type": "boolean"
-          },
-          "is_plate": {
-            "title": "Is Plate",
-            "type": "boolean"
-          },
-          "result": {
-            "title": "Result",
-            "type": "string"
-          },
-          "partner": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CompetitorRefOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "competition_slug",
-          "competition_name",
-          "year",
-          "draw_slug",
-          "draw_name",
-          "gender_category",
-          "is_doubles",
-          "is_plate",
-          "result"
-        ],
-        "title": "CompetitorHonourOut",
-        "type": "object"
-      },
-      "CompetitorProfileOut": {
-        "properties": {
-          "competitor": {
-            "$ref": "#/components/schemas/CompetitorRefOut"
-          },
-          "is_authenticated_view": {
-            "title": "Is Authenticated View",
-            "type": "boolean"
-          },
-          "stats": {
-            "$ref": "#/components/schemas/CompetitorStatsOut"
-          },
-          "titles": {
-            "items": {
-              "$ref": "#/components/schemas/CompetitorHonourOut"
-            },
-            "title": "Titles",
-            "type": "array"
-          },
-          "finals": {
-            "items": {
-              "$ref": "#/components/schemas/CompetitorHonourOut"
-            },
-            "title": "Finals",
-            "type": "array"
-          },
-          "ratings_history": {
-            "items": {
-              "$ref": "#/components/schemas/CompetitorRatingHistoryOut"
-            },
-            "title": "Ratings History",
-            "type": "array"
-          },
-          "doubles_partnerships": {
-            "items": {
-              "$ref": "#/components/schemas/DoublesPartnershipOut"
-            },
-            "title": "Doubles Partnerships",
-            "type": "array"
-          },
-          "tournament_history": {
-            "items": {
-              "$ref": "#/components/schemas/CompetitorDrawHistoryOut"
-            },
-            "title": "Tournament History",
-            "type": "array"
-          }
-        },
-        "required": [
-          "competitor",
-          "is_authenticated_view",
-          "stats",
-          "titles",
-          "finals",
-          "ratings_history",
-          "doubles_partnerships",
-          "tournament_history"
-        ],
-        "title": "CompetitorProfileOut",
-        "type": "object"
-      },
-      "CompetitorRatingHistoryOut": {
-        "properties": {
-          "competition_slug": {
-            "title": "Competition Slug",
-            "type": "string"
-          },
-          "competition_name": {
-            "title": "Competition Name",
-            "type": "string"
-          },
-          "year": {
-            "title": "Year",
-            "type": "integer"
-          },
-          "category": {
-            "title": "Category",
-            "type": "string"
-          },
-          "grade": {
-            "title": "Grade",
-            "type": "string"
-          },
-          "partner": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CompetitorRefOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "notes": {
-            "default": "",
-            "title": "Notes",
-            "type": "string"
-          }
-        },
-        "required": [
-          "competition_slug",
-          "competition_name",
-          "year",
-          "category",
-          "grade"
-        ],
-        "title": "CompetitorRatingHistoryOut",
-        "type": "object"
-      },
-      "CompetitorRefOut": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "slug": {
-            "default": "",
-            "title": "Slug",
-            "type": "string"
-          },
-          "display_name": {
-            "title": "Display Name",
-            "type": "string"
-          },
-          "is_anonymized": {
-            "title": "Is Anonymized",
-            "type": "boolean"
-          },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
-          },
-          "ladder_player_slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Slug"
-          }
-        },
-        "required": [
-          "id",
-          "display_name",
-          "is_anonymized"
-        ],
-        "title": "CompetitorRefOut",
-        "type": "object"
-      },
-      "CompetitorStatsOut": {
-        "properties": {
-          "draws_entered": {
-            "title": "Draws Entered",
-            "type": "integer"
-          },
-          "matches_played": {
-            "title": "Matches Played",
-            "type": "integer"
-          },
-          "wins": {
-            "title": "Wins",
-            "type": "integer"
-          },
-          "losses": {
-            "title": "Losses",
-            "type": "integer"
-          },
-          "titles": {
-            "title": "Titles",
-            "type": "integer"
-          },
-          "finals": {
-            "title": "Finals",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "draws_entered",
-          "matches_played",
-          "wins",
-          "losses",
-          "titles",
-          "finals"
-        ],
-        "title": "CompetitorStatsOut",
-        "type": "object"
-      },
-      "DoublesPartnershipOut": {
-        "properties": {
-          "pair_key": {
-            "title": "Pair Key",
-            "type": "string"
-          },
-          "partner": {
-            "$ref": "#/components/schemas/CompetitorRefOut"
-          },
-          "draws_together": {
-            "title": "Draws Together",
-            "type": "integer"
-          },
-          "matches_played": {
-            "title": "Matches Played",
-            "type": "integer"
-          },
-          "wins": {
-            "title": "Wins",
-            "type": "integer"
-          },
-          "losses": {
-            "title": "Losses",
-            "type": "integer"
-          },
-          "titles": {
-            "title": "Titles",
-            "type": "integer"
-          },
-          "finals": {
-            "title": "Finals",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "pair_key",
-          "partner",
-          "draws_together",
-          "matches_played",
-          "wins",
-          "losses",
-          "titles",
-          "finals"
-        ],
-        "title": "DoublesPartnershipOut",
-        "type": "object"
-      },
       "AdminSchemaOut": {
         "properties": {
           "edition_schema": {
@@ -9768,34 +9346,19 @@
             "title": "Identities Schema",
             "type": "object"
           },
-          "competitor_merge_schema": {
+          "player_merge_schema": {
             "additionalProperties": true,
-            "title": "Competitor Merge Schema",
+            "title": "Player Merge Schema",
             "type": "object"
           },
-          "competitor_merge_batch_schema": {
+          "player_merge_batch_schema": {
             "additionalProperties": true,
-            "title": "Competitor Merge Batch Schema",
+            "title": "Player Merge Batch Schema",
             "type": "object"
           },
-          "competitor_update_schema": {
+          "player_update_schema": {
             "additionalProperties": true,
-            "title": "Competitor Update Schema",
-            "type": "object"
-          },
-          "ladder_player_merge_schema": {
-            "additionalProperties": true,
-            "title": "Ladder Player Merge Schema",
-            "type": "object"
-          },
-          "ladder_player_merge_batch_schema": {
-            "additionalProperties": true,
-            "title": "Ladder Player Merge Batch Schema",
-            "type": "object"
-          },
-          "ladder_player_update_schema": {
-            "additionalProperties": true,
-            "title": "Ladder Player Update Schema",
+            "title": "Player Update Schema",
             "type": "object"
           },
           "example_draw": {
@@ -9808,12 +9371,9 @@
           "edition_schema",
           "draw_schema",
           "identities_schema",
-          "competitor_merge_schema",
-          "competitor_merge_batch_schema",
-          "competitor_update_schema",
-          "ladder_player_merge_schema",
-          "ladder_player_merge_batch_schema",
-          "ladder_player_update_schema",
+          "player_merge_schema",
+          "player_merge_batch_schema",
+          "player_update_schema",
           "example_draw"
         ],
         "title": "AdminSchemaOut",
@@ -9969,16 +9529,16 @@
       },
       "CompetitionAppearanceStatOut": {
         "properties": {
-          "competitor_id": {
-            "title": "Competitor Id",
+          "player_id": {
+            "title": "Player Id",
             "type": "integer"
           },
-          "competitor_slug": {
-            "title": "Competitor Slug",
+          "player_slug": {
+            "title": "Player Slug",
             "type": "string"
           },
-          "competitor_name": {
-            "title": "Competitor Name",
+          "player_name": {
+            "title": "Player Name",
             "type": "string"
           },
           "is_anonymized": {
@@ -10011,9 +9571,9 @@
           }
         },
         "required": [
-          "competitor_id",
-          "competitor_slug",
-          "competitor_name",
+          "player_id",
+          "player_slug",
+          "player_name",
           "is_anonymized",
           "editions_entered",
           "draws_entered",
@@ -10240,16 +9800,16 @@
       },
       "CompetitionMatchStatOut": {
         "properties": {
-          "competitor_id": {
-            "title": "Competitor Id",
+          "player_id": {
+            "title": "Player Id",
             "type": "integer"
           },
-          "competitor_slug": {
-            "title": "Competitor Slug",
+          "player_slug": {
+            "title": "Player Slug",
             "type": "string"
           },
-          "competitor_name": {
-            "title": "Competitor Name",
+          "player_name": {
+            "title": "Player Name",
             "type": "string"
           },
           "is_anonymized": {
@@ -10286,9 +9846,9 @@
           }
         },
         "required": [
-          "competitor_id",
-          "competitor_slug",
-          "competitor_name",
+          "player_id",
+          "player_slug",
+          "player_name",
           "is_anonymized",
           "played",
           "won",
@@ -10444,44 +10004,44 @@
       },
       "CompetitionRivalryStatOut": {
         "properties": {
-          "competitor_a_id": {
-            "title": "Competitor A Id",
+          "player_a_id": {
+            "title": "Player A Id",
             "type": "integer"
           },
-          "competitor_a_slug": {
-            "title": "Competitor A Slug",
+          "player_a_slug": {
+            "title": "Player A Slug",
             "type": "string"
           },
-          "competitor_a_name": {
-            "title": "Competitor A Name",
+          "player_a_name": {
+            "title": "Player A Name",
             "type": "string"
           },
-          "competitor_a_anonymized": {
-            "title": "Competitor A Anonymized",
+          "player_a_anonymized": {
+            "title": "Player A Anonymized",
             "type": "boolean"
           },
-          "competitor_a_wins": {
-            "title": "Competitor A Wins",
+          "player_a_wins": {
+            "title": "Player A Wins",
             "type": "integer"
           },
-          "competitor_b_id": {
-            "title": "Competitor B Id",
+          "player_b_id": {
+            "title": "Player B Id",
             "type": "integer"
           },
-          "competitor_b_slug": {
-            "title": "Competitor B Slug",
+          "player_b_slug": {
+            "title": "Player B Slug",
             "type": "string"
           },
-          "competitor_b_name": {
-            "title": "Competitor B Name",
+          "player_b_name": {
+            "title": "Player B Name",
             "type": "string"
           },
-          "competitor_b_anonymized": {
-            "title": "Competitor B Anonymized",
+          "player_b_anonymized": {
+            "title": "Player B Anonymized",
             "type": "boolean"
           },
-          "competitor_b_wins": {
-            "title": "Competitor B Wins",
+          "player_b_wins": {
+            "title": "Player B Wins",
             "type": "integer"
           },
           "matches_played": {
@@ -10498,16 +10058,16 @@
           }
         },
         "required": [
-          "competitor_a_id",
-          "competitor_a_slug",
-          "competitor_a_name",
-          "competitor_a_anonymized",
-          "competitor_a_wins",
-          "competitor_b_id",
-          "competitor_b_slug",
-          "competitor_b_name",
-          "competitor_b_anonymized",
-          "competitor_b_wins",
+          "player_a_id",
+          "player_a_slug",
+          "player_a_name",
+          "player_a_anonymized",
+          "player_a_wins",
+          "player_b_id",
+          "player_b_slug",
+          "player_b_name",
+          "player_b_anonymized",
+          "player_b_wins",
           "matches_played",
           "last_year",
           "finals_met"
@@ -10799,16 +10359,16 @@
       },
       "CompetitionTitleStatOut": {
         "properties": {
-          "competitor_id": {
-            "title": "Competitor Id",
+          "player_id": {
+            "title": "Player Id",
             "type": "integer"
           },
-          "competitor_slug": {
-            "title": "Competitor Slug",
+          "player_slug": {
+            "title": "Player Slug",
             "type": "string"
           },
-          "competitor_name": {
-            "title": "Competitor Name",
+          "player_name": {
+            "title": "Player Name",
             "type": "string"
           },
           "is_anonymized": {
@@ -10864,9 +10424,9 @@
           }
         },
         "required": [
-          "competitor_id",
-          "competitor_slug",
-          "competitor_name",
+          "player_id",
+          "player_slug",
+          "player_name",
           "is_anonymized",
           "titles",
           "main_titles",
@@ -11324,11 +10884,11 @@
               }
             ]
           },
-          "has_competitor_profile": {
-            "title": "Has Competitor Profile",
+          "has_player_profile": {
+            "title": "Has Player Profile",
             "type": "boolean"
           },
-          "competitor_id": {
+          "player_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -11337,9 +10897,9 @@
                 "type": "null"
               }
             ],
-            "title": "Competitor Id"
+            "title": "Player Id"
           },
-          "competitor_slug": {
+          "player_slug": {
             "anyOf": [
               {
                 "type": "string"
@@ -11348,7 +10908,7 @@
                 "type": "null"
               }
             ],
-            "title": "Competitor Slug"
+            "title": "Player Slug"
           },
           "playable_matches": {
             "items": {
@@ -11379,7 +10939,7 @@
           "scoring_format",
           "has_active_edition",
           "is_open",
-          "has_competitor_profile",
+          "has_player_profile",
           "playable_matches",
           "draw_statuses",
           "entered_matches"
@@ -11393,7 +10953,7 @@
             "title": "Slot",
             "type": "integer"
           },
-          "competitor_id": {
+          "player_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -11402,9 +10962,9 @@
                 "type": "null"
               }
             ],
-            "title": "Competitor Id"
+            "title": "Player Id"
           },
-          "competitor_slug": {
+          "player_slug": {
             "anyOf": [
               {
                 "type": "string"
@@ -11413,7 +10973,7 @@
                 "type": "null"
               }
             ],
-            "title": "Competitor Slug"
+            "title": "Player Slug"
           },
           "display_name": {
             "title": "Display Name",
@@ -11422,28 +10982,6 @@
           "is_anonymized": {
             "title": "Is Anonymized",
             "type": "boolean"
-          },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
-          },
-          "ladder_player_slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Slug"
           }
         },
         "required": [
@@ -12713,30 +12251,30 @@
             "title": "Grade",
             "type": "string"
           },
-          "competitor": {
+          "player": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/CompetitorRefOut"
+                "$ref": "#/components/schemas/PlayerRefOut"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "competitor_a": {
+          "player_a": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/CompetitorRefOut"
+                "$ref": "#/components/schemas/PlayerRefOut"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "competitor_b": {
+          "player_b": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/CompetitorRefOut"
+                "$ref": "#/components/schemas/PlayerRefOut"
               },
               {
                 "type": "null"
@@ -13043,7 +12581,7 @@
         "title": "FinalsScheduleMatchOut",
         "type": "object"
       },
-      "AdminCompetitorAliasOut": {
+      "AdminPlayerAliasOut": {
         "properties": {
           "id": {
             "title": "Id",
@@ -13079,10 +12617,10 @@
           "normalized_name",
           "source"
         ],
-        "title": "AdminCompetitorAliasOut",
+        "title": "AdminPlayerAliasOut",
         "type": "object"
       },
-      "AdminCompetitorSummaryOut": {
+      "AdminPlayerSummaryOut": {
         "properties": {
           "id": {
             "title": "Id",
@@ -13138,50 +12676,6 @@
             "title": "Merge History",
             "type": "string"
           },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
-          },
-          "ladder_player_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Name"
-          },
-          "ladder_player_slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Slug"
-          },
-          "ladder_player_user_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player User Id"
-          },
           "user_id": {
             "anyOf": [
               {
@@ -13195,9 +12689,26 @@
           },
           "aliases": {
             "items": {
-              "$ref": "#/components/schemas/AdminCompetitorAliasOut"
+              "$ref": "#/components/schemas/AdminPlayerAliasOut"
             },
             "title": "Aliases",
+            "type": "array"
+          },
+          "leagues_count": {
+            "default": 0,
+            "title": "Leagues Count",
+            "type": "integer"
+          },
+          "results_count": {
+            "default": 0,
+            "title": "Results Count",
+            "type": "integer"
+          },
+          "seasons_active": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Seasons Active",
             "type": "array"
           },
           "draws_count": {
@@ -13248,10 +12759,10 @@
           "normalized_name",
           "is_anonymized"
         ],
-        "title": "AdminCompetitorSummaryOut",
+        "title": "AdminPlayerSummaryOut",
         "type": "object"
       },
-      "AdminCompetitorsListOut": {
+      "AdminPlayersListOut": {
         "properties": {
           "total": {
             "title": "Total",
@@ -13271,7 +12782,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/AdminCompetitorSummaryOut"
+              "$ref": "#/components/schemas/AdminPlayerSummaryOut"
             },
             "title": "Items",
             "type": "array"
@@ -13284,10 +12795,10 @@
           "has_more",
           "items"
         ],
-        "title": "AdminCompetitorsListOut",
+        "title": "AdminPlayersListOut",
         "type": "object"
       },
-      "AdminCompetitorMergeOut": {
+      "AdminPlayerMergeOut": {
         "properties": {
           "dry_run": {
             "title": "Dry Run",
@@ -13304,7 +12815,7 @@
           "source": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AdminCompetitorMergeSnapshotOut"
+                "$ref": "#/components/schemas/AdminPlayerMergeSnapshotOut"
               },
               {
                 "type": "null"
@@ -13314,7 +12825,7 @@
           "target_before": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AdminCompetitorMergeSnapshotOut"
+                "$ref": "#/components/schemas/AdminPlayerMergeSnapshotOut"
               },
               {
                 "type": "null"
@@ -13324,7 +12835,7 @@
           "target_after": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AdminCompetitorMergeSnapshotOut"
+                "$ref": "#/components/schemas/AdminPlayerMergeSnapshotOut"
               },
               {
                 "type": "null"
@@ -13346,7 +12857,7 @@
             "type": "array"
           },
           "stats": {
-            "$ref": "#/components/schemas/AdminCompetitorMergeStatsOut"
+            "$ref": "#/components/schemas/AdminPlayerMergeStatsOut"
           }
         },
         "required": [
@@ -13355,10 +12866,10 @@
           "applied",
           "stats"
         ],
-        "title": "AdminCompetitorMergeOut",
+        "title": "AdminPlayerMergeOut",
         "type": "object"
       },
-      "AdminCompetitorMergeSnapshotOut": {
+      "AdminPlayerMergeSnapshotOut": {
         "properties": {
           "id": {
             "title": "Id",
@@ -13410,28 +12921,6 @@
             "title": "Merge History",
             "type": "string"
           },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
-          },
-          "ladder_player_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Name"
-          },
           "user_id": {
             "anyOf": [
               {
@@ -13445,9 +12934,43 @@
           },
           "aliases": {
             "items": {
-              "$ref": "#/components/schemas/AdminCompetitorAliasOut"
+              "$ref": "#/components/schemas/AdminPlayerAliasOut"
             },
             "title": "Aliases",
+            "type": "array"
+          },
+          "leagues_count": {
+            "default": 0,
+            "title": "Leagues Count",
+            "type": "integer"
+          },
+          "results_count": {
+            "default": 0,
+            "title": "Results Count",
+            "type": "integer"
+          },
+          "draws_count": {
+            "default": 0,
+            "title": "Draws Count",
+            "type": "integer"
+          },
+          "ratings_count": {
+            "default": 0,
+            "title": "Ratings Count",
+            "type": "integer"
+          },
+          "seasons_active": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Seasons Active",
+            "type": "array"
+          },
+          "years_active": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years Active",
             "type": "array"
           }
         },
@@ -13459,11 +12982,31 @@
           "display_name",
           "is_anonymized"
         ],
-        "title": "AdminCompetitorMergeSnapshotOut",
+        "title": "AdminPlayerMergeSnapshotOut",
         "type": "object"
       },
-      "AdminCompetitorMergeStatsOut": {
+      "AdminPlayerMergeStatsOut": {
         "properties": {
+          "leagues_moved": {
+            "title": "Leagues Moved",
+            "type": "integer"
+          },
+          "leagues_deduplicated": {
+            "title": "Leagues Deduplicated",
+            "type": "integer"
+          },
+          "results_as_player_repointed": {
+            "title": "Results As Player Repointed",
+            "type": "integer"
+          },
+          "results_as_opponent_repointed": {
+            "title": "Results As Opponent Repointed",
+            "type": "integer"
+          },
+          "draft_removals_repointed": {
+            "title": "Draft Removals Repointed",
+            "type": "integer"
+          },
           "entrant_members_repointed": {
             "title": "Entrant Members Repointed",
             "type": "integer"
@@ -13503,34 +13046,14 @@
           "unresolved_identities_repointed": {
             "title": "Unresolved Identities Repointed",
             "type": "integer"
-          },
-          "ladder_players_merged": {
-            "default": 0,
-            "title": "Ladder Players Merged",
-            "type": "integer"
-          },
-          "ladder_leagues_moved": {
-            "default": 0,
-            "title": "Ladder Leagues Moved",
-            "type": "integer"
-          },
-          "ladder_leagues_deduplicated": {
-            "default": 0,
-            "title": "Ladder Leagues Deduplicated",
-            "type": "integer"
-          },
-          "ladder_results_repointed": {
-            "default": 0,
-            "title": "Ladder Results Repointed",
-            "type": "integer"
-          },
-          "ladder_draft_removals_repointed": {
-            "default": 0,
-            "title": "Ladder Draft Removals Repointed",
-            "type": "integer"
           }
         },
         "required": [
+          "leagues_moved",
+          "leagues_deduplicated",
+          "results_as_player_repointed",
+          "results_as_opponent_repointed",
+          "draft_removals_repointed",
           "entrant_members_repointed",
           "entrants_pair_keys_updated",
           "entrants_grades_updated",
@@ -13542,7 +13065,7 @@
           "aliases_created",
           "unresolved_identities_repointed"
         ],
-        "title": "AdminCompetitorMergeStatsOut",
+        "title": "AdminPlayerMergeStatsOut",
         "type": "object"
       },
       "MergeConflictOut": {
@@ -13573,27 +13096,15 @@
         "title": "MergeConflictOut",
         "type": "object"
       },
-      "AdminCompetitorMergeIn": {
+      "AdminPlayerMergeIn": {
         "properties": {
-          "source_competitor_id": {
-            "title": "Source Competitor Id",
+          "source_player_id": {
+            "title": "Source Player Id",
             "type": "integer"
           },
-          "target_competitor_id": {
-            "title": "Target Competitor Id",
+          "target_player_id": {
+            "title": "Target Player Id",
             "type": "integer"
-          },
-          "ladder_player_choice": {
-            "default": "auto",
-            "enum": [
-              "auto",
-              "keep_target",
-              "take_source",
-              "merge_into_target",
-              "merge_into_source"
-            ],
-            "title": "Ladder Player Choice",
-            "type": "string"
           },
           "user_choice": {
             "default": "auto",
@@ -13654,13 +13165,13 @@
           }
         },
         "required": [
-          "source_competitor_id",
-          "target_competitor_id"
+          "source_player_id",
+          "target_player_id"
         ],
-        "title": "AdminCompetitorMergeIn",
+        "title": "AdminPlayerMergeIn",
         "type": "object"
       },
-      "AdminCompetitorMergeBatchOut": {
+      "AdminPlayerMergeBatchOut": {
         "properties": {
           "dry_run": {
             "title": "Dry Run",
@@ -13688,7 +13199,7 @@
           },
           "results": {
             "items": {
-              "$ref": "#/components/schemas/AdminCompetitorMergeOut"
+              "$ref": "#/components/schemas/AdminPlayerMergeOut"
             },
             "title": "Results",
             "type": "array"
@@ -13703,14 +13214,14 @@
           "blocked_count",
           "results"
         ],
-        "title": "AdminCompetitorMergeBatchOut",
+        "title": "AdminPlayerMergeBatchOut",
         "type": "object"
       },
-      "AdminCompetitorMergeBatchIn": {
+      "AdminPlayerMergeBatchIn": {
         "properties": {
           "merges": {
             "items": {
-              "$ref": "#/components/schemas/AdminCompetitorMergeIn"
+              "$ref": "#/components/schemas/AdminPlayerMergeIn"
             },
             "maxItems": 200,
             "minItems": 1,
@@ -13721,10 +13232,10 @@
         "required": [
           "merges"
         ],
-        "title": "AdminCompetitorMergeBatchIn",
+        "title": "AdminPlayerMergeBatchIn",
         "type": "object"
       },
-      "AdminCompetitorDetailOut": {
+      "AdminPlayerDetailOut": {
         "properties": {
           "id": {
             "title": "Id",
@@ -13780,50 +13291,6 @@
             "title": "Merge History",
             "type": "string"
           },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
-          },
-          "ladder_player_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Name"
-          },
-          "ladder_player_slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Slug"
-          },
-          "ladder_player_user_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player User Id"
-          },
           "user_id": {
             "anyOf": [
               {
@@ -13837,9 +13304,26 @@
           },
           "aliases": {
             "items": {
-              "$ref": "#/components/schemas/AdminCompetitorAliasOut"
+              "$ref": "#/components/schemas/AdminPlayerAliasOut"
             },
             "title": "Aliases",
+            "type": "array"
+          },
+          "leagues_count": {
+            "default": 0,
+            "title": "Leagues Count",
+            "type": "integer"
+          },
+          "results_count": {
+            "default": 0,
+            "title": "Results Count",
+            "type": "integer"
+          },
+          "seasons_active": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Seasons Active",
             "type": "array"
           },
           "draws_count": {
@@ -13880,16 +13364,28 @@
             "title": "Partners",
             "type": "array"
           },
+          "draft_removals_count": {
+            "default": 0,
+            "title": "Draft Removals Count",
+            "type": "integer"
+          },
+          "leagues": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPlayerLeagueAppearanceOut"
+            },
+            "title": "Leagues",
+            "type": "array"
+          },
           "draw_appearances": {
             "items": {
-              "$ref": "#/components/schemas/AdminCompetitorDrawAppearanceOut"
+              "$ref": "#/components/schemas/AdminPlayerDrawAppearanceOut"
             },
             "title": "Draw Appearances",
             "type": "array"
           },
           "ratings": {
             "items": {
-              "$ref": "#/components/schemas/AdminCompetitorRatingOut"
+              "$ref": "#/components/schemas/AdminPlayerRatingOut"
             },
             "title": "Ratings",
             "type": "array"
@@ -13909,10 +13405,10 @@
           "normalized_name",
           "is_anonymized"
         ],
-        "title": "AdminCompetitorDetailOut",
+        "title": "AdminPlayerDetailOut",
         "type": "object"
       },
-      "AdminCompetitorDrawAppearanceOut": {
+      "AdminPlayerDrawAppearanceOut": {
         "properties": {
           "draw_id": {
             "title": "Draw Id",
@@ -13965,7 +13461,7 @@
             "title": "Effective Grade",
             "type": "string"
           },
-          "partner_competitor_id": {
+          "partner_player_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -13974,7 +13470,7 @@
                 "type": "null"
               }
             ],
-            "title": "Partner Competitor Id"
+            "title": "Partner Player Id"
           },
           "partner_name": {
             "anyOf": [
@@ -13999,10 +13495,58 @@
           "is_plate",
           "entrant_id"
         ],
-        "title": "AdminCompetitorDrawAppearanceOut",
+        "title": "AdminPlayerDrawAppearanceOut",
         "type": "object"
       },
-      "AdminCompetitorRatingOut": {
+      "AdminPlayerLeagueAppearanceOut": {
+        "properties": {
+          "league_id": {
+            "title": "League Id",
+            "type": "integer"
+          },
+          "ladder_id": {
+            "title": "Ladder Id",
+            "type": "integer"
+          },
+          "season_id": {
+            "title": "Season Id",
+            "type": "integer"
+          },
+          "season_name": {
+            "title": "Season Name",
+            "type": "string"
+          },
+          "season_year": {
+            "title": "Season Year",
+            "type": "integer"
+          },
+          "season_round": {
+            "title": "Season Round",
+            "type": "integer"
+          },
+          "division": {
+            "title": "Division",
+            "type": "integer"
+          },
+          "is_draft": {
+            "title": "Is Draft",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "league_id",
+          "ladder_id",
+          "season_id",
+          "season_name",
+          "season_year",
+          "season_round",
+          "division",
+          "is_draft"
+        ],
+        "title": "AdminPlayerLeagueAppearanceOut",
+        "type": "object"
+      },
+      "AdminPlayerRatingOut": {
         "properties": {
           "id": {
             "title": "Id",
@@ -14024,7 +13568,7 @@
             "title": "Grade",
             "type": "string"
           },
-          "partner_competitor_id": {
+          "partner_player_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -14033,7 +13577,7 @@
                 "type": "null"
               }
             ],
-            "title": "Partner Competitor Id"
+            "title": "Partner Player Id"
           },
           "partner_name": {
             "anyOf": [
@@ -14059,10 +13603,10 @@
           "category",
           "grade"
         ],
-        "title": "AdminCompetitorRatingOut",
+        "title": "AdminPlayerRatingOut",
         "type": "object"
       },
-      "AdminCompetitorUpdateIn": {
+      "AdminPlayerUpdateIn": {
         "properties": {
           "first_name": {
             "anyOf": [
@@ -14129,22 +13673,6 @@
             ],
             "title": "Coach Notes"
           },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
-          },
-          "unlink_ladder_player": {
-            "default": false,
-            "title": "Unlink Ladder Player",
-            "type": "boolean"
-          },
           "add_aliases": {
             "items": {
               "type": "string"
@@ -14160,669 +13688,7 @@
             "type": "array"
           }
         },
-        "title": "AdminCompetitorUpdateIn",
-        "type": "object"
-      },
-      "AdminLadderPlayerSummaryOut": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "first_name": {
-            "title": "First Name",
-            "type": "string"
-          },
-          "last_name": {
-            "title": "Last Name",
-            "type": "string"
-          },
-          "display_name": {
-            "title": "Display Name",
-            "type": "string"
-          },
-          "normalized_name": {
-            "title": "Normalized Name",
-            "type": "string"
-          },
-          "user_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Id"
-          },
-          "is_anonymized": {
-            "title": "Is Anonymized",
-            "type": "boolean"
-          },
-          "merge_history": {
-            "default": "",
-            "title": "Merge History",
-            "type": "string"
-          },
-          "linked_competitor_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linked Competitor Id"
-          },
-          "linked_competitor_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linked Competitor Name"
-          },
-          "leagues_count": {
-            "default": 0,
-            "title": "Leagues Count",
-            "type": "integer"
-          },
-          "results_count": {
-            "default": 0,
-            "title": "Results Count",
-            "type": "integer"
-          },
-          "seasons_active": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Seasons Active",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "slug",
-          "first_name",
-          "last_name",
-          "display_name",
-          "normalized_name",
-          "is_anonymized"
-        ],
-        "title": "AdminLadderPlayerSummaryOut",
-        "type": "object"
-      },
-      "AdminLadderPlayersListOut": {
-        "properties": {
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "offset": {
-            "title": "Offset",
-            "type": "integer"
-          },
-          "limit": {
-            "title": "Limit",
-            "type": "integer"
-          },
-          "has_more": {
-            "title": "Has More",
-            "type": "boolean"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AdminLadderPlayerSummaryOut"
-            },
-            "title": "Items",
-            "type": "array"
-          }
-        },
-        "required": [
-          "total",
-          "offset",
-          "limit",
-          "has_more",
-          "items"
-        ],
-        "title": "AdminLadderPlayersListOut",
-        "type": "object"
-      },
-      "AdminLadderPlayerMergeOut": {
-        "properties": {
-          "dry_run": {
-            "title": "Dry Run",
-            "type": "boolean"
-          },
-          "can_merge": {
-            "title": "Can Merge",
-            "type": "boolean"
-          },
-          "applied": {
-            "title": "Applied",
-            "type": "boolean"
-          },
-          "source": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AdminLadderPlayerMergeSnapshotOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "target_before": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AdminLadderPlayerMergeSnapshotOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "target_after": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AdminLadderPlayerMergeSnapshotOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "blockers": {
-            "items": {
-              "$ref": "#/components/schemas/MergeConflictOut"
-            },
-            "title": "Blockers",
-            "type": "array"
-          },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Warnings",
-            "type": "array"
-          },
-          "stats": {
-            "$ref": "#/components/schemas/AdminLadderPlayerMergeStatsOut"
-          }
-        },
-        "required": [
-          "dry_run",
-          "can_merge",
-          "applied",
-          "stats"
-        ],
-        "title": "AdminLadderPlayerMergeOut",
-        "type": "object"
-      },
-      "AdminLadderPlayerMergeSnapshotOut": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "first_name": {
-            "title": "First Name",
-            "type": "string"
-          },
-          "last_name": {
-            "title": "Last Name",
-            "type": "string"
-          },
-          "display_name": {
-            "title": "Display Name",
-            "type": "string"
-          },
-          "is_anonymized": {
-            "title": "Is Anonymized",
-            "type": "boolean"
-          },
-          "user_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Id"
-          },
-          "merge_history": {
-            "default": "",
-            "title": "Merge History",
-            "type": "string"
-          },
-          "linked_competitor_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linked Competitor Id"
-          },
-          "linked_competitor_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linked Competitor Name"
-          },
-          "leagues_count": {
-            "default": 0,
-            "title": "Leagues Count",
-            "type": "integer"
-          },
-          "results_count": {
-            "default": 0,
-            "title": "Results Count",
-            "type": "integer"
-          },
-          "seasons_active": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Seasons Active",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "slug",
-          "first_name",
-          "last_name",
-          "display_name",
-          "is_anonymized"
-        ],
-        "title": "AdminLadderPlayerMergeSnapshotOut",
-        "type": "object"
-      },
-      "AdminLadderPlayerMergeStatsOut": {
-        "properties": {
-          "leagues_moved": {
-            "title": "Leagues Moved",
-            "type": "integer"
-          },
-          "leagues_deduplicated": {
-            "title": "Leagues Deduplicated",
-            "type": "integer"
-          },
-          "results_as_player_repointed": {
-            "title": "Results As Player Repointed",
-            "type": "integer"
-          },
-          "results_as_opponent_repointed": {
-            "title": "Results As Opponent Repointed",
-            "type": "integer"
-          },
-          "draft_removals_repointed": {
-            "title": "Draft Removals Repointed",
-            "type": "integer"
-          },
-          "competitor_relinked": {
-            "title": "Competitor Relinked",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "leagues_moved",
-          "leagues_deduplicated",
-          "results_as_player_repointed",
-          "results_as_opponent_repointed",
-          "draft_removals_repointed",
-          "competitor_relinked"
-        ],
-        "title": "AdminLadderPlayerMergeStatsOut",
-        "type": "object"
-      },
-      "AdminLadderPlayerMergeIn": {
-        "properties": {
-          "source_player_id": {
-            "title": "Source Player Id",
-            "type": "integer"
-          },
-          "target_player_id": {
-            "title": "Target Player Id",
-            "type": "integer"
-          },
-          "user_choice": {
-            "default": "auto",
-            "enum": [
-              "auto",
-              "keep_target",
-              "take_source"
-            ],
-            "title": "User Choice",
-            "type": "string"
-          },
-          "competitor_choice": {
-            "default": "auto",
-            "enum": [
-              "auto",
-              "keep_target",
-              "take_source"
-            ],
-            "title": "Competitor Choice",
-            "type": "string"
-          },
-          "allow_same_season": {
-            "default": false,
-            "title": "Allow Same Season",
-            "type": "boolean"
-          },
-          "canonical_first_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Canonical First Name"
-          },
-          "canonical_last_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Canonical Last Name"
-          }
-        },
-        "required": [
-          "source_player_id",
-          "target_player_id"
-        ],
-        "title": "AdminLadderPlayerMergeIn",
-        "type": "object"
-      },
-      "AdminLadderPlayerMergeBatchOut": {
-        "properties": {
-          "dry_run": {
-            "title": "Dry Run",
-            "type": "boolean"
-          },
-          "applied": {
-            "title": "Applied",
-            "type": "boolean"
-          },
-          "all_can_merge": {
-            "title": "All Can Merge",
-            "type": "boolean"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "succeeded_count": {
-            "title": "Succeeded Count",
-            "type": "integer"
-          },
-          "blocked_count": {
-            "title": "Blocked Count",
-            "type": "integer"
-          },
-          "results": {
-            "items": {
-              "$ref": "#/components/schemas/AdminLadderPlayerMergeOut"
-            },
-            "title": "Results",
-            "type": "array"
-          }
-        },
-        "required": [
-          "dry_run",
-          "applied",
-          "all_can_merge",
-          "total",
-          "succeeded_count",
-          "blocked_count",
-          "results"
-        ],
-        "title": "AdminLadderPlayerMergeBatchOut",
-        "type": "object"
-      },
-      "AdminLadderPlayerMergeBatchIn": {
-        "properties": {
-          "merges": {
-            "items": {
-              "$ref": "#/components/schemas/AdminLadderPlayerMergeIn"
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "title": "Merges",
-            "type": "array"
-          }
-        },
-        "required": [
-          "merges"
-        ],
-        "title": "AdminLadderPlayerMergeBatchIn",
-        "type": "object"
-      },
-      "AdminLadderLeagueAppearanceOut": {
-        "properties": {
-          "league_id": {
-            "title": "League Id",
-            "type": "integer"
-          },
-          "ladder_id": {
-            "title": "Ladder Id",
-            "type": "integer"
-          },
-          "season_id": {
-            "title": "Season Id",
-            "type": "integer"
-          },
-          "season_name": {
-            "title": "Season Name",
-            "type": "string"
-          },
-          "season_year": {
-            "title": "Season Year",
-            "type": "integer"
-          },
-          "season_round": {
-            "title": "Season Round",
-            "type": "integer"
-          },
-          "division": {
-            "title": "Division",
-            "type": "integer"
-          },
-          "is_draft": {
-            "title": "Is Draft",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "league_id",
-          "ladder_id",
-          "season_id",
-          "season_name",
-          "season_year",
-          "season_round",
-          "division",
-          "is_draft"
-        ],
-        "title": "AdminLadderLeagueAppearanceOut",
-        "type": "object"
-      },
-      "AdminLadderPlayerDetailOut": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "first_name": {
-            "title": "First Name",
-            "type": "string"
-          },
-          "last_name": {
-            "title": "Last Name",
-            "type": "string"
-          },
-          "display_name": {
-            "title": "Display Name",
-            "type": "string"
-          },
-          "normalized_name": {
-            "title": "Normalized Name",
-            "type": "string"
-          },
-          "user_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Id"
-          },
-          "is_anonymized": {
-            "title": "Is Anonymized",
-            "type": "boolean"
-          },
-          "merge_history": {
-            "default": "",
-            "title": "Merge History",
-            "type": "string"
-          },
-          "linked_competitor_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linked Competitor Id"
-          },
-          "linked_competitor_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linked Competitor Name"
-          },
-          "leagues_count": {
-            "default": 0,
-            "title": "Leagues Count",
-            "type": "integer"
-          },
-          "results_count": {
-            "default": 0,
-            "title": "Results Count",
-            "type": "integer"
-          },
-          "seasons_active": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Seasons Active",
-            "type": "array"
-          },
-          "linked_competitor_slug": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linked Competitor Slug"
-          },
-          "draft_removals_count": {
-            "default": 0,
-            "title": "Draft Removals Count",
-            "type": "integer"
-          },
-          "leagues": {
-            "items": {
-              "$ref": "#/components/schemas/AdminLadderLeagueAppearanceOut"
-            },
-            "title": "Leagues",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "slug",
-          "first_name",
-          "last_name",
-          "display_name",
-          "normalized_name",
-          "is_anonymized"
-        ],
-        "title": "AdminLadderPlayerDetailOut",
-        "type": "object"
-      },
-      "AdminLadderPlayerUpdateIn": {
-        "properties": {
-          "first_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First Name"
-          },
-          "last_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Name"
-          }
-        },
-        "title": "AdminLadderPlayerUpdateIn",
+        "title": "AdminPlayerUpdateIn",
         "type": "object"
       },
       "AdminUnresolvedIdentitiesListOut": {
@@ -14905,7 +13771,7 @@
             ],
             "title": "Competition Slug"
           },
-          "resolved_competitor_id": {
+          "resolved_player_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -14914,7 +13780,7 @@
                 "type": "null"
               }
             ],
-            "title": "Resolved Competitor Id"
+            "title": "Resolved Player Id"
           },
           "suggested_candidates": {
             "items": {
@@ -15395,121 +14261,6 @@
         "title": "OrganiserEditionUpdateIn",
         "type": "object"
       },
-      "OrganiserCompetitorOut": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "slug": {
-            "default": "",
-            "title": "Slug",
-            "type": "string"
-          },
-          "display_name": {
-            "title": "Display Name",
-            "type": "string"
-          },
-          "first_name": {
-            "title": "First Name",
-            "type": "string"
-          },
-          "last_name": {
-            "default": "",
-            "title": "Last Name",
-            "type": "string"
-          },
-          "is_anonymized": {
-            "title": "Is Anonymized",
-            "type": "boolean"
-          },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
-          },
-          "club_team_tier": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Club Team Tier"
-          },
-          "gender": {
-            "default": "",
-            "title": "Gender",
-            "type": "string"
-          },
-          "coach_notes": {
-            "default": "",
-            "title": "Coach Notes",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "display_name",
-          "first_name",
-          "is_anonymized"
-        ],
-        "title": "OrganiserCompetitorOut",
-        "type": "object"
-      },
-      "OrganiserCompetitorTeamItemOut": {
-        "properties": {
-          "competitor": {
-            "$ref": "#/components/schemas/OrganiserCompetitorOut"
-          },
-          "ladder_division": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Division"
-          },
-          "ladder_season_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Season Name"
-          },
-          "current_rating": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Current Rating"
-          }
-        },
-        "required": [
-          "competitor"
-        ],
-        "title": "OrganiserCompetitorTeamItemOut",
-        "type": "object"
-      },
       "OrganiserDrawMetaOut": {
         "properties": {
           "id": {
@@ -15591,7 +14342,7 @@
             "title": "Slot",
             "type": "integer"
           },
-          "competitor_id": {
+          "player_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -15600,7 +14351,7 @@
                 "type": "null"
               }
             ],
-            "title": "Competitor Id"
+            "title": "Player Id"
           },
           "raw_name": {
             "default": "",
@@ -15909,6 +14660,110 @@
         "title": "OrganiserMatchQueueItemOut",
         "type": "object"
       },
+      "OrganiserPlayerOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "default": "",
+            "title": "Slug",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "default": "",
+            "title": "Last Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "club_team_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Team Tier"
+          },
+          "gender": {
+            "default": "",
+            "title": "Gender",
+            "type": "string"
+          },
+          "coach_notes": {
+            "default": "",
+            "title": "Coach Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "first_name",
+          "is_anonymized"
+        ],
+        "title": "OrganiserPlayerOut",
+        "type": "object"
+      },
+      "OrganiserPlayerTeamItemOut": {
+        "properties": {
+          "player": {
+            "$ref": "#/components/schemas/OrganiserPlayerOut"
+          },
+          "ladder_division": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Division"
+          },
+          "ladder_season_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Season Name"
+          },
+          "current_rating": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Rating"
+          }
+        },
+        "required": [
+          "player"
+        ],
+        "title": "OrganiserPlayerTeamItemOut",
+        "type": "object"
+      },
       "OrganiserRatingRowOut": {
         "properties": {
           "row_key": {
@@ -16014,30 +14869,30 @@
             ],
             "title": "Overridden At"
           },
-          "competitor": {
+          "player": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OrganiserCompetitorOut"
+                "$ref": "#/components/schemas/OrganiserPlayerOut"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "competitor_a": {
+          "player_a": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OrganiserCompetitorOut"
+                "$ref": "#/components/schemas/OrganiserPlayerOut"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "competitor_b": {
+          "player_b": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OrganiserCompetitorOut"
+                "$ref": "#/components/schemas/OrganiserPlayerOut"
               },
               {
                 "type": "null"
@@ -16156,11 +15011,11 @@
             "title": "Matches Queue",
             "type": "array"
           },
-          "missing_team_competitors": {
+          "missing_team_players": {
             "items": {
-              "$ref": "#/components/schemas/OrganiserCompetitorTeamItemOut"
+              "$ref": "#/components/schemas/OrganiserPlayerTeamItemOut"
             },
-            "title": "Missing Team Competitors",
+            "title": "Missing Team Players",
             "type": "array"
           },
           "draws": {
@@ -16177,7 +15032,7 @@
           "ratings_review",
           "tbc_entrants",
           "matches_queue",
-          "missing_team_competitors",
+          "missing_team_players",
           "draws"
         ],
         "title": "OrganiserWorkspaceOut",
@@ -16365,7 +15220,7 @@
             "title": "Category",
             "type": "string"
           },
-          "competitor_id": {
+          "player_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -16374,9 +15229,9 @@
                 "type": "null"
               }
             ],
-            "title": "Competitor Id"
+            "title": "Player Id"
           },
-          "competitor_a_id": {
+          "player_a_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -16385,9 +15240,9 @@
                 "type": "null"
               }
             ],
-            "title": "Competitor A Id"
+            "title": "Player A Id"
           },
-          "competitor_b_id": {
+          "player_b_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -16396,7 +15251,7 @@
                 "type": "null"
               }
             ],
-            "title": "Competitor B Id"
+            "title": "Player B Id"
           },
           "grade": {
             "title": "Grade",
@@ -16494,7 +15349,7 @@
             "title": "Kind",
             "type": "string"
           },
-          "competitor_id": {
+          "player_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -16503,18 +15358,7 @@
                 "type": "null"
               }
             ],
-            "title": "Competitor Id"
-          },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
+            "title": "Player Id"
           },
           "display_name": {
             "title": "Display Name",
@@ -16601,7 +15445,7 @@
             ],
             "title": "Match Method"
           },
-          "competitor_id": {
+          "player_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -16610,18 +15454,7 @@
                 "type": "null"
               }
             ],
-            "title": "Competitor Id"
-          },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
+            "title": "Player Id"
           },
           "matched_display_name": {
             "anyOf": [
@@ -17146,8 +15979,8 @@
             "title": "Entrants Skipped Duplicate",
             "type": "integer"
           },
-          "competitors_created": {
-            "title": "Competitors Created",
+          "players_created": {
+            "title": "Players Created",
             "type": "integer"
           },
           "ratings_created": {
@@ -17164,7 +15997,7 @@
           "draw_slug",
           "entrants_created",
           "entrants_skipped_duplicate",
-          "competitors_created",
+          "players_created",
           "ratings_created"
         ],
         "title": "OrganiserCsvCommitOut",
@@ -17203,7 +16036,7 @@
       },
       "OrganiserCsvMemberCommitIn": {
         "properties": {
-          "competitor_id": {
+          "player_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -17212,18 +16045,7 @@
                 "type": "null"
               }
             ],
-            "title": "Competitor Id"
-          },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
+            "title": "Player Id"
           },
           "raw_name": {
             "default": "",
@@ -17321,11 +16143,11 @@
             ],
             "title": "Draw Slug"
           },
-          "competitor_ids": {
+          "player_ids": {
             "items": {
               "type": "integer"
             },
-            "title": "Competitor Ids",
+            "title": "Player Ids",
             "type": "array"
           },
           "display_label": {
@@ -17338,7 +16160,7 @@
           }
         },
         "required": [
-          "competitor_ids",
+          "player_ids",
           "display_label",
           "grade"
         ],
@@ -17372,20 +16194,12 @@
             "title": "Add To Draw",
             "type": "boolean"
           },
-          "competitor_ids": {
+          "player_ids": {
             "default": [],
             "items": {
               "type": "integer"
             },
-            "title": "Competitor Ids",
-            "type": "array"
-          },
-          "ladder_player_ids": {
-            "default": [],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Ladder Player Ids",
+            "title": "Player Ids",
             "type": "array"
           },
           "new_players": {
@@ -17454,31 +16268,9 @@
       },
       "OrganiserPeopleSearchOptionOut": {
         "properties": {
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "competitor_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Competitor Id"
-          },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
           },
           "display_name": {
             "title": "Display Name",
@@ -17513,7 +16305,7 @@
           }
         },
         "required": [
-          "kind",
+          "player_id",
           "display_name"
         ],
         "title": "OrganiserPeopleSearchOptionOut",
@@ -17535,7 +16327,7 @@
         "title": "OrganiserPeopleSearchOut",
         "type": "object"
       },
-      "OrganiserCompetitorCreateIn": {
+      "OrganiserPlayerCreateIn": {
         "properties": {
           "first_name": {
             "title": "First Name",
@@ -17571,10 +16363,10 @@
         "required": [
           "first_name"
         ],
-        "title": "OrganiserCompetitorCreateIn",
+        "title": "OrganiserPlayerCreateIn",
         "type": "object"
       },
-      "OrganiserCompetitorUpdateIn": {
+      "OrganiserPlayerUpdateIn": {
         "properties": {
           "club_team_tier": {
             "anyOf": [
@@ -17615,7 +16407,7 @@
             "title": "Coach Notes"
           }
         },
-        "title": "OrganiserCompetitorUpdateIn",
+        "title": "OrganiserPlayerUpdateIn",
         "type": "object"
       },
       "OrganiserEntrantActionOut": {
@@ -17675,7 +16467,7 @@
             "title": "Slot",
             "type": "integer"
           },
-          "competitor_id": {
+          "player_id": {
             "anyOf": [
               {
                 "type": "integer"
@@ -17684,18 +16476,7 @@
                 "type": "null"
               }
             ],
-            "title": "Competitor Id"
-          },
-          "ladder_player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ladder Player Id"
+            "title": "Player Id"
           },
           "raw_name": {
             "default": "",

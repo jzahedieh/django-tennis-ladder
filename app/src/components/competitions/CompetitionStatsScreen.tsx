@@ -216,16 +216,16 @@ export function CompetitionStatsScreen({ slug }: { slug: string }) {
         }
         renderRow={(row, rank, isLast) => (
           <Pressable
-            key={row.competitor_id}
+            key={row.player_id}
             onPress={() =>
-              router.push(`/competitor/${row.competitor_slug}` as never)
+              router.push(`/player/${row.player_slug}?tab=competitions` as never)
             }
             style={[styles.tr, isLast && styles.trLast]}
           >
             <Text style={styles.rankCell}>{rank}</Text>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.playerLink} numberOfLines={1}>
-                {row.competitor_name}
+                {row.player_name}
               </Text>
               <Text style={styles.rowSub} numberOfLines={1}>
                 {row.won}W–{row.lost}L
@@ -297,7 +297,7 @@ export function CompetitionStatsScreen({ slug }: { slug: string }) {
               <View style={styles.pairLinksWrap}>
                 <Pressable
                   onPress={() =>
-                    router.push(`/competitor/${row.partner_a_slug}` as never)
+                    router.push(`/player/${row.partner_a_slug}?tab=competitions` as never)
                   }
                 >
                   <Text style={styles.playerLink} numberOfLines={1}>
@@ -307,7 +307,7 @@ export function CompetitionStatsScreen({ slug }: { slug: string }) {
                 <Text style={styles.ampText}> &amp; </Text>
                 <Pressable
                   onPress={() =>
-                    router.push(`/competitor/${row.partner_b_slug}` as never)
+                    router.push(`/player/${row.partner_b_slug}?tab=competitions` as never)
                   }
                 >
                   <Text style={styles.playerLink} numberOfLines={1}>
@@ -360,7 +360,7 @@ export function CompetitionStatsScreen({ slug }: { slug: string }) {
         }
         renderRow={(row, rank, isLast) => (
           <View
-            key={`${row.competitor_a_id}-${row.competitor_b_id}`}
+            key={`${row.player_a_id}-${row.player_b_id}`}
             style={[styles.tr, isLast && styles.trLast]}
           >
             <Text style={styles.rankCell}>{rank}</Text>
@@ -369,24 +369,24 @@ export function CompetitionStatsScreen({ slug }: { slug: string }) {
                 <Pressable
                   onPress={() =>
                     router.push(
-                      `/competitor/${row.competitor_a_slug}` as never
+                      `/player/${row.player_a_slug}?tab=competitions` as never
                     )
                   }
                 >
                   <Text style={styles.playerLink} numberOfLines={1}>
-                    {row.competitor_a_name}
+                    {row.player_a_name}
                   </Text>
                 </Pressable>
                 <Text style={styles.vsText}> vs </Text>
                 <Pressable
                   onPress={() =>
                     router.push(
-                      `/competitor/${row.competitor_b_slug}` as never
+                      `/player/${row.player_b_slug}?tab=competitions` as never
                     )
                   }
                 >
                   <Text style={styles.playerLink} numberOfLines={1}>
-                    {row.competitor_b_name}
+                    {row.player_b_name}
                   </Text>
                 </Pressable>
               </View>
@@ -399,7 +399,7 @@ export function CompetitionStatsScreen({ slug }: { slug: string }) {
             </View>
             <View style={styles.colMd}>
               <Badge
-                label={`${row.competitor_a_wins}–${row.competitor_b_wins}`}
+                label={`${row.player_a_wins}–${row.player_b_wins}`}
                 variant="neutral"
               />
             </View>
@@ -443,16 +443,16 @@ export function CompetitionStatsScreen({ slug }: { slug: string }) {
           }
           renderRow={(row, rank, isLast) => (
             <Pressable
-              key={row.competitor_id}
+              key={row.player_id}
               onPress={() =>
-                router.push(`/competitor/${row.competitor_slug}` as never)
+                router.push(`/player/${row.player_slug}?tab=competitions` as never)
               }
               style={[styles.tr, isLast && styles.trLast]}
             >
               <Text style={styles.rankCell}>{rank}</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.playerLink} numberOfLines={1}>
-                  {row.competitor_name}
+                  {row.player_name}
                 </Text>
                 {data.filter.draw_scope === "all" ? (
                   <View style={styles.badgesWrap}>
@@ -513,16 +513,16 @@ export function CompetitionStatsScreen({ slug }: { slug: string }) {
           }
           renderRow={(row, rank, isLast) => (
             <Pressable
-              key={row.competitor_id}
+              key={row.player_id}
               onPress={() =>
-                router.push(`/competitor/${row.competitor_slug}` as never)
+                router.push(`/player/${row.player_slug}?tab=competitions` as never)
               }
               style={[styles.tr, isLast && styles.trLast]}
             >
               <Text style={styles.rankCell}>{rank}</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.playerLink} numberOfLines={1}>
-                  {row.competitor_name}
+                  {row.player_name}
                 </Text>
                 <View style={styles.badgesWrap}>
                   {row.titles > 0 ? (
@@ -566,15 +566,15 @@ export function CompetitionStatsScreen({ slug }: { slug: string }) {
           }
           renderRow={(row, rank, isLast) => (
             <Pressable
-              key={row.competitor_id}
+              key={row.player_id}
               onPress={() =>
-                router.push(`/competitor/${row.competitor_slug}` as never)
+                router.push(`/player/${row.player_slug}?tab=competitions` as never)
               }
               style={[styles.tr, isLast && styles.trLast]}
             >
               <Text style={styles.rankCell}>{rank}</Text>
               <Text style={[styles.playerLink, { flex: 1 }]} numberOfLines={1}>
-                {row.competitor_name}
+                {row.player_name}
               </Text>
               <Text style={[styles.numMuted, styles.colSm]} numberOfLines={1}>
                 {row.played}
@@ -612,15 +612,15 @@ export function CompetitionStatsScreen({ slug }: { slug: string }) {
           }
           renderRow={(row, rank, isLast) => (
             <Pressable
-              key={row.competitor_id}
+              key={row.player_id}
               onPress={() =>
-                router.push(`/competitor/${row.competitor_slug}` as never)
+                router.push(`/player/${row.player_slug}?tab=competitions` as never)
               }
               style={[styles.tr, isLast && styles.trLast]}
             >
               <Text style={styles.rankCell}>{rank}</Text>
               <Text style={[styles.playerLink, { flex: 1 }]} numberOfLines={1}>
-                {row.competitor_name}
+                {row.player_name}
               </Text>
               <Text style={[styles.numMuted, styles.colMd]} numberOfLines={1}>
                 {row.won}–{row.lost}

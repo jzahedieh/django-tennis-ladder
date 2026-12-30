@@ -8,21 +8,18 @@ from django.utils.html import format_html
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
-    CompetitorAlias,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
     EditionRating,
     HandicapRuleSet,
     ImportRun,
+    PlayerAlias,
     Round,
     TournamentMatch,
     UnresolvedIdentity,
 )
 from competitions.services.identity_admin import (
-    anonymize_competitors,
-    link_competitor_to_ladder_player,
     resolve_unresolved_create_new,
     resolve_unresolved_to_existing,
 )
@@ -31,24 +28,14 @@ from competitions.services.notifications import (
     notify_draws_published,
     notify_tournament_match_decided,
 )
-from ladder.models import Player as LadderPlayer
+from ladder.models import Player
 
 
 class LinkUnresolvedForm(forms.Form):
-    competitor = forms.ModelChoiceField(
-        queryset=Competitor.objects.order_by("last_name", "first_name"),
+    player = forms.ModelChoiceField(
+        queryset=Player.objects.order_by("last_name", "first_name"),
         required=True,
-        label="Target Competitor",
-    )
-
-
-class LinkLadderPlayerForm(forms.Form):
-    ladder_player = forms.ModelChoiceField(
-        queryset=LadderPlayer.objects.filter(competitor__isnull=True).order_by(
-            "last_name", "first_name"
-        ),
-        required=True,
-        label="Target Ladder Player",
+        label="Target Player",
     )
 
 
@@ -106,85 +93,18 @@ class CompetitionEditionAdmin(admin.ModelAdmin):
             notify_draws_published(obj)
 
 
-class CompetitorAliasInline(admin.TabularInline):
-    model = CompetitorAlias
-    extra = 0
-    fields = ("raw_name", "normalized_name", "source", "external_id")
-    readonly_fields = ("normalized_name",)
-
-
-@admin.register(Competitor)
-class CompetitorAdmin(admin.ModelAdmin):
-    list_display = (
-        "id",
-        "first_name",
-        "last_name",
-        "gender",
-        "club_team_tier",
-        "ladder_player",
-        "user",
-        "is_anonymized",
-        "anonymized_label",
-    )
-    list_filter = ("is_anonymized", "gender", "club_team_tier")
-    search_fields = ("first_name", "last_name", "aliases__raw_name", "aliases__normalized_name")
-    raw_id_fields = ("ladder_player", "user")
-    readonly_fields = ("merge_history",)
-    inlines = [CompetitorAliasInline]
-    actions = ["link_to_ladder_player", "anonymize_selected_competitors"]
-
-    @admin.action(description="Anonymize selected competitors (set is_anonymized=True)")
-    def anonymize_selected_competitors(self, request, queryset):
-        updated = anonymize_competitors(queryset)
-        self.message_user(
-            request,
-            f"Anonymized {updated} competitor(s).",
-            level=messages.SUCCESS,
-        )
-
-    @admin.action(description="Link selected competitor to a ladder.Player")
-    def link_to_ladder_player(self, request, queryset):
-        if queryset.count() != 1:
-            self.message_user(
-                request,
-                "Select exactly one Competitor to link to a ladder.Player.",
-                level=messages.WARNING,
-            )
-            return None
-
-        competitor = queryset.first()
-        if request.POST.get("apply"):
-            form = LinkLadderPlayerForm(request.POST)
-            if form.is_valid():
-                lp = form.cleaned_data["ladder_player"]
-                link_competitor_to_ladder_player(competitor, lp)
-                self.message_user(
-                    request,
-                    f"Linked {competitor} to ladder player {lp.full_name(authenticated=True)}.",
-                    level=messages.SUCCESS,
-                )
-                return None
-        else:
-            form = LinkLadderPlayerForm()
-
-        return render(
-            request,
-            "admin/competitions/link_ladder_player.html",
-            {
-                **self.admin_site.each_context(request),
-                "competitor": competitor,
-                "form": form,
-                "title": "Link Competitor to Ladder Player",
-            },
-        )
-
-
-@admin.register(CompetitorAlias)
-class CompetitorAliasAdmin(admin.ModelAdmin):
-    list_display = ("raw_name", "normalized_name", "competitor", "source", "external_id")
+@admin.register(PlayerAlias)
+class PlayerAliasAdmin(admin.ModelAdmin):
+    list_display = ("raw_name", "normalized_name", "player", "source", "external_id")
     list_filter = ("source",)
-    search_fields = ("raw_name", "normalized_name", "external_id", "competitor__first_name", "competitor__last_name")
-    raw_id_fields = ("competitor",)
+    search_fields = (
+        "raw_name",
+        "normalized_name",
+        "external_id",
+        "player__first_name",
+        "player__last_name",
+    )
+    raw_id_fields = ("player",)
 
 
 @admin.register(ImportRun)
@@ -249,17 +169,17 @@ class UnresolvedIdentityAdmin(admin.ModelAdmin):
         "normalized_name",
         "status",
         "top_suggestion",
-        "resolved_competitor",
+        "resolved_player",
         "import_run",
         "created_at",
     )
     list_filter = ("status", "import_run__provider")
     search_fields = ("raw_name", "normalized_name")
-    raw_id_fields = ("import_run", "resolved_competitor")
+    raw_id_fields = ("import_run", "resolved_player")
     readonly_fields = ("formatted_suggestions", "created_at", "updated_at")
     actions = [
-        "link_to_existing_competitor",
-        "create_new_competitor",
+        "link_to_existing_player",
+        "create_new_player",
         "mark_as_ignored",
     ]
 
@@ -278,13 +198,13 @@ class UnresolvedIdentityAdmin(admin.ModelAdmin):
             json.dumps(obj.suggested_candidates_json or [], indent=2),
         )
 
-    @admin.action(description="Link selected unresolved identity to existing Competitor")
-    def link_to_existing_competitor(self, request, queryset):
+    @admin.action(description="Link selected unresolved identity to existing Player")
+    def link_to_existing_player(self, request, queryset):
         items = list(queryset.select_related("import_run"))
         if request.POST.get("apply"):
             form = LinkUnresolvedForm(request.POST)
             if form.is_valid():
-                target = form.cleaned_data["competitor"]
+                target = form.cleaned_data["player"]
                 total_backfilled = 0
                 for item in items:
                     res = resolve_unresolved_to_existing(item, target)
@@ -300,8 +220,8 @@ class UnresolvedIdentityAdmin(admin.ModelAdmin):
             initial = {}
             if len(items) == 1 and items[0].suggested_candidates_json:
                 first_cand = items[0].suggested_candidates_json[0]
-                if first_cand.get("competitor_id"):
-                    initial["competitor"] = first_cand["competitor_id"]
+                if first_cand.get("player_id"):
+                    initial["player"] = first_cand["player_id"]
             form = LinkUnresolvedForm(initial=initial)
 
         return render(
@@ -311,12 +231,12 @@ class UnresolvedIdentityAdmin(admin.ModelAdmin):
                 **self.admin_site.each_context(request),
                 "items": items,
                 "form": form,
-                "title": "Link Unresolved Identities to Competitor",
+                "title": "Link Unresolved Identities to Player",
             },
         )
 
-    @admin.action(description="Create new Competitor from selected unresolved identities")
-    def create_new_competitor(self, request, queryset):
+    @admin.action(description="Create new Player from selected unresolved identities")
+    def create_new_player(self, request, queryset):
         created = 0
         total_backfilled = 0
         for item in queryset.select_related("import_run"):
@@ -326,7 +246,7 @@ class UnresolvedIdentityAdmin(admin.ModelAdmin):
                 total_backfilled += res["backfilled_members"]
         self.message_user(
             request,
-            f"Created {created} new competitor(s) and backfilled {total_backfilled} entrant member(s).",
+            f"Created {created} new player(s) and backfilled {total_backfilled} entrant member(s).",
             level=messages.SUCCESS,
         )
 
@@ -347,23 +267,23 @@ class EditionRatingAdmin(admin.ModelAdmin):
         "category",
         "grade",
         "suggested_grade",
-        "competitor",
-        "competitor_a",
-        "competitor_b",
+        "player",
+        "player_a",
+        "player_b",
         "overridden_by",
         "overridden_at",
     )
     list_filter = ("edition", "category", "grade")
     search_fields = (
-        "competitor__first_name",
-        "competitor__last_name",
-        "competitor_a__first_name",
-        "competitor_a__last_name",
-        "competitor_b__first_name",
-        "competitor_b__last_name",
+        "player__first_name",
+        "player__last_name",
+        "player_a__first_name",
+        "player_a__last_name",
+        "player_b__first_name",
+        "player_b__last_name",
         "override_reason",
     )
-    raw_id_fields = ("competitor", "competitor_a", "competitor_b", "overridden_by")
+    raw_id_fields = ("player", "player_a", "player_b", "overridden_by")
 
 
 @admin.register(Draw)
@@ -386,8 +306,8 @@ class DrawAdmin(admin.ModelAdmin):
 class DrawEntrantMemberInline(admin.TabularInline):
     model = DrawEntrantMember
     extra = 0
-    fields = ("slot", "competitor", "raw_name")
-    raw_id_fields = ("competitor",)
+    fields = ("slot", "player", "raw_name")
+    raw_id_fields = ("player",)
 
 
 @admin.register(DrawEntrant)
@@ -401,9 +321,9 @@ class DrawEntrantAdmin(admin.ModelAdmin):
 
 @admin.register(DrawEntrantMember)
 class DrawEntrantMemberAdmin(admin.ModelAdmin):
-    list_display = ("entrant", "slot", "competitor", "raw_name")
-    search_fields = ("raw_name", "competitor__first_name", "competitor__last_name")
-    raw_id_fields = ("entrant", "competitor")
+    list_display = ("entrant", "slot", "player", "raw_name")
+    search_fields = ("raw_name", "player__first_name", "player__last_name")
+    raw_id_fields = ("entrant", "player")
 
 
 @admin.register(Round)

@@ -3,13 +3,13 @@ from collections import Counter, defaultdict
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     TournamentMatch,
     draw_event_rank,
 )
-from competitions.privacy import filter_visible_editions, format_competitor_name
+from competitions.privacy import filter_visible_editions, format_player_name
+from ladder.models import Player
 from competitions.services.brookside_2026_tables import GRADE_RANK, GRADE_SCALE
 
 VALID_GRADES_SET = frozenset(GRADE_SCALE)
@@ -405,7 +405,7 @@ class CompetitionStatsService:
         entrants = list(
             DrawEntrant.objects.filter(draw_id__in=filtered_draw_ids, is_bye=False)
             .select_related("draw__edition")
-            .prefetch_related("members__competitor")
+            .prefetch_related("members__player")
         )
         entrant_by_id = {e.id: e for e in entrants}
 
@@ -443,7 +443,7 @@ class CompetitionStatsService:
             }
         )
 
-        active_competitor_ids: set[int] = set()
+        active_player_ids: set[int] = set()
         edition_draws_count: Counter[int] = Counter()
         edition_players: dict[int, set[int]] = defaultdict(set)
         edition_matches_played: Counter[int] = Counter()
@@ -451,38 +451,36 @@ class CompetitionStatsService:
         for d in draws:
             edition_draws_count[d.edition_id] += 1
 
-        # Precompute unique linked competitors per entrant
-        entrant_competitors: dict[int, list[Competitor]] = {}
+        entrant_players: dict[int, list[Player]] = {}
         for ent in entrants:
-            seen_cids: set[int] = set()
-            linked: list[Competitor] = []
+            seen_pids: set[int] = set()
+            linked: list[Player] = []
             for mem in ent.members.all():
-                if mem.competitor_id is not None and mem.competitor_id not in seen_cids:
-                    seen_cids.add(mem.competitor_id)
-                    c = mem.competitor
-                    linked.append(c)
-                    if c.id not in comp_info:
-                        comp_info[c.id] = {
-                            "competitor_id": c.id,
-                            "competitor_slug": c.slug or str(c.id),
-                            "competitor_name": format_competitor_name(
-                                c, authenticated=authenticated
+                if mem.player_id is not None and mem.player_id not in seen_pids:
+                    seen_pids.add(mem.player_id)
+                    p = mem.player
+                    linked.append(p)
+                    if p.id not in comp_info:
+                        comp_info[p.id] = {
+                            "player_id": p.id,
+                            "player_slug": p.slug or str(p.id),
+                            "player_name": format_player_name(
+                                p, authenticated=authenticated
                             ),
-                            "is_anonymized": bool(c.is_anonymized),
+                            "is_anonymized": bool(p.is_anonymized),
                         }
-                    active_competitor_ids.add(c.id)
-                    comp_editions[c.id].add(ent.draw.edition.year)
-                    comp_stats[c.id]["draws_entered"] += 1
-                    edition_players[ent.draw.edition_id].add(c.id)
-            entrant_competitors[ent.id] = linked
+                    active_player_ids.add(p.id)
+                    comp_editions[p.id].add(ent.draw.edition.year)
+                    comp_stats[p.id]["draws_entered"] += 1
+                    edition_players[ent.draw.edition_id].add(p.id)
+            entrant_players[ent.id] = linked
 
-        # Doubles partnerships map: (lo_cid, hi_cid) -> stats
         partnership_stats: dict[tuple[int, int], dict] = {}
         for ent in entrants:
             draw = draw_by_id[ent.draw_id]
             if not draw.is_doubles:
                 continue
-            linked = entrant_competitors.get(ent.id, [])
+            linked = entrant_players.get(ent.id, [])
             if len(linked) != 2:
                 continue
             lo_c, hi_c = sorted(linked, key=lambda c: c.id)
@@ -493,7 +491,7 @@ class CompetitionStatsService:
                 ref_b = comp_info[hi_c.id]
                 ordered_refs = sorted(
                     [ref_a, ref_b],
-                    key=lambda r: (r["competitor_name"].lower(), r["competitor_id"]),
+                    key=lambda r: (r["player_name"].lower(), r["player_id"]),
                 )
                 bucket = {
                     "pair_key": f"{lo_c.id},{hi_c.id}",
@@ -516,8 +514,8 @@ class CompetitionStatsService:
             short_badge = _short_event_badge(d)
             ev_key = classify_draw_event(d)
 
-            if d.champion_entrant_id and d.champion_entrant_id in entrant_competitors:
-                champ_comps = entrant_competitors[d.champion_entrant_id]
+            if d.champion_entrant_id and d.champion_entrant_id in entrant_players:
+                champ_comps = entrant_players[d.champion_entrant_id]
                 for c in champ_comps:
                     st = comp_stats[c.id]
                     if d.is_plate:
@@ -541,8 +539,8 @@ class CompetitionStatsService:
                         else:
                             p_bucket["main_titles"] += 1
 
-            if d.runner_up_entrant_id and d.runner_up_entrant_id in entrant_competitors:
-                ru_comps = entrant_competitors[d.runner_up_entrant_id]
+            if d.runner_up_entrant_id and d.runner_up_entrant_id in entrant_players:
+                ru_comps = entrant_players[d.runner_up_entrant_id]
                 for c in ru_comps:
                     st = comp_stats[c.id]
                     if d.is_plate:
@@ -697,8 +695,8 @@ class CompetitionStatsService:
                 retirements_count += 1
 
             a_won = m.winner_id == ea.id
-            a_comps = entrant_competitors.get(ea.id, [])
-            b_comps = entrant_competitors.get(eb.id, [])
+            a_comps = entrant_players.get(ea.id, [])
+            b_comps = entrant_players.get(eb.id, [])
 
             for c in a_comps:
                 comp_stats[c.id]["played"] += 1
@@ -916,7 +914,7 @@ class CompetitionStatsService:
                     -r["main_titles"],
                     -r["finals"],
                     -r["_won"],
-                    r["competitor_name"],
+                    r["player_name"],
                 ),
             )[:max_rows]
         ]
@@ -930,7 +928,7 @@ class CompetitionStatsService:
                     -r["titles"],
                     -r["main_titles"],
                     -r["_won"],
-                    r["competitor_name"],
+                    r["player_name"],
                 ),
             )[:max_rows]
         ]
@@ -941,7 +939,7 @@ class CompetitionStatsService:
                 -r["won"],
                 -r["win_rate"],
                 -r["played"],
-                r["competitor_name"],
+                r["player_name"],
             ),
         )[:max_rows]
 
@@ -952,7 +950,7 @@ class CompetitionStatsService:
                 -r["win_rate"],
                 -r["won"],
                 -r["played"],
-                r["competitor_name"],
+                r["player_name"],
             ),
         )[:max_rows]
 
@@ -964,7 +962,7 @@ class CompetitionStatsService:
                     -r["draws_entered"],
                     -r["played"],
                     -r["won"],
-                    r["competitor_name"],
+                    r["player_name"],
                 ),
             )[:max_rows]
         else:
@@ -974,11 +972,10 @@ class CompetitionStatsService:
                     -r["played"],
                     -r["draws_entered"],
                     -r["won"],
-                    r["competitor_name"],
+                    r["player_name"],
                 ),
             )[:max_rows]
 
-        # Partnerships leaderboard
         top_partnerships = []
         for p in partnership_stats.values():
             if p["played"] <= 0 and p["titles"] <= 0:
@@ -986,17 +983,17 @@ class CompetitionStatsService:
             wr = round((p["won"] / p["played"]) * 100.0, 1) if p["played"] > 0 else 0.0
             pa = p["partner_a"]
             pb = p["partner_b"]
-            pair_label = f"{pa['competitor_name']} & {pb['competitor_name']}"
+            pair_label = f"{pa['player_name']} & {pb['player_name']}"
             top_partnerships.append(
                 {
                     "pair_key": p["pair_key"],
-                    "partner_a_id": pa["competitor_id"],
-                    "partner_a_slug": pa["competitor_slug"],
-                    "partner_a_name": pa["competitor_name"],
+                    "partner_a_id": pa["player_id"],
+                    "partner_a_slug": pa["player_slug"],
+                    "partner_a_name": pa["player_name"],
                     "partner_a_anonymized": pa["is_anonymized"],
-                    "partner_b_id": pb["competitor_id"],
-                    "partner_b_slug": pb["competitor_slug"],
-                    "partner_b_name": pb["competitor_name"],
+                    "partner_b_id": pb["player_id"],
+                    "partner_b_slug": pb["player_slug"],
+                    "partner_b_name": pb["player_name"],
                     "partner_b_anonymized": pb["is_anonymized"],
                     "draws_together": p["draws_together"],
                     "played": p["played"],
@@ -1033,9 +1030,9 @@ class CompetitionStatsService:
                 continue
             lo_info = comp_info[lo_id]
             hi_info = comp_info[hi_id]
-            if (lo_wins, hi_info["competitor_name"]) >= (
+            if (lo_wins, hi_info["player_name"]) >= (
                 hi_wins,
-                lo_info["competitor_name"],
+                lo_info["player_name"],
             ):
                 ca_info, ca_wins = lo_info, lo_wins
                 cb_info, cb_wins = hi_info, hi_wins
@@ -1045,16 +1042,16 @@ class CompetitionStatsService:
 
             top_rivalries.append(
                 {
-                    "competitor_a_id": ca_info["competitor_id"],
-                    "competitor_a_slug": ca_info["competitor_slug"],
-                    "competitor_a_name": ca_info["competitor_name"],
-                    "competitor_a_anonymized": ca_info["is_anonymized"],
-                    "competitor_a_wins": ca_wins,
-                    "competitor_b_id": cb_info["competitor_id"],
-                    "competitor_b_slug": cb_info["competitor_slug"],
-                    "competitor_b_name": cb_info["competitor_name"],
-                    "competitor_b_anonymized": cb_info["is_anonymized"],
-                    "competitor_b_wins": cb_wins,
+                    "player_a_id": ca_info["player_id"],
+                    "player_a_slug": ca_info["player_slug"],
+                    "player_a_name": ca_info["player_name"],
+                    "player_a_anonymized": ca_info["is_anonymized"],
+                    "player_a_wins": ca_wins,
+                    "player_b_id": cb_info["player_id"],
+                    "player_b_slug": cb_info["player_slug"],
+                    "player_b_name": cb_info["player_name"],
+                    "player_b_anonymized": cb_info["is_anonymized"],
+                    "player_b_wins": cb_wins,
                     "matches_played": total,
                     "last_year": last_year,
                     "finals_met": finals_met,
@@ -1066,8 +1063,8 @@ class CompetitionStatsService:
                 -r["matches_played"],
                 -r["last_year"],
                 -r["finals_met"],
-                r["competitor_a_name"],
-                r["competitor_b_name"],
+                r["player_a_name"],
+                r["player_b_name"],
             )
         )
         top_rivalries = top_rivalries[:max_rows]
@@ -1161,7 +1158,7 @@ class CompetitionStatsService:
                 "editions_count": len(editions_history),
                 "draws_count": len(draws),
                 "matches_played": matches_played,
-                "active_players": len(active_competitor_ids),
+                "active_players": len(active_player_ids),
             },
             "match_insights": {
                 "completed_matches": completed_matches,

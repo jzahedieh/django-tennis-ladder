@@ -269,57 +269,57 @@ def _lookup_edition_grades_for_side(
     edition: CompetitionEdition,
     category: str,
     is_doubles: bool,
-    competitor_ids: list[int],
+    player_ids: list[int],
 ) -> list[str]:
     cat = (category or "").strip().lower()
     if cat == "mixed":
-        if len(competitor_ids) != 2:
+        if len(player_ids) != 2:
             raise HandicapCalculationError(
-                "Mixed handicap lookup by competitor IDs requires exactly 2 competitor IDs per side."
+                "Mixed handicap lookup by player IDs requires exactly 2 player IDs per side."
             )
-        cid_a, cid_b = sorted(competitor_ids)
+        pid_a, pid_b = sorted(player_ids)
         rating = EditionRating.objects.filter(
             edition=edition,
             category=EditionRating.Category.MIXED,
-            competitor_a_id=cid_a,
-            competitor_b_id=cid_b,
+            player_a_id=pid_a,
+            player_b_id=pid_b,
         ).first()
         return [rating.grade if rating else TBC_GRADE]
 
     expected = 2 if is_doubles else 1
-    if len(competitor_ids) != expected:
+    if len(player_ids) != expected:
         raise HandicapCalculationError(
             f"{cat.title()} {'doubles' if is_doubles else 'singles'} lookup requires "
-            f"{expected} competitor ID(s) per side."
+            f"{expected} player ID(s) per side."
         )
 
     ratings_by_id = dict(
         EditionRating.objects.filter(
             edition=edition,
             category=cat,
-            competitor_id__in=competitor_ids,
-        ).values_list("competitor_id", "grade")
+            player_id__in=player_ids,
+        ).values_list("player_id", "grade")
     )
-    return [ratings_by_id.get(cid, TBC_GRADE) for cid in competitor_ids]
+    return [ratings_by_id.get(pid, TBC_GRADE) for pid in player_ids]
 
 
-def calculate_handicap_for_competitors(
+def calculate_handicap_for_players(
     *,
     edition: CompetitionEdition,
     category: str,
     is_doubles: bool,
-    side_a_competitor_ids: list[int],
-    side_b_competitor_ids: list[int],
+    side_a_player_ids: list[int],
+    side_b_player_ids: list[int],
 ) -> HandicapResult:
     if edition.handicap_ruleset is None:
         raise HandicapCalculationError(
             f"Edition '{edition}' does not have a handicap_ruleset configured."
         )
     side_a_grades = _lookup_edition_grades_for_side(
-        edition, category, is_doubles, side_a_competitor_ids
+        edition, category, is_doubles, side_a_player_ids
     )
     side_b_grades = _lookup_edition_grades_for_side(
-        edition, category, is_doubles, side_b_competitor_ids
+        edition, category, is_doubles, side_b_player_ids
     )
     return calculate_handicap(
         ruleset=edition.handicap_ruleset,

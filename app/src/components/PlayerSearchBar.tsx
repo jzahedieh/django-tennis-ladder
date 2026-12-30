@@ -1,10 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Keyboard,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,41 +15,47 @@ import {
 
 import { apiClient } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { useCompetitions } from "../competitions/CompetitionContext";
 import { cardShadow, colors, radii, spacing } from "../theme/tokens";
 import {
   type NormalizedSearchOption,
-  type PlayerSearchMode,
-  mapCompetitorSearchOptions,
-  mapLadderSearchOptions,
-  resolvePlayerSearchMode,
+  mapPlayerSearchOptions,
 } from "../utils/playerSearch";
 
 export function PlayerSearchBar({
   compact = false,
-  mode,
   onSelect,
 }: {
   compact?: boolean;
-  mode?: PlayerSearchMode;
   onSelect?: () => void;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const { user } = useAuth();
-  const { currentCompetitionSlug } = useCompetitions();
-  const searchMode =
-    mode ?? resolvePlayerSearchMode(pathname, currentCompetitionSlug);
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [focused, setFocused] = useState(false);
+  const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearBlurTimer = useCallback(() => {
+    if (blurTimerRef.current !== null) {
+      clearTimeout(blurTimerRef.current);
+      blurTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
-    setQuery("");
-    setDebounced("");
-    setFocused(false);
-  }, [searchMode]);
+    return () => {
+      clearBlurTimer();
+    };
+  }, [clearBlurTimer]);
+
+  useEffect(() => {
+    if (query.trim().length === 0) {
+      clearBlurTimer();
+      setFocused(false);
+    }
+  }, [pathname, query, clearBlurTimer]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -57,31 +65,52 @@ export function PlayerSearchBar({
   }, [query]);
 
   const { data: options = [], isLoading } = useQuery<NormalizedSearchOption[]>({
-    queryKey: ["player-search", searchMode, user?.id ?? "anon", debounced],
+    queryKey: ["player-search", user?.id ?? "anon", debounced],
     enabled: debounced.length >= 2,
     queryFn: async () => {
-      if (searchMode === "competition") {
-        const { data, error } = await apiClient.GET(
-          "/v1/competitions/competitors/search/",
-          {
-            params: { query: { q: debounced, limit: 10 } },
-          }
-        );
-        if (error || !data) return [];
-        return mapCompetitorSearchOptions(data.options);
-      }
-
       const { data, error } = await apiClient.GET("/v1/players/search/", {
         params: { query: { q: debounced, limit: 10 } },
       });
       if (error || !data) return [];
-      return mapLadderSearchOptions(data.options);
+      return mapPlayerSearchOptions(data.options);
     },
   });
 
   const showDropdown = focused && debounced.length >= 2;
 
+  const handleChangeText = (text: string) => {
+    clearBlurTimer();
+    setQuery(text);
+    if (text.trim().length > 0) {
+      setFocused(true);
+    }
+  };
+
+  const handleFocus = () => {
+    clearBlurTimer();
+    setFocused(true);
+  };
+
+  const handleBlur = () => {
+    clearBlurTimer();
+    blurTimerRef.current = setTimeout(() => {
+      setFocused(false);
+      blurTimerRef.current = null;
+    }, 180);
+  };
+
+  const handleSubmitEditing = () => {
+    clearBlurTimer();
+    const trimmed = query.trim();
+    if (trimmed.length >= 2) {
+      setDebounced(trimmed);
+      setFocused(true);
+    }
+  };
+
   const handleSelect = (opt: NormalizedSearchOption) => {
+    clearBlurTimer();
+    Keyboard.dismiss();
     setQuery("");
     setDebounced("");
     setFocused(false);
@@ -101,9 +130,10 @@ export function PlayerSearchBar({
         <Ionicons name="search" size={16} color={colors.textMuted} />
         <TextInput
           value={query}
-          onChangeText={setQuery}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setTimeout(() => setFocused(false), 180)}
+          onChangeText={handleChangeText}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          onSubmitEditing={handleSubmitEditing}
           placeholder="Search players..."
           placeholderTextColor={colors.textMuted}
           autoCapitalize="words"
@@ -116,6 +146,7 @@ export function PlayerSearchBar({
         {query.length > 0 ? (
           <Pressable
             onPress={() => {
+              clearBlurTimer();
               setQuery("");
               setDebounced("");
             }}
@@ -128,35 +159,37 @@ export function PlayerSearchBar({
 
       {showDropdown ? (
         <View style={styles.dropdown}>
-          {isLoading ? (
-            <View style={styles.emptyRow}>
-              <Text style={styles.emptyText}>Searching...</Text>
-            </View>
-          ) : options.length === 0 ? (
-            <View style={styles.emptyRow}>
-              <Text style={styles.emptyText}>
-                {searchMode === "competition"
-                  ? "No tournament players found"
-                  : "No players found"}
-              </Text>
-            </View>
-          ) : (
-            options.map((opt) => (
-              <Pressable
-                key={opt.key}
-                onPress={() => handleSelect(opt)}
-                style={({ pressed }) => [
-                  styles.optionRow,
-                  pressed && styles.optionPressed,
-                ]}
-              >
-                <Text style={styles.optionName}>{opt.label}</Text>
-                {opt.subtext ? (
-                  <Text style={styles.optionMeta}>{opt.subtext}</Text>
-                ) : null}
-              </Pressable>
-            ))
-          )}
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+            style={styles.dropdownScroll}
+          >
+            {isLoading ? (
+              <View style={styles.emptyRow}>
+                <Text style={styles.emptyText}>Searching...</Text>
+              </View>
+            ) : options.length === 0 ? (
+              <View style={styles.emptyRow}>
+                <Text style={styles.emptyText}>No players found</Text>
+              </View>
+            ) : (
+              options.map((opt) => (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => handleSelect(opt)}
+                  style={({ pressed }) => [
+                    styles.optionRow,
+                    pressed && styles.optionPressed,
+                  ]}
+                >
+                  <Text style={styles.optionName}>{opt.label}</Text>
+                  {opt.subtext ? (
+                    <Text style={styles.optionMeta}>{opt.subtext}</Text>
+                  ) : null}
+                </Pressable>
+              ))
+            )}
+          </ScrollView>
         </View>
       ) : null}
     </View>
@@ -227,7 +260,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     overflow: "hidden",
     zIndex: 100,
+    elevation: 12,
     ...cardShadow,
+  },
+  dropdownScroll: {
+    maxHeight: 320,
   },
   optionRow: {
     paddingHorizontal: spacing.md,

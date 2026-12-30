@@ -62,9 +62,7 @@ export default function AccountScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, isHydrating, logout, refreshUser } = useAuth();
-  const { competitions, myCompetitorId, myCompetitorSlug } = useCompetitions();
-  const myCompetitorKey =
-    myCompetitorSlug ?? (myCompetitorId ? String(myCompetitorId) : null);
+  const { competitions } = useCompetitions();
   const { isDesktop } = useResponsive();
   const adminUrl = getAdminUrl(user);
   const showOrganiserWorkspace = canShowAnyCompetitionOrganiserWorkspace(
@@ -256,14 +254,6 @@ export default function AccountScreen() {
                 variant="secondary"
                 size="sm"
                 onPress={() => router.push(`/player/${data.player_slug || data.player_id}` as never)}
-              />
-            ) : null}
-            {myCompetitorKey ? (
-              <Button
-                label="Competition Profile"
-                variant="outline"
-                size="sm"
-                onPress={() => router.push(`/competitor/${myCompetitorKey}` as never)}
               />
             ) : null}
             {showOrganiserWorkspace ? (

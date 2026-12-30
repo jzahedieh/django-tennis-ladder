@@ -16,8 +16,8 @@ from competitions.services.entries import (
     sync_draw_entrant_grades_for_edition,
 )
 from competitions.services.handicap_engine import (
-    _resolve_genders_for_competitors,
-    is_tbc_competitor,
+    _resolve_genders_for_players,
+    is_tbc_player,
     normalize_historical_grade,
     suggest_mixed_rating,
 )
@@ -47,19 +47,19 @@ def serialize_draw_entrant(
 
     members_out = []
     for m in sorted(ent.members.all(), key=lambda x: (x.slot, x.id or 0)):
-        cid = m.competitor_id
-        comp = m.competitor
-        g = genders.get(cid, "") if cid else ""
+        pid = m.player_id
+        player = m.player
+        g = genders.get(pid, "") if pid else ""
         indiv_grade = ""
-        if uses_handicap and cid and g in {"men", "women"}:
-            indiv_grade = single_grades.get((g, cid), TBC_GRADE)
+        if uses_handicap and pid and g in {"men", "women"}:
+            indiv_grade = single_grades.get((g, pid), TBC_GRADE)
         members_out.append(
             {
                 "slot": m.slot,
-                "competitor_id": cid,
-                "raw_name": "" if (comp is not None and comp.is_anonymized) else m.raw_name,
+                "player_id": pid,
+                "raw_name": "" if (player is not None and player.is_anonymized) else m.raw_name,
                 "display_name": format_member_name(m, authenticated=True),
-                "is_tbc_placeholder": is_tbc_competitor(comp),
+                "is_tbc_placeholder": is_tbc_player(player),
                 "gender": g,
                 "individual_grade": indiv_grade,
             }
@@ -95,14 +95,14 @@ def _ensure_mixed_rating_for_pair(
     if man_comp is not None and woman_comp is not None:
         man_r = (
             EditionRating.objects.filter(
-                edition=draw.edition, category="men", competitor=man_comp
+                edition=draw.edition, category="men", player=man_comp
             )
             .values_list("grade", flat=True)
             .first()
         )
         woman_r = (
             EditionRating.objects.filter(
-                edition=draw.edition, category="women", competitor=woman_comp
+                edition=draw.edition, category="women", player=woman_comp
             )
             .values_list("grade", flat=True)
             .first()
@@ -118,8 +118,8 @@ def _ensure_mixed_rating_for_pair(
     rating_obj, created = EditionRating.objects.get_or_create(
         edition=draw.edition,
         category=EditionRating.Category.MIXED,
-        competitor_a=low_c,
-        competitor_b=high_c,
+        player_a=low_c,
+        player_b=high_c,
         defaults={
             "grade": TBC_GRADE,
             "suggested_grade": suggested,
@@ -136,7 +136,7 @@ def _unpair_single_entrant(draw: Draw, entrant: DrawEntrant) -> tuple[int, int]:
     if len(members) != 2:
         raise ValueError("Entrant does not have exactly 2 members to unpair.")
     m1, m2 = members[0], members[1]
-    c1, c2 = m1.competitor, m2.competitor
+    c1, c2 = m1.player, m2.player
 
     if m1.slot != 1:
         m1.slot = 1
@@ -166,8 +166,8 @@ def _unpair_single_entrant(draw: Draw, entrant: DrawEntrant) -> tuple[int, int]:
         EditionRating.objects.filter(
             edition=draw.edition,
             category=EditionRating.Category.MIXED,
-            competitor_a_id=low_id,
-            competitor_b_id=high_id,
+            player_a_id=low_id,
+            player_b_id=high_id,
             grade=TBC_GRADE,
             overridden_by__isnull=True,
             override_reason="",
@@ -190,12 +190,12 @@ def _pair_two_entrants(
         raise ValueError("Only 1-player unpaired entrants can be paired.")
 
     mem_a, mem_b = m_a[0], m_b[0]
-    if mem_a.competitor_id is None or mem_b.competitor_id is None:
-        raise ValueError("Both entrants must link to resolved competitors before pairing.")
-    if mem_a.competitor_id == mem_b.competitor_id:
+    if mem_a.player_id is None or mem_b.player_id is None:
+        raise ValueError("Both entrants must link to resolved players before pairing.")
+    if mem_a.player_id == mem_b.player_id:
         raise ValueError("Cannot pair a player with themselves.")
 
-    comp_a, comp_b = mem_a.competitor, mem_b.competitor
+    comp_a, comp_b = mem_a.player, mem_b.player
 
     # For Mixed doubles, keep Man in slot 1 and Woman in slot 2 when resolved
     if (
@@ -231,30 +231,30 @@ def _pair_two_entrants(
 
         sync_draw_entrant_grades_for_edition(
             draw.edition,
-            competitor_ids={comp_a.id, comp_b.id},
+            player_ids={comp_a.id, comp_b.id},
         )
     return ent_a, mixed_created
 
 
-def _load_draw_competitor_context(
+def _load_draw_player_context(
     draw: Draw,
 ) -> tuple[dict[int, str], dict[tuple[str, int], str]]:
     entrants = list(
-        draw.entrants.filter(is_bye=False).prefetch_related("members__competitor")
+        draw.entrants.filter(is_bye=False).prefetch_related("members__player")
     )
-    comps_by_id = {}
+    players_by_id = {}
     for ent in entrants:
         for mem in ent.members.all():
-            if mem.competitor is not None:
-                comps_by_id[mem.competitor.id] = mem.competitor
+            if mem.player is not None:
+                players_by_id[mem.player.id] = mem.player
 
     ratings = list(draw.edition.ratings.all())
     edition_draws = list(draw.edition.draws.prefetch_related("entrants__members"))
-    genders = _resolve_genders_for_competitors(comps_by_id, ratings, edition_draws)
+    genders = _resolve_genders_for_players(players_by_id, ratings, edition_draws)
     single_grades = {
-        (r.category, r.competitor_id): normalize_historical_grade(r.grade)
+        (r.category, r.player_id): normalize_historical_grade(r.grade)
         for r in ratings
-        if r.category in {"men", "women"} and r.competitor_id
+        if r.category in {"men", "women"} and r.player_id
     }
     return genders, single_grades
 
@@ -275,22 +275,22 @@ def pair_draw_entrants_randomly(
             paired_entrants = [
                 ent
                 for ent in draw.entrants.filter(is_bye=False).prefetch_related(
-                    "members__competitor"
+                    "members__player"
                 )
                 if ent.members.count() == 2
             ]
             for ent in paired_entrants:
                 _unpair_single_entrant(draw, ent)
 
-        genders, _ = _load_draw_competitor_context(draw)
+        genders, _ = _load_draw_player_context(draw)
         unpaired = [
             ent
             for ent in draw.entrants.filter(is_bye=False)
-            .prefetch_related("members__competitor")
+            .prefetch_related("members__player")
             .order_by("id")
             if ent.members.count() == 1
-            and ent.members.all()[0].competitor is not None
-            and not is_tbc_competitor(ent.members.all()[0].competitor)
+            and ent.members.all()[0].player is not None
+            and not is_tbc_player(ent.members.all()[0].player)
         ]
 
         rng = random.Random(seed)
@@ -303,7 +303,7 @@ def pair_draw_entrants_randomly(
             women_pool: list[DrawEntrant] = []
             unknown_pool: list[DrawEntrant] = []
             for ent in unpaired:
-                cid = ent.members.all()[0].competitor_id
+                cid = ent.members.all()[0].player_id
                 g = genders.get(cid, "")
                 if g == "men":
                     men_pool.append(ent)
@@ -362,24 +362,24 @@ def pair_draw_entrants_manually(
         _assert_no_draw_matches(draw)
         ent_a = (
             draw.entrants.filter(pk=entrant_a_id, is_bye=False)
-            .prefetch_related("members__competitor")
+            .prefetch_related("members__player")
             .first()
         )
         ent_b = (
             draw.entrants.filter(pk=entrant_b_id, is_bye=False)
-            .prefetch_related("members__competitor")
+            .prefetch_related("members__player")
             .first()
         )
         if ent_a is None or ent_b is None:
             raise ValueError("Both entrants must belong to this draw.")
 
-        genders, _ = _load_draw_competitor_context(draw)
+        genders, _ = _load_draw_player_context(draw)
         paired, _ = _pair_two_entrants(draw, ent_a, ent_b, genders=genders)
         paired = (
-            DrawEntrant.objects.prefetch_related("members__competitor")
+            DrawEntrant.objects.prefetch_related("members__player")
             .get(pk=paired.pk)
         )
-        genders_after, single_grades_after = _load_draw_competitor_context(draw)
+        genders_after, single_grades_after = _load_draw_player_context(draw)
         return serialize_draw_entrant(
             paired, genders=genders_after, single_grades=single_grades_after
         )
@@ -393,7 +393,7 @@ def unpair_draw_entrant(draw: Draw, *, entrant_id: int) -> dict:
         _assert_no_draw_matches(draw)
         ent = (
             draw.entrants.filter(pk=entrant_id, is_bye=False)
-            .prefetch_related("members__competitor")
+            .prefetch_related("members__player")
             .first()
         )
         if ent is None:
@@ -568,7 +568,7 @@ def generate_knockout_bracket(
 
         non_bye_entrants = list(
             draw.entrants.filter(is_bye=False)
-            .prefetch_related("members__competitor")
+            .prefetch_related("members__player")
             .order_by("seed", "id")
         )
         if draw.is_doubles:

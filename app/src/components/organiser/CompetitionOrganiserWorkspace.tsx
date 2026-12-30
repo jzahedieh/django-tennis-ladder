@@ -804,7 +804,7 @@ function CompetitionOrganiserWebWorkspace({
             <RatingsReviewTable
               year={workspace.edition.year}
               rows={workspace.ratings_review}
-              missingTeamCompetitors={workspace.missing_team_competitors}
+              missingTeamPlayers={workspace.missing_team_players}
               tbcEntrants={workspace.tbc_entrants}
               gradeScale={workspace.handicap_ruleset?.grade_scale}
               initialCategory={ratingsFocusCat}

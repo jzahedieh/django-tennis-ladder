@@ -83,8 +83,7 @@ const GRADES = [
 ];
 
 type ResolvedMemberChoice = {
-  competitor_id: number | null;
-  ladder_player_id: number | null;
+  player_id: number | null;
   raw_name: string;
   label: string;
   create_new?: boolean;
@@ -1114,16 +1113,14 @@ export function EntriesImportPanel({
   const [lateGrade, setLateGrade] = useState<string>("TBC");
   const [lateReason, setLateReason] = useState<string>("");
   const [lateSlot1, setLateSlot1] = useState<{
-    competitor_id?: number | null;
-    ladder_player_id?: number | null;
+    player_id?: number | null;
     label: string;
     newFirst?: string;
     newLast?: string;
     newGender?: string;
   } | null>(null);
   const [lateSlot2, setLateSlot2] = useState<{
-    competitor_id?: number | null;
-    ladder_player_id?: number | null;
+    player_id?: number | null;
     label: string;
     newFirst?: string;
     newLast?: string;
@@ -1307,8 +1304,7 @@ export function EntriesImportPanel({
           const selKey = isPair ? `${row.row_index}:${mIdx}` : gKey;
           if (m.status === "matched" && !initialSelections[selKey]) {
             initialSelections[selKey] = {
-              competitor_id: m.competitor_id ?? null,
-              ladder_player_id: m.ladder_player_id ?? null,
+              player_id: m.player_id ?? null,
               raw_name: m.raw_name,
               label: m.matched_display_name || m.raw_name,
             };
@@ -1352,15 +1348,13 @@ export function EntriesImportPanel({
         const sel = rowSelections[selKey];
         if (sel) {
           return {
-            competitor_id: sel.competitor_id,
-            ladder_player_id: sel.ladder_player_id,
+            player_id: sel.player_id,
             raw_name: sel.raw_name,
             gender: genderVal,
           };
         }
         return {
-          competitor_id: m.competitor_id ?? null,
-          ladder_player_id: m.ladder_player_id ?? null,
+          player_id: m.player_id ?? null,
           raw_name: m.raw_name,
           gender: genderVal,
         };
@@ -1454,8 +1448,8 @@ export function EntriesImportPanel({
           ? res.draws_touched.join(", ")
           : res.draw_slug;
       const msg = hasHandicap
-        ? `Imported ${res.entrants_created} entrant(s) into ${drawsLbl} (${res.competitors_created} new player(s), ${res.ratings_created} rating(s) created, ${res.ratings_auto_assigned ?? 0} auto-rated from prior/engine, ${res.entrants_skipped_duplicate} duplicate(s) skipped).`
-        : `Imported ${res.entrants_created} entrant(s) into ${drawsLbl} (${res.competitors_created} new player(s), ${res.entrants_skipped_duplicate} duplicate(s) skipped).`;
+        ? `Imported ${res.entrants_created} entrant(s) into ${drawsLbl} (${res.players_created} new player(s), ${res.ratings_created} rating(s) created, ${res.ratings_auto_assigned ?? 0} auto-rated from prior/engine, ${res.entrants_skipped_duplicate} duplicate(s) skipped).`
+        : `Imported ${res.entrants_created} entrant(s) into ${drawsLbl} (${res.players_created} new player(s), ${res.entrants_skipped_duplicate} duplicate(s) skipped).`;
       setNotice({
         type: "ok",
         text: msg,
@@ -1470,15 +1464,13 @@ export function EntriesImportPanel({
   const lateEntryMutation = useMutation({
     mutationFn: async () => {
       const ev = EVENTS.find((e) => e.key === lateEventKey) ?? EVENTS[0];
-      const compIds: number[] = [];
-      const lpIds: number[] = [];
+      const playerIds: number[] = [];
       const newPlayers: { first_name: string; last_name: string; gender: string }[] = [];
 
       const slotsToSend = ev.isDoubles && lateSlot2 ? [lateSlot1, lateSlot2] : [lateSlot1];
       for (const slot of slotsToSend) {
         if (!slot) throw new Error("Select at least Player 1 first.");
-        if (slot.competitor_id) compIds.push(slot.competitor_id);
-        else if (slot.ladder_player_id) lpIds.push(slot.ladder_player_id);
+        if (slot.player_id) playerIds.push(slot.player_id);
         else if (slot.newFirst) {
           newPlayers.push({
             first_name: slot.newFirst,
@@ -1496,8 +1488,7 @@ export function EntriesImportPanel({
             category: ev.category,
             is_doubles: ev.isDoubles,
             add_to_draw: true,
-            competitor_ids: compIds,
-            ladder_player_ids: lpIds,
+            player_ids: playerIds,
             new_players: newPlayers,
             grade: hasHandicap ? lateGrade : "",
             override_reason: lateReason,
@@ -1536,8 +1527,7 @@ export function EntriesImportPanel({
       entrant: OrganiserDrawEntrantOptionOut;
       slot: number;
       choice: {
-        competitor_id?: number | null;
-        ladder_player_id?: number | null;
+        player_id?: number | null;
         raw_name?: string;
       };
     }) => {
@@ -1545,15 +1535,12 @@ export function EntriesImportPanel({
         .filter((m) => m.slot !== slot)
         .map((m) => ({
           slot: m.slot,
-          competitor_id: m.competitor_id,
+          player_id: m.player_id,
           raw_name: m.raw_name,
         }));
       merged.push({
         slot,
-        competitor_id: choice.competitor_id ?? null,
-        ...(choice.ladder_player_id
-          ? { ladder_player_id: choice.ladder_player_id }
-          : {}),
+        player_id: choice.player_id ?? null,
         raw_name: choice.raw_name ?? "",
       });
 
@@ -1803,8 +1790,7 @@ export function EntriesImportPanel({
       setRowSelections((prev) => ({
         ...prev,
         [pickerTarget.selKey]: {
-          competitor_id: opt.competitor_id ?? null,
-          ladder_player_id: opt.ladder_player_id ?? null,
+          player_id: opt.player_id ?? null,
           raw_name: pickerTarget.rawName,
           label: opt.display_name,
         },
@@ -1815,8 +1801,7 @@ export function EntriesImportPanel({
       setPickerTarget(null);
     } else if (latePickerSlot) {
       const val = {
-        competitor_id: opt.competitor_id ?? null,
-        ladder_player_id: opt.ladder_player_id ?? null,
+        player_id: opt.player_id ?? null,
         label: opt.display_name,
       };
       if (latePickerSlot === 1) setLateSlot1(val);
@@ -1827,8 +1812,7 @@ export function EntriesImportPanel({
         entrant: swapTarget.entrant,
         slot: swapTarget.slot,
         choice: {
-          competitor_id: opt.competitor_id ?? null,
-          ladder_player_id: opt.ladder_player_id ?? null,
+          player_id: opt.player_id ?? null,
           raw_name: opt.display_name,
         },
       });
@@ -1848,8 +1832,7 @@ export function EntriesImportPanel({
       setRowSelections((prev) => ({
         ...prev,
         [pickerTarget.selKey]: {
-          competitor_id: null,
-          ladder_player_id: null,
+          player_id: null,
           raw_name: full,
           label: `${full} (New)`,
           create_new: true,
@@ -2371,10 +2354,8 @@ export function EntriesImportPanel({
                                                   setRowSelections((prev) => ({
                                                     ...prev,
                                                     [selKey]: {
-                                                      competitor_id:
-                                                        cand.competitor_id ?? null,
-                                                      ladder_player_id:
-                                                        cand.ladder_player_id ?? null,
+                                                      player_id:
+                                                        cand.player_id ?? null,
                                                       raw_name: m.raw_name,
                                                       label: cand.display_name,
                                                     },
@@ -2392,8 +2373,7 @@ export function EntriesImportPanel({
                                                 setRowSelections((prev) => ({
                                                   ...prev,
                                                   [selKey]: {
-                                                    competitor_id: null,
-                                                    ladder_player_id: null,
+                                                    player_id: null,
                                                     raw_name: m.raw_name,
                                                     label: `${m.raw_name} (New)`,
                                                     create_new: true,
@@ -2575,8 +2555,8 @@ export function EntriesImportPanel({
           </Text>
           <Text style={styles.panelSub}>
             {hasHandicap
-              ? "Search existing competitors or unlinked Singles Ladder players (or create a new player) and add them directly to Ratings & Draw."
-              : "Search existing competitors or unlinked Singles Ladder players (or create a new player) and add them directly to the Draw."}
+              ? "Search existing players (or create a new player) and add them directly to Ratings & Draw."
+              : "Search existing players (or create a new player) and add them directly to the Draw."}
           </Text>
 
           <View style={styles.pillRow}>
@@ -2867,7 +2847,7 @@ export function EntriesImportPanel({
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Search competitors & ladder players..."
+              placeholder="Search players..."
               placeholderTextColor={colors.textMuted}
               style={styles.inlineInput}
               autoFocus
@@ -2882,12 +2862,12 @@ export function EntriesImportPanel({
                 <ActivityIndicator size="small" color={colors.navy} />
               ) : (peopleSearchQuery.data ?? []).length === 0 ? (
                 <Text style={styles.mutedHint}>
-                  No matches found. Create a new competitor below.
+                  No matches found. Create a new player below.
                 </Text>
               ) : (
                 (peopleSearchQuery.data ?? []).map((opt) => (
                   <Pressable
-                    key={`${opt.kind}-${opt.competitor_id ?? opt.ladder_player_id}`}
+                    key={`player-${opt.player_id}`}
                     onPress={() => handlePersonSelectedFromModal(opt)}
                     style={styles.searchOptionRow}
                   >
@@ -2896,9 +2876,7 @@ export function EntriesImportPanel({
                         {opt.display_name}
                       </Text>
                       <Text style={styles.searchOptionSub}>
-                        {opt.competitor_id
-                          ? "Existing Competitor"
-                          : "Ladder Player (auto-links)"}
+                        Player
                         {opt.latest_ladder_div
                           ? ` · Div ${opt.latest_ladder_div}`
                           : ""}
@@ -2916,7 +2894,7 @@ export function EntriesImportPanel({
 
             <View style={styles.newPersonBox}>
               <Text style={styles.newPersonTitle}>
-                Or Create New Competitor
+                Or Create New Player
               </Text>
               <View style={styles.newPersonInputs}>
                 <TextInput

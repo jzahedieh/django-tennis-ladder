@@ -194,7 +194,7 @@ export function CompetitionDrawsSection({
       queryClient.invalidateQueries({ queryKey: ["competition-draw"] }),
       queryClient.invalidateQueries({ queryKey: ["competition-edition"] }),
       queryClient.invalidateQueries({ queryKey: ["competition-stats"] }),
-      queryClient.invalidateQueries({ queryKey: ["competitor-profile"] }),
+      queryClient.invalidateQueries({ queryKey: ["player-competitions-profile"] }),
       queryClient.invalidateQueries({ queryKey: ["organiser-brookside-workspace"] }),
       queryClient.invalidateQueries({ queryKey: ["organiser-brookside-editions"] }),
       queryClient.invalidateQueries({ queryKey: ["organiser-workspace"] }),
@@ -223,8 +223,8 @@ export function CompetitionDrawsSection({
         {ent.members.map((m, idx) => (
           <React.Fragment key={`${m.slot}-${m.display_name}`}>
             {idx > 0 ? <Text style={styles.rohAmp}> &amp; </Text> : null}
-            {m.competitor_id !== null && m.competitor_id !== undefined ? (
-              <Pressable onPress={() => router.push(`/competitor/${m.competitor_slug || m.competitor_id!}` as never)}>
+            {m.player_id !== null && m.player_id !== undefined ? (
+              <Pressable onPress={() => router.push(`/player/${m.player_slug || m.player_id!}?tab=competitions` as never)}>
                 <Text style={[styles.rohVal, styles.rohLink]}>{m.display_name}</Text>
               </Pressable>
             ) : (

@@ -2,8 +2,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from competitions.normalization import clean_display_name, normalize_name
-from tennis.slugs import build_person_slug
+from competitions.normalization import normalize_name
 
 
 class Competition(models.Model):
@@ -113,123 +112,15 @@ class CompetitionEdition(models.Model):
         return f"{self.competition.name} {self.year}"
 
 
-class Competitor(models.Model):
-    class ClubTeamTier(models.IntegerChoices):
-        NON_TEAM = 0, "Non-team / Social"
-        TEAM_1 = 1, "Team 1"
-        TEAM_2 = 2, "Team 2"
-        TEAM_3 = 3, "Team 3"
-        TEAM_4 = 4, "Team 4"
-        TEAM_5 = 5, "Team 5"
-        TEAM_6 = 6, "Team 6"
-
-    class Gender(models.TextChoices):
-        MEN = "men", "Men"
-        WOMEN = "women", "Women"
-
-    first_name = models.CharField(max_length=100)
-    last_name = models.CharField(max_length=100, blank=True, default="")
-    slug = models.SlugField(max_length=140, unique=True, null=True, blank=True)
-    ladder_player = models.OneToOneField(
-        "ladder.Player",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="competitor",
-    )
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="competitors",
-    )
-    club_team_tier = models.PositiveSmallIntegerField(
-        null=True,
-        blank=True,
-        choices=ClubTeamTier.choices,
-        db_index=True,
-        help_text="Club team tier (1-6), 0 for non-team/social, or blank if unknown.",
-    )
-    gender = models.CharField(
-        max_length=10,
-        choices=Gender.choices,
-        blank=True,
-        default="",
-        db_index=True,
-    )
-    coach_notes = models.TextField(blank=True, default="")
-    merge_history = models.TextField(
-        blank=True,
-        default="",
-        help_text="Audit log of duplicate Competitor records merged into this competitor.",
-    )
-    is_anonymized = models.BooleanField(default=False, db_index=True)
-    anonymized_label = models.CharField(max_length=100, default="Former Member")
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["last_name", "first_name"]
-        indexes = [
-            models.Index(fields=["last_name", "first_name"]),
-            models.Index(fields=["first_name"]),
-        ]
-
-    @property
-    def full_display_name(self) -> str:
-        if self.is_anonymized:
-            return self.anonymized_label or "Former Member"
-        return f"{self.first_name} {self.last_name}".strip()
-
-    @property
-    def normalized_full_name(self) -> str:
-        return normalize_name(f"{self.first_name} {self.last_name}".strip())
-
-    def _build_unique_slug(self) -> str:
-        assert self.pk is not None
-        if self.is_anonymized:
-            return f"former-member-{self.pk}"
-        return build_person_slug(
-            first_name=clean_display_name(self.first_name),
-            last_name=clean_display_name(self.last_name),
-            pk=self.pk,
-            existing_queryset=Competitor.objects,
-            fallback_prefix="competitor",
-        )
-
-    def save(self, *args, **kwargs):
-        creating = self.pk is None
-        if creating:
-            super().save(*args, **kwargs)
-            if not self.slug or (
-                self.is_anonymized and not self.slug.startswith("former-member-")
-            ):
-                self.slug = self._build_unique_slug()
-                Competitor.objects.filter(pk=self.pk).update(slug=self.slug)
-            return
-
-        if not self.slug or (
-            self.is_anonymized and not self.slug.startswith("former-member-")
-        ):
-            self.slug = self._build_unique_slug()
-        super().save(*args, **kwargs)
-
-    def __str__(self) -> str:
-        if self.is_anonymized:
-            return f"{self.anonymized_label} (#{self.pk})"
-        return f"{self.first_name} {self.last_name}".strip() or f"Competitor #{self.pk}"
-
-
-class CompetitorAlias(models.Model):
+class PlayerAlias(models.Model):
     class Source(models.TextChoices):
         MANUAL = "manual", "Manual"
         GSHEETS = "gsheets", "Google Sheets"
         JSON = "json", "JSON"
         LTA = "lta", "LTA"
 
-    competitor = models.ForeignKey(
-        Competitor,
+    player = models.ForeignKey(
+        "ladder.Player",
         on_delete=models.CASCADE,
         related_name="aliases",
     )
@@ -253,7 +144,7 @@ class CompetitorAlias(models.Model):
         ordering = ["normalized_name", "source"]
         indexes = [
             models.Index(fields=["source", "external_id"]),
-            models.Index(fields=["competitor", "normalized_name"]),
+            models.Index(fields=["player", "normalized_name"]),
         ]
 
     def save(self, *args, **kwargs):
@@ -266,7 +157,7 @@ class CompetitorAlias(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
-        return f"{self.raw_name} -> {self.competitor_id} ({self.source})"
+        return f"{self.raw_name} -> {self.player_id} ({self.source})"
 
 
 class ImportRun(models.Model):
@@ -326,8 +217,8 @@ class UnresolvedIdentity(models.Model):
         default=Status.PENDING,
         db_index=True,
     )
-    resolved_competitor = models.ForeignKey(
-        Competitor,
+    resolved_player = models.ForeignKey(
+        "ladder.Player",
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
@@ -390,22 +281,22 @@ class EditionRating(models.Model):
         default=Grade.TBC,
         db_index=True,
     )
-    competitor = models.ForeignKey(
-        Competitor,
+    player = models.ForeignKey(
+        "ladder.Player",
         null=True,
         blank=True,
         on_delete=models.CASCADE,
         related_name="edition_ratings",
     )
-    competitor_a = models.ForeignKey(
-        Competitor,
+    player_a = models.ForeignKey(
+        "ladder.Player",
         null=True,
         blank=True,
         on_delete=models.CASCADE,
         related_name="mixed_ratings_as_a",
     )
-    competitor_b = models.ForeignKey(
-        Competitor,
+    player_b = models.ForeignKey(
+        "ladder.Player",
         null=True,
         blank=True,
         on_delete=models.CASCADE,
@@ -433,11 +324,11 @@ class EditionRating(models.Model):
         ordering = ["edition", "category", "grade", "id"]
         constraints = [
             models.UniqueConstraint(
-                fields=["edition", "category", "competitor"],
+                fields=["edition", "category", "player"],
                 name="uniq_edition_rating_single",
             ),
             models.UniqueConstraint(
-                fields=["edition", "category", "competitor_a", "competitor_b"],
+                fields=["edition", "category", "player_a", "player_b"],
                 name="uniq_edition_rating_mixed_pair",
             ),
         ]
@@ -448,38 +339,38 @@ class EditionRating(models.Model):
     def _canonicalize_pair(self):
         if (
             self.category == self.Category.MIXED
-            and self.competitor_a_id is not None
-            and self.competitor_b_id is not None
-            and self.competitor_a_id > self.competitor_b_id
+            and self.player_a_id is not None
+            and self.player_b_id is not None
+            and self.player_a_id > self.player_b_id
         ):
-            self.competitor_a_id, self.competitor_b_id = (
-                self.competitor_b_id,
-                self.competitor_a_id,
+            self.player_a_id, self.player_b_id = (
+                self.player_b_id,
+                self.player_a_id,
             )
 
     def clean(self):
         self._canonicalize_pair()
         if self.category == self.Category.MIXED:
-            if self.competitor_id is not None:
+            if self.player_id is not None:
                 raise ValidationError(
-                    "Mixed ratings must use competitor_a and competitor_b, not competitor."
+                    "Mixed ratings must use player_a and player_b, not player."
                 )
-            if self.competitor_a_id is None or self.competitor_b_id is None:
+            if self.player_a_id is None or self.player_b_id is None:
                 raise ValidationError(
-                    "Mixed ratings require both competitor_a and competitor_b."
+                    "Mixed ratings require both player_a and player_b."
                 )
-            if self.competitor_a_id == self.competitor_b_id:
+            if self.player_a_id == self.player_b_id:
                 raise ValidationError(
-                    "Mixed ratings must reference two distinct competitors."
+                    "Mixed ratings must reference two distinct players."
                 )
         else:
-            if self.competitor_id is None:
+            if self.player_id is None:
                 raise ValidationError(
-                    "Men/Women ratings require competitor to be set."
+                    "Men/Women ratings require player to be set."
                 )
-            if self.competitor_a_id is not None or self.competitor_b_id is not None:
+            if self.player_a_id is not None or self.player_b_id is not None:
                 raise ValidationError(
-                    "Men/Women ratings must not set competitor_a or competitor_b."
+                    "Men/Women ratings must not set player_a or player_b."
                 )
 
     def save(self, *args, **kwargs):
@@ -489,8 +380,8 @@ class EditionRating(models.Model):
 
     def __str__(self) -> str:
         if self.category == self.Category.MIXED:
-            return f"{self.edition} [mixed] {self.competitor_a_id} & {self.competitor_b_id}: {self.grade}"
-        return f"{self.edition} [{self.category}] {self.competitor_id}: {self.grade}"
+            return f"{self.edition} [mixed] {self.player_a_id} & {self.player_b_id}: {self.grade}"
+        return f"{self.edition} [{self.category}] {self.player_id}: {self.grade}"
 
 
 class Draw(models.Model):
@@ -666,12 +557,12 @@ class DrawEntrant(models.Model):
     def recompute_pair_key(self, save: bool = True) -> str:
         member_ids = sorted(
             {
-                m.competitor_id
+                m.player_id
                 for m in self.members.all()
-                if m.competitor_id is not None
+                if m.player_id is not None
             }
         )
-        new_key = ",".join(str(cid) for cid in member_ids) if len(member_ids) >= 2 else ""
+        new_key = ",".join(str(pid) for pid in member_ids) if len(member_ids) >= 2 else ""
         if self.pair_key != new_key:
             self.pair_key = new_key
             if save and self.pk:
@@ -690,8 +581,8 @@ class DrawEntrantMember(models.Model):
         on_delete=models.CASCADE,
         related_name="members",
     )
-    competitor = models.ForeignKey(
-        Competitor,
+    player = models.ForeignKey(
+        "ladder.Player",
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
@@ -709,11 +600,11 @@ class DrawEntrantMember(models.Model):
             ),
         ]
         indexes = [
-            models.Index(fields=["competitor"]),
+            models.Index(fields=["player"]),
         ]
 
     def __str__(self) -> str:
-        return f"Slot {self.slot}: {self.raw_name or self.competitor_id}"
+        return f"Slot {self.slot}: {self.raw_name or self.player_id}"
 
 
 class Round(models.Model):

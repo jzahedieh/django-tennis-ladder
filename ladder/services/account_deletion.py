@@ -105,29 +105,29 @@ def submit_account_deletion_request(
     return req, True
 
 
-def _recompute_anonymized_entrant_labels(competitor_ids: list[int]) -> None:
+def _recompute_anonymized_entrant_labels(player_ids: list[int]) -> None:
     """Scrub affected DrawEntrant raw_label values while keeping active partners intact."""
-    if not competitor_ids:
+    if not player_ids:
         return
 
     from competitions.models import DrawEntrant
 
     affected_entrants = (
-        DrawEntrant.objects.filter(members__competitor_id__in=competitor_ids)
+        DrawEntrant.objects.filter(members__player_id__in=player_ids)
         .distinct()
-        .prefetch_related("members__competitor")
+        .prefetch_related("members__player")
     )
     for entrant in affected_entrants:
         members = sorted(entrant.members.all(), key=lambda m: (m.slot, m.id or 0))
         labels = []
         for member in members:
-            comp = member.competitor
-            if comp is not None and comp.is_anonymized:
-                labels.append(comp.anonymized_label or "Former Member")
+            player = member.player
+            if player is not None and player.is_anonymized:
+                labels.append(player.anonymized_label or "Former Member")
             elif member.raw_name:
                 labels.append(member.raw_name)
-            elif comp is not None:
-                labels.append(f"{comp.first_name} {comp.last_name}".strip())
+            elif player is not None:
+                labels.append(f"{player.first_name} {player.last_name}".strip())
         if labels:
             entrant.raw_label = " & ".join(labels)[:255]
             entrant.save(update_fields=["raw_label"])
@@ -140,11 +140,11 @@ def process_account_deletion_request(
 ) -> dict:
     """
     Atomically deactivate and scrub a user account, revoke tokens and
-    subscriptions, anonymize linked ladder Players and competition Competitors
-    to 'Former Member', and preserve historical match records.
+    subscriptions, anonymize linked Player records to 'Former Member', scrub
+    aliases and entrant labels, and preserve historical match records.
     """
     from api.models import DevicePushToken, RefreshToken
-    from competitions.models import Competitor, CompetitorAlias, DrawEntrantMember
+    from competitions.models import DrawEntrantMember, PlayerAlias
 
     locked_req = (
         AccountDeletionRequest.objects.select_for_update()
@@ -189,34 +189,19 @@ def process_account_deletion_request(
         player.first_name = "Former"
         player.last_name = "Member"
         player.merge_history = ""
+        player.coach_notes = ""
         player.user = None
         player.slug = f"former-member-{player.pk}"
         player.save()
 
-    comp_q = Q(user=target_user)
     if linked_player_ids:
-        comp_q |= Q(ladder_player_id__in=linked_player_ids)
-    linked_competitors = list(Competitor.objects.filter(comp_q).distinct())
-    linked_competitor_ids = [c.pk for c in linked_competitors]
-
-    for comp in linked_competitors:
-        comp.is_anonymized = True
-        comp.anonymized_label = "Former Member"
-        comp.first_name = "Former"
-        comp.last_name = "Member"
-        comp.merge_history = ""
-        comp.user = None
-        comp.slug = f"former-member-{comp.pk}"
-        comp.save()
-
-    if linked_competitor_ids:
-        CompetitorAlias.objects.filter(
-            competitor_id__in=linked_competitor_ids
+        PlayerAlias.objects.filter(
+            player_id__in=linked_player_ids
         ).delete()
         DrawEntrantMember.objects.filter(
-            competitor_id__in=linked_competitor_ids
+            player_id__in=linked_player_ids
         ).update(raw_name="Former Member")
-        _recompute_anonymized_entrant_labels(linked_competitor_ids)
+        _recompute_anonymized_entrant_labels(linked_player_ids)
 
     target_user.is_active = False
     target_user.set_unusable_password()
@@ -228,7 +213,7 @@ def process_account_deletion_request(
 
     summary = (
         f"Deactivated user #{target_user.pk}; anonymized {len(linked_players)} "
-        f"ladder player(s) and {len(linked_competitors)} competitor(s); "
+        f"player(s); "
         f"removed {refresh_tokens_deleted} refresh token(s), "
         f"{push_tokens_deleted} push token(s), "
         f"{subscriptions_deleted} subscription(s), "
@@ -248,7 +233,6 @@ def process_account_deletion_request(
         "status": "completed",
         "user_id": target_user.pk,
         "players_anonymized": len(linked_players),
-        "competitors_anonymized": len(linked_competitors),
         "summary": summary,
     }
 

@@ -390,10 +390,8 @@ def _display_row_name(r: dict) -> str:
 
 def _person_keys(r: dict) -> set[tuple]:
     keys: set[tuple] = set()
-    if r.get("competitor_id"):
-        keys.add(("c", r["competitor_id"]))
-    if r.get("ladder_player_id"):
-        keys.add(("lp", r["ladder_player_id"]))
+    if r.get("player_id"):
+        keys.add(("p", r["player_id"]))
     norm_m = normalize_name(r.get("matched_display_name") or "")
     norm_r = normalize_name(r.get("raw_name") or "")
     if norm_m:
@@ -406,9 +404,7 @@ def _person_keys(r: dict) -> set[tuple]:
 def _same_person_rows(a: dict, b: dict) -> bool:
     if a["row_index"] == b["row_index"]:
         return True
-    if a.get("competitor_id") and a.get("competitor_id") == b.get("competitor_id"):
-        return True
-    if a.get("ladder_player_id") and a.get("ladder_player_id") == b.get("ladder_player_id"):
+    if a.get("player_id") and a.get("player_id") == b.get("player_id"):
         return True
     return False
 
@@ -483,8 +479,7 @@ def match_doubles_partners_from_comments(
       - `row_index`: int
       - `raw_name`: str
       - `matched_display_name`: str | None
-      - `competitor_id`: int | None
-      - `ladder_player_id`: int | None
+      - `player_id`: int | None
       - `member_id`: str (optional)
       - `comment`: str (notes column)
     """

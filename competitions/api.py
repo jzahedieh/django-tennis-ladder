@@ -2,7 +2,7 @@ from typing import Any, Literal
 from urllib.parse import urlencode
 
 from django.db.models import Count, Prefetch
-from django.http import Http404, HttpResponse
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from ninja import Body, Router
 from ninja.errors import HttpError
@@ -19,7 +19,6 @@ from competitions.importers.schemas import (
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
@@ -31,23 +30,19 @@ from competitions.admin_api import admin_router
 from competitions.organiser_api import organiser_router
 from competitions.permissions import (
     ADMIN_IMPORT_AUTH as _ADMIN_IMPORT_AUTH,
-    ImportAPIKeyAuth,
-    StaffJWTAuth,
 )
 from competitions.privacy import (
     filter_visible_editions,
-    format_competitor_name,
     format_entrant_label,
-    search_competitors,
-    serialize_competitor_ref,
+    format_player_name,
     serialize_entrant_members,
+    serialize_player_ref,
 )
 from competitions.schemas import (
-    AdminCompetitorUpdateIn,
     AdminEditionUpdateIn,
     AdminIdentitiesResultOut,
     AdminImportResultOut,
-    AdminLadderPlayerUpdateIn,
+    AdminPlayerUpdateIn,
     AdminSchemaOut,
     CompetitionEditionSummaryOut,
     CompetitionMatchMutationOut,
@@ -57,8 +52,6 @@ from competitions.schemas import (
     CompetitionResultEntryOut,
     CompetitionsListOut,
     CompetitionStatsOut,
-    CompetitorProfileOut,
-    CompetitorSearchOut,
     DrawGraphOut,
     EditionDetailOut,
     EditionRatingsOut,
@@ -66,10 +59,6 @@ from competitions.schemas import (
     HandicapCalcOut,
 )
 from competitions.services.brookside_2026_tables import GRADE_RANK, GRADE_SCALE
-from competitions.services.competitor_merge import (
-    CompetitorMergeBatchRequest,
-    CompetitorMergeRequest,
-)
 from competitions.services.finals_schedule import (
     build_public_finals_schedule,
     edition_finals_schedule_counts,
@@ -82,23 +71,23 @@ from competitions.services.finals_schedule import (
 from competitions.services.handicap import (
     HandicapCalculationError,
     calculate_handicap,
-    calculate_handicap_for_competitors,
+    calculate_handicap_for_players,
 )
 from competitions.services.identities import (
     IdentitiesManifestIn,
     apply_identities_manifest,
 )
 from competitions.services.notifications import notify_draws_published
-from competitions.services.profiles import build_competitor_profile_for_request
 from competitions.services.result_entry import CompetitionResultService
 from competitions.services.rules import (
     resolve_match_third_set_format,
     serialize_edition_rules_config,
 )
 from competitions.services.stats import CompetitionStatsService
+from ladder.models import Player
 from ladder.services.player_merge import (
-    LadderPlayerMergeBatchRequest,
-    LadderPlayerMergeRequest,
+    PlayerMergeBatchRequest,
+    PlayerMergeRequest,
 )
 
 router = Router(auth=OptionalJWTAuth())
@@ -208,70 +197,15 @@ def list_competitions(request):
     }
 
 
-@router.get("/competitors/search/", response=CompetitorSearchOut)
-def search_competitors_endpoint(request, q: str = "", limit: int = 10):
-    query = (q or "").strip()
-    if len(query) < 2:
-        return {"options": []}
-
-    authenticated = is_authenticated_request(request)
-    clamped_limit = max(1, min(limit, 25))
-    competitors = search_competitors(
-        query=query, authenticated=authenticated, limit=clamped_limit
-    )
-    return {
-        "options": [
-            {
-                "id": c.id,
-                "slug": c.slug or str(c.id),
-                "display_name": format_competitor_name(
-                    c, authenticated=authenticated
-                ),
-                "ladder_player_id": (
-                    None if c.is_anonymized else c.ladder_player_id
-                ),
-            }
-            for c in competitors
-        ]
-    }
-
-
-@router.get("/competitors/{competitor_id}/", response=CompetitorProfileOut)
-def competitor_profile(request, competitor_id: str):
-    competitor = get_object_or_404(Competitor, slug=competitor_id)
-    authenticated = is_authenticated_request(request)
-    return build_competitor_profile_for_request(
-        competitor, request, authenticated=authenticated
-    )
-
-
-@router.get("/by-ladder-player/{player_id}/", response=CompetitorProfileOut)
-def competitor_by_ladder_player(request, player_id: int):
-    # Suppress anonymized competitors from ladder_player_id lookup so a caller
-    # cannot re-identify a former member via their ladder Player ID.
-    competitor = Competitor.objects.filter(
-        ladder_player_id=player_id, is_anonymized=False
-    ).first()
-    if competitor is None:
-        raise Http404("No linked competitor found for this ladder player.")
-    authenticated = is_authenticated_request(request)
-    return build_competitor_profile_for_request(
-        competitor, request, authenticated=authenticated
-    )
-
-
 @router.get("/admin/schema/", response=AdminSchemaOut, auth=_ADMIN_IMPORT_AUTH)
 def admin_import_schema(request):
     return {
         "edition_schema": CanonicalEditionImport.model_json_schema(),
         "draw_schema": CanonicalDrawImport.model_json_schema(),
         "identities_schema": IdentitiesManifestIn.model_json_schema(),
-        "competitor_merge_schema": CompetitorMergeRequest.model_json_schema(),
-        "competitor_merge_batch_schema": CompetitorMergeBatchRequest.model_json_schema(),
-        "competitor_update_schema": AdminCompetitorUpdateIn.model_json_schema(),
-        "ladder_player_merge_schema": LadderPlayerMergeRequest.model_json_schema(),
-        "ladder_player_merge_batch_schema": LadderPlayerMergeBatchRequest.model_json_schema(),
-        "ladder_player_update_schema": AdminLadderPlayerUpdateIn.model_json_schema(),
+        "player_merge_schema": PlayerMergeRequest.model_json_schema(),
+        "player_merge_batch_schema": PlayerMergeBatchRequest.model_json_schema(),
+        "player_update_schema": AdminPlayerUpdateIn.model_json_schema(),
         "example_draw": build_example_draw_import(),
     }
 
@@ -479,8 +413,8 @@ def edition_detail(request, slug: str, year: int):
             "parent_draw", "champion_entrant", "runner_up_entrant"
         )
         .prefetch_related(
-            "champion_entrant__members__competitor",
-            "runner_up_entrant__members__competitor",
+            "champion_entrant__members__player",
+            "runner_up_entrant__members__player",
         )
         .annotate(matches_count=Count("matches")),
         key=draw_sort_key,
@@ -572,13 +506,11 @@ def draw_graph(request, slug: str, year: int, draw_slug: str):
                 .prefetch_related(
                     Prefetch(
                         "members",
-                        queryset=DrawEntrantMember.objects.select_related(
-                            "competitor__ladder_player"
-                        ),
+                        queryset=DrawEntrantMember.objects.select_related("player"),
                     ),
-                    "feeder_match__entrant_a__members__competitor",
-                    "feeder_match__entrant_b__members__competitor",
-                    "feeder_eligible_entrant__members__competitor",
+                    "feeder_match__entrant_a__members__player",
+                    "feeder_match__entrant_b__members__player",
+                    "feeder_eligible_entrant__members__player",
                 )
                 .order_by("seed", "id"),
             ),
@@ -706,20 +638,20 @@ def edition_ratings(request, slug: str, year: int):
     authenticated = is_authenticated_request(request)
 
     ratings = list(
-        edition.ratings.select_related("competitor", "competitor_a", "competitor_b")
+        edition.ratings.select_related("player", "player_a", "player_b")
     )
 
     grouped: dict[str, list[dict]] = {"men": [], "women": [], "mixed": []}
     for r in ratings:
         if r.category == EditionRating.Category.MIXED:
             ref_a = (
-                serialize_competitor_ref(r.competitor_a, authenticated=authenticated)
-                if r.competitor_a
+                serialize_player_ref(r.player_a, authenticated=authenticated)
+                if r.player_a
                 else None
             )
             ref_b = (
-                serialize_competitor_ref(r.competitor_b, authenticated=authenticated)
-                if r.competitor_b
+                serialize_player_ref(r.player_b, authenticated=authenticated)
+                if r.player_b
                 else None
             )
             parts = [ref["display_name"] for ref in (ref_a, ref_b) if ref]
@@ -728,25 +660,25 @@ def edition_ratings(request, slug: str, year: int):
                 "id": r.id,
                 "category": r.category,
                 "grade": r.grade,
-                "competitor": None,
-                "competitor_a": ref_a,
-                "competitor_b": ref_b,
+                "player": None,
+                "player_a": ref_a,
+                "player_b": ref_b,
                 "display_label": label,
                 "notes": r.notes,
             }
         else:
             ref = (
-                serialize_competitor_ref(r.competitor, authenticated=authenticated)
-                if r.competitor
+                serialize_player_ref(r.player, authenticated=authenticated)
+                if r.player
                 else None
             )
             item = {
                 "id": r.id,
                 "category": r.category,
                 "grade": r.grade,
-                "competitor": ref,
-                "competitor_a": None,
-                "competitor_b": None,
+                "player": ref,
+                "player_a": None,
+                "player_b": None,
                 "display_label": ref["display_name"] if ref else "",
                 "notes": r.notes,
             }
@@ -794,8 +726,8 @@ def handicap_calculator(
     is_doubles: bool = False,
     side_a_grades: str | None = None,
     side_b_grades: str | None = None,
-    side_a_competitors: str | None = None,
-    side_b_competitors: str | None = None,
+    side_a_players: str | None = None,
+    side_b_players: str | None = None,
 ):
     edition = _get_visible_edition_or_404(request, slug, year)
     if edition.handicap_ruleset is None:
@@ -804,48 +736,48 @@ def handicap_calculator(
         )
 
     authenticated = is_authenticated_request(request)
-    use_competitors = bool(side_a_competitors or side_b_competitors)
+    use_players = bool(side_a_players or side_b_players)
     use_grades = bool(side_a_grades or side_b_grades)
 
-    if use_competitors and use_grades:
+    if use_players and use_grades:
         raise HttpError(
             400,
             "Provide either grade parameters (side_a_grades/side_b_grades) OR "
-            "competitor parameters (side_a_competitors/side_b_competitors), not both.",
+            "player parameters (side_a_players/side_b_players), not both.",
         )
-    if not use_competitors and not use_grades:
+    if not use_players and not use_grades:
         raise HttpError(
             400,
-            "Provide side_a_grades & side_b_grades (or side_a_competitors & side_b_competitors).",
+            "Provide side_a_grades & side_b_grades (or side_a_players & side_b_players).",
         )
 
     side_a_labels = None
     side_b_labels = None
 
     try:
-        if use_competitors:
-            a_ids = _parse_csv_ints(side_a_competitors, "side_a_competitors")
-            b_ids = _parse_csv_ints(side_b_competitors, "side_b_competitors")
-            result = calculate_handicap_for_competitors(
+        if use_players:
+            a_ids = _parse_csv_ints(side_a_players, "side_a_players")
+            b_ids = _parse_csv_ints(side_b_players, "side_b_players")
+            result = calculate_handicap_for_players(
                 edition=edition,
                 category=category,
                 is_doubles=is_doubles,
-                side_a_competitor_ids=a_ids,
-                side_b_competitor_ids=b_ids,
+                side_a_player_ids=a_ids,
+                side_b_player_ids=b_ids,
             )
-            comps_map = {
-                c.id: c
-                for c in Competitor.objects.filter(id__in=set(a_ids + b_ids))
+            players_map = {
+                p.id: p
+                for p in Player.objects.filter(id__in=set(a_ids + b_ids))
             }
             side_a_labels = [
-                format_competitor_name(comps_map[cid], authenticated=authenticated)
-                for cid in a_ids
-                if cid in comps_map
+                format_player_name(players_map[pid], authenticated=authenticated)
+                for pid in a_ids
+                if pid in players_map
             ]
             side_b_labels = [
-                format_competitor_name(comps_map[cid], authenticated=authenticated)
-                for cid in b_ids
-                if cid in comps_map
+                format_player_name(players_map[pid], authenticated=authenticated)
+                for pid in b_ids
+                if pid in players_map
             ]
         else:
             result = calculate_handicap(

@@ -12,7 +12,6 @@ from competitions.importers.schemas import CanonicalEditionMeta
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
@@ -21,6 +20,7 @@ from competitions.models import (
     Round,
     TournamentMatch,
 )
+from ladder.models import Player
 from competitions.permissions import (
     BROOKSIDE_ORGANISER_GROUP,
     CHAMPIONSHIP_ORGANISER_GROUP,
@@ -97,18 +97,18 @@ class FinalsOrderOfPlayTests(TestCase):
             handicap_ruleset=cls.ruleset,
         )
 
-        cls.alice = Competitor.objects.create(first_name="Alice", last_name="Henderson", gender="women")
-        cls.ayrton = Competitor.objects.create(first_name="Ayrton", last_name="de Beauffort", gender="men")
-        cls.bob = Competitor.objects.create(first_name="Bob", last_name="Vince-Brown", gender="men")
-        cls.clara = Competitor.objects.create(first_name="Clara", last_name="Secretname", gender="women")
-        cls.anon = Competitor.objects.create(
+        cls.alice = Player.objects.create(first_name="Alice", last_name="Henderson", gender="women")
+        cls.ayrton = Player.objects.create(first_name="Ayrton", last_name="de Beauffort", gender="men")
+        cls.bob = Player.objects.create(first_name="Bob", last_name="Vince-Brown", gender="men")
+        cls.clara = Player.objects.create(first_name="Clara", last_name="Secretname", gender="women")
+        cls.anon = Player.objects.create(
             first_name="Hidden",
             last_name="Formerperson",
             gender="men",
             is_anonymized=True,
             anonymized_label="Former Member",
         )
-        cls.eric = Competitor.objects.create(first_name="Eric", last_name="Longsurname", gender="men")
+        cls.eric = Player.objects.create(first_name="Eric", last_name="Longsurname", gender="men")
 
         for comp_obj, cat, grade in [
             (cls.ayrton, EditionRating.Category.MEN, "B"),
@@ -119,7 +119,7 @@ class FinalsOrderOfPlayTests(TestCase):
             (cls.clara, EditionRating.Category.WOMEN, "D"),
         ]:
             EditionRating.objects.create(
-                edition=cls.edition, category=cat, competitor=comp_obj, grade=grade
+                edition=cls.edition, category=cat, player=comp_obj, grade=grade
             )
 
         # Men's Singles (Main + Final played/pending)
@@ -249,18 +249,18 @@ class FinalsOrderOfPlayTests(TestCase):
         )
 
     @staticmethod
-    def _add_single_entrant(draw: Draw, comp: Competitor, grade: str) -> DrawEntrant:
+    def _add_single_entrant(draw: Draw, comp: Player, grade: str) -> DrawEntrant:
         ent = DrawEntrant.objects.create(
             draw=draw, raw_label=comp.full_display_name, effective_grade=grade
         )
         DrawEntrantMember.objects.create(
-            entrant=ent, competitor=comp, slot=1, raw_name=comp.full_display_name
+            entrant=ent, player=comp, slot=1, raw_name=comp.full_display_name
         )
         return ent
 
     @staticmethod
     def _add_pair_entrant(
-        draw: Draw, c1: Competitor, c2: Competitor, grade: str
+        draw: Draw, c1: Player, c2: Player, grade: str
     ) -> DrawEntrant:
         ent = DrawEntrant.objects.create(
             draw=draw,
@@ -268,10 +268,10 @@ class FinalsOrderOfPlayTests(TestCase):
             effective_grade=grade,
         )
         DrawEntrantMember.objects.create(
-            entrant=ent, competitor=c1, slot=1, raw_name=c1.full_display_name
+            entrant=ent, player=c1, slot=1, raw_name=c1.full_display_name
         )
         DrawEntrantMember.objects.create(
-            entrant=ent, competitor=c2, slot=2, raw_name=c2.full_display_name
+            entrant=ent, player=c2, slot=2, raw_name=c2.full_display_name
         )
         ent.recompute_pair_key(save=True)
         return ent
@@ -347,8 +347,8 @@ class FinalsOrderOfPlayTests(TestCase):
             gender_category=Draw.GenderCategory.WOMEN,
             is_doubles=False,
         )
-        c3 = Competitor.objects.create(first_name="Fay", last_name="One", gender="women")
-        c4 = Competitor.objects.create(first_name="Gina", last_name="Two", gender="women")
+        c3 = Player.objects.create(first_name="Fay", last_name="One", gender="women")
+        c4 = Player.objects.create(first_name="Gina", last_name="Two", gender="women")
         for c in (self.alice, self.clara, c3, c4):
             self._add_single_entrant(d2, c, "D")
         generate_knockout_bracket(d2, seed=1)

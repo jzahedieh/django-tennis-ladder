@@ -42,13 +42,13 @@ function MemberLinks({
   fallbackLabel,
   isWinner,
   isResolved,
-  onOpenCompetitor,
+  onOpenPlayer,
 }: {
   members: EntrantMemberOut[];
   fallbackLabel: string;
   isWinner: boolean;
   isResolved: boolean;
-  onOpenCompetitor: (key: string | number) => void;
+  onOpenPlayer: (key: string | number) => void;
 }) {
   if (!isResolved || members.length === 0) {
     return (
@@ -70,9 +70,9 @@ function MemberLinks({
       {members.map((m, idx) => (
         <React.Fragment key={`${m.slot}-${m.display_name}`}>
           {idx > 0 ? <Text style={styles.ampText}> &amp; </Text> : null}
-          {m.competitor_id !== null && m.competitor_id !== undefined ? (
+          {m.player_id !== null && m.player_id !== undefined ? (
             <Pressable
-              onPress={() => onOpenCompetitor(m.competitor_slug || m.competitor_id!)}
+              onPress={() => onOpenPlayer(m.player_slug || m.player_id!)}
             >
               <Text
                 style={[
@@ -263,7 +263,7 @@ export function FinalsOrderOfPlaySection({
                   fallbackLabel={m.entrant_a_label}
                   isWinner={aWon}
                   isResolved={m.entrant_a_resolved}
-                  onOpenCompetitor={(k) => router.push(`/competitor/${k}` as never)}
+                  onOpenPlayer={(k) => router.push(`/player/${k}?tab=competitions` as never)}
                 />
               </View>
               {m.entrant_a_grade ? (
@@ -286,7 +286,7 @@ export function FinalsOrderOfPlaySection({
                   fallbackLabel={m.entrant_b_label}
                   isWinner={bWon}
                   isResolved={m.entrant_b_resolved}
-                  onOpenCompetitor={(k) => router.push(`/competitor/${k}` as never)}
+                  onOpenPlayer={(k) => router.push(`/player/${k}?tab=competitions` as never)}
                 />
               </View>
               {m.entrant_b_grade ? (

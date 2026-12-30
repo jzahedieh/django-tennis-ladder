@@ -9,7 +9,6 @@ from api.auth import create_access_token
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
@@ -18,6 +17,7 @@ from competitions.models import (
     Round,
     TournamentMatch,
 )
+from ladder.models import Player
 from competitions.permissions import BROOKSIDE_ORGANISER_GROUP
 from competitions.services.draw_builder import generate_knockout_bracket
 from competitions.services.handicap_engine import build_edition_organiser_workspace
@@ -98,16 +98,16 @@ class PlateAndScheduleTests(TestCase):
             fn, ln = names[i % len(names)]
             if i >= len(names):
                 ln = f"{ln}{i}"
-            comp = Competitor.objects.create(
+            comp = Player.objects.create(
                 first_name=fn,
                 last_name=ln,
-                gender=Competitor.Gender.MEN,
+                gender=Player.Gender.MEN,
             )
             g = grades[i % len(grades)]
             EditionRating.objects.create(
                 edition=self.edition,
                 category=EditionRating.Category.MEN,
-                competitor=comp,
+                player=comp,
                 grade=g,
             )
             ent = DrawEntrant.objects.create(
@@ -117,7 +117,7 @@ class PlateAndScheduleTests(TestCase):
             )
             DrawEntrantMember.objects.create(
                 entrant=ent,
-                competitor=comp,
+                player=comp,
                 slot=1,
                 raw_name=comp.full_display_name,
             )
@@ -353,7 +353,7 @@ class PlateAndScheduleTests(TestCase):
             e for e in anon_entrants if not e["is_pending_feeder"]
         ]
         self.assertTrue(all(not e["is_pending_feeder"] for e in confirmed_entrants))
-        for raw_c in Competitor.objects.all():
+        for raw_c in Player.objects.all():
             for lbl in anon_labels:
                 if raw_c.last_name and len(raw_c.last_name) > 2:
                     self.assertNotIn(raw_c.last_name, lbl)
@@ -429,8 +429,8 @@ class PlateAndScheduleTests(TestCase):
         )
         self.assertFalse(plate_ent_bye_lost.is_bye)
         self.assertEqual(
-            plate_ent_bye_lost.members.first().competitor_id,
-            m2_bye_ent_0.members.first().competitor_id,
+            plate_ent_bye_lost.members.first().player_id,
+            m2_bye_ent_0.members.first().player_id,
         )
 
         # 3) Live resolution: Main R2 match where R1-BYE player WINS -> Plate slot becomes BYE & opponent advances to Plate Final!

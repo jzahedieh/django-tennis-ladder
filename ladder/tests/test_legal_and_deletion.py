@@ -11,13 +11,11 @@ from api.models import DevicePushToken, RefreshToken
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
-    CompetitorAlias,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
+    PlayerAlias,
 )
-from competitions.services.identity_admin import anonymize_competitors
 from ladder.models import (
     AccountDeletionRequest,
     Ladder,
@@ -268,15 +266,6 @@ class LegalPagesAndDeletionQueueTests(TestCase):
             rivalry_names,
         )
 
-    def test_anonymize_competitors_updates_slug(self):
-        comp = Competitor.objects.create(first_name="Laura", last_name="Robson")
-        self.assertFalse(comp.slug.startswith("former-member-"))
-        updated = anonymize_competitors(Competitor.objects.filter(pk=comp.pk))
-        self.assertEqual(updated, 1)
-        comp.refresh_from_db()
-        self.assertTrue(comp.is_anonymized)
-        self.assertEqual(comp.slug, f"former-member-{comp.pk}")
-
     def test_process_account_deletion_request_end_to_end(self):
         staff = User.objects.create_superuser(
             username="admin_user",
@@ -306,19 +295,16 @@ class LegalPagesAndDeletionQueueTests(TestCase):
             status=Prospect.Status.ADDED,
         )
 
-        partner_comp = Competitor.objects.create(first_name="Jamie", last_name="Murray")
-        comp = Competitor.objects.create(
-            first_name="Andy",
-            last_name="Murray",
-            ladder_player=self.player,
-            user=self.user,
-        )
-        CompetitorAlias.objects.create(
-            competitor=comp,
+        partner_player = Player.objects.create(first_name="Jamie", last_name="Murray")
+        PlayerAlias.objects.create(
+            player=self.player,
             raw_name="Andy Murray",
             normalized_name="andy murray",
-            source=CompetitorAlias.Source.MANUAL,
+            source=PlayerAlias.Source.MANUAL,
         )
+        self.player.coach_notes = "Sensitive coach note"
+        self.player.merge_history = "2026-01-01: Merged old Andy Murray"
+        self.player.save(update_fields=["coach_notes", "merge_history"])
         competition = Competition.objects.create(
             name="Club Championships",
             slug="club-championships",
@@ -343,13 +329,13 @@ class LegalPagesAndDeletionQueueTests(TestCase):
         )
         member_target = DrawEntrantMember.objects.create(
             entrant=entrant,
-            competitor=comp,
+            player=self.player,
             slot=1,
             raw_name="Andy Murray",
         )
         member_partner = DrawEntrantMember.objects.create(
             entrant=entrant,
-            competitor=partner_comp,
+            player=partner_player,
             slot=2,
             raw_name="Jamie Murray",
         )
@@ -366,7 +352,6 @@ class LegalPagesAndDeletionQueueTests(TestCase):
         outcome = process_account_deletion_request(req, processed_by=staff)
         self.assertEqual(outcome["status"], "completed")
         self.assertEqual(outcome["players_anonymized"], 1)
-        self.assertEqual(outcome["competitors_anonymized"], 1)
 
         self.user.refresh_from_db()
         self.assertFalse(self.user.is_active)
@@ -390,21 +375,16 @@ class LegalPagesAndDeletionQueueTests(TestCase):
         self.assertEqual(DevicePushToken.objects.filter(user=self.user).count(), 0)
         self.assertEqual(LadderSubscription.objects.filter(user=self.user).count(), 0)
         self.assertEqual(Prospect.objects.filter(email__iexact="andy@example.com").count(), 0)
-        self.assertEqual(CompetitorAlias.objects.filter(competitor=comp).count(), 0)
+        self.assertEqual(PlayerAlias.objects.filter(player=self.player).count(), 0)
 
         self.player.refresh_from_db()
         self.assertTrue(self.player.is_anonymized)
         self.assertEqual(self.player.first_name, "Former")
         self.assertEqual(self.player.last_name, "Member")
+        self.assertEqual(self.player.coach_notes, "")
+        self.assertEqual(self.player.merge_history, "")
         self.assertIsNone(self.player.user)
         self.assertEqual(self.player.slug, f"former-member-{self.player.pk}")
-
-        comp.refresh_from_db()
-        self.assertTrue(comp.is_anonymized)
-        self.assertEqual(comp.first_name, "Former")
-        self.assertEqual(comp.last_name, "Member")
-        self.assertIsNone(comp.user)
-        self.assertEqual(comp.slug, f"former-member-{comp.pk}")
 
         member_target.refresh_from_db()
         member_partner.refresh_from_db()

@@ -9,6 +9,7 @@ from django.db.models.functions import TruncDate
 from django.urls import reverse
 from django.utils.timezone import now
 
+from tennis.names import clean_display_name, normalize_name
 from tennis.slugs import build_person_slug
 
 
@@ -148,26 +149,70 @@ class Season(models.Model):
 
 
 class Player(models.Model):
+    class ClubTeamTier(models.IntegerChoices):
+        NON_TEAM = 0, "Non-team / Social"
+        TEAM_1 = 1, "Team 1"
+        TEAM_2 = 2, "Team 2"
+        TEAM_3 = 3, "Team 3"
+        TEAM_4 = 4, "Team 4"
+        TEAM_5 = 5, "Team 5"
+        TEAM_6 = 6, "Team 6"
+
+    class Gender(models.TextChoices):
+        MEN = "men", "Men"
+        WOMEN = "women", "Women"
+
     first_name = models.CharField(max_length=100)
-    last_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100, blank=True, default="")
     slug = models.SlugField(max_length=140, unique=True, null=True, blank=True)
     user = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, blank=True)
+    club_team_tier = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        choices=ClubTeamTier.choices,
+        db_index=True,
+        help_text="Club team tier (1-6), 0 for non-team/social, or blank if unknown.",
+    )
+    gender = models.CharField(
+        max_length=10,
+        choices=Gender.choices,
+        blank=True,
+        default="",
+        db_index=True,
+    )
+    coach_notes = models.TextField(blank=True, default="")
     merge_history = models.TextField(
         blank=True,
         default="",
-        help_text="Audit log of duplicate ladder.Player records merged into this player.",
+        help_text="Audit log of duplicate Player records merged into this player.",
     )
     is_anonymized = models.BooleanField(default=False, db_index=True)
     anonymized_label = models.CharField(max_length=100, default="Former Member")
     is_authed = False
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["last_name", "first_name"]),
+            models.Index(fields=["first_name"]),
+        ]
+
+    @property
+    def full_display_name(self) -> str:
+        if self.is_anonymized:
+            return self.anonymized_label or "Former Member"
+        return f"{self.first_name} {self.last_name}".strip()
+
+    @property
+    def normalized_full_name(self) -> str:
+        return normalize_name(f"{self.first_name} {self.last_name}".strip())
 
     def _build_unique_slug(self) -> str:
         assert self.pk is not None
         if self.is_anonymized:
             return f"former-member-{self.pk}"
         return build_person_slug(
-            first_name=self.first_name,
-            last_name=self.last_name,
+            first_name=clean_display_name(self.first_name),
+            last_name=clean_display_name(self.last_name),
             pk=self.pk,
             existing_queryset=Player.objects,
             fallback_prefix="player",
@@ -199,14 +244,22 @@ class Player(models.Model):
     def full_name(self, authenticated = False):
         if self.is_anonymized:
             return self.anonymized_label or "Former Member"
-        string = self.first_name
-        if self.last_name:
-            last_names = self.last_name.split()
-            if not authenticated:
-                last_names[-1] = last_names[-1][:1].capitalize() + '.'  # abbreviate last name
-            string += ' ' + ' '.join(last_names)
-
-        return string
+        first = clean_display_name(self.first_name)
+        last = clean_display_name(self.last_name)
+        if not first and not last:
+            return ""
+        if not last:
+            return first
+        if authenticated:
+            return f"{first} {last}".strip()
+        initial = ""
+        for ch in last:
+            if ch.isalpha():
+                initial = ch.upper()
+                break
+        if not initial:
+            initial = last[0].upper()
+        return f"{first} {initial}." if first else f"{initial}."
 
     def player_stats(self):
         """

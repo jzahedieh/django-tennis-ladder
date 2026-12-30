@@ -13,7 +13,6 @@ from competitions.importers.providers import CanonicalJSONProvider
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
@@ -22,6 +21,7 @@ from competitions.models import (
     Round,
     TournamentMatch,
 )
+from ladder.models import Player
 from competitions.permissions import (
     BROOKSIDE_ORGANISER_GROUP,
     CHAMPIONSHIP_ORGANISER_GROUP,
@@ -82,56 +82,56 @@ class TournamentExcelExportTests(TestCase):
             notes="=1+1 safe note check",
         )
 
-        # Competitors including anonymized former member
-        cls.m1 = Competitor.objects.create(
+        # Players including anonymized former member
+        cls.m1 = Player.objects.create(
             first_name="Adam", last_name="Alpha", gender="men", club_team_tier=1
         )
-        cls.m2 = Competitor.objects.create(
+        cls.m2 = Player.objects.create(
             first_name="Ben", last_name="Beta", gender="men", club_team_tier=3
         )
-        cls.m3 = Competitor.objects.create(
+        cls.m3 = Player.objects.create(
             first_name="Secret",
             last_name="Former",
             gender="men",
             is_anonymized=True,
             anonymized_label="Former Member",
         )
-        cls.w1 = Competitor.objects.create(
+        cls.w1 = Player.objects.create(
             first_name="Cara", last_name="Gamma", gender="women", club_team_tier=2
         )
-        cls.w2 = Competitor.objects.create(
+        cls.w2 = Player.objects.create(
             first_name="Dana", last_name="Delta", gender="women", club_team_tier=4
         )
 
         EditionRating.objects.create(
-            edition=cls.brookside_ed, category="men", competitor=cls.m1, grade="C"
+            edition=cls.brookside_ed, category="men", player=cls.m1, grade="C"
         )
         EditionRating.objects.create(
-            edition=cls.brookside_ed, category="men", competitor=cls.m2, grade="G"
+            edition=cls.brookside_ed, category="men", player=cls.m2, grade="G"
         )
         EditionRating.objects.create(
-            edition=cls.brookside_ed, category="men", competitor=cls.m3, grade="E"
+            edition=cls.brookside_ed, category="men", player=cls.m3, grade="E"
         )
         EditionRating.objects.create(
-            edition=cls.brookside_ed, category="women", competitor=cls.w1, grade="B"
+            edition=cls.brookside_ed, category="women", player=cls.w1, grade="B"
         )
         EditionRating.objects.create(
-            edition=cls.brookside_ed, category="women", competitor=cls.w2, grade="F"
+            edition=cls.brookside_ed, category="women", player=cls.w2, grade="F"
         )
         # Standalone Mixed rating (must NOT go through Table 3)
         EditionRating.objects.create(
             edition=cls.brookside_ed,
             category="mixed",
-            competitor_a=cls.m1,
-            competitor_b=cls.w1,
+            player_a=cls.m1,
+            player_b=cls.w1,
             grade="D",
             notes="=HYPERLINK(\"bad\")",
         )
         EditionRating.objects.create(
             edition=cls.brookside_ed,
             category="mixed",
-            competitor_a=cls.m2,
-            competitor_b=cls.w2,
+            player_a=cls.m2,
+            player_b=cls.w2,
             grade="H",
         )
 
@@ -147,15 +147,15 @@ class TournamentExcelExportTests(TestCase):
         e_m1 = DrawEntrant.objects.create(
             draw=ms_draw, effective_grade="C", raw_label="Adam Alpha"
         )
-        DrawEntrantMember.objects.create(entrant=e_m1, competitor=cls.m1, slot=1)
+        DrawEntrantMember.objects.create(entrant=e_m1, player=cls.m1, slot=1)
         e_m2 = DrawEntrant.objects.create(
             draw=ms_draw, effective_grade="G", raw_label="Ben Beta"
         )
-        DrawEntrantMember.objects.create(entrant=e_m2, competitor=cls.m2, slot=1)
+        DrawEntrantMember.objects.create(entrant=e_m2, player=cls.m2, slot=1)
         e_m3 = DrawEntrant.objects.create(
             draw=ms_draw, effective_grade="E", raw_label="Secret Former"
         )
-        DrawEntrantMember.objects.create(entrant=e_m3, competitor=cls.m3, slot=1)
+        DrawEntrantMember.objects.create(entrant=e_m3, player=cls.m3, slot=1)
         e_bye = DrawEntrant.objects.create(draw=ms_draw, is_bye=True, raw_label="BYE")
 
         sf_rnd = Round.objects.create(
@@ -223,7 +223,7 @@ class TournamentExcelExportTests(TestCase):
         p_e1 = DrawEntrant.objects.create(
             draw=ms_plate, effective_grade="E", raw_label="Secret Former"
         )
-        DrawEntrantMember.objects.create(entrant=p_e1, competitor=cls.m3, slot=1)
+        DrawEntrantMember.objects.create(entrant=p_e1, player=cls.m3, slot=1)
         p_feeder = DrawEntrant.objects.create(
             draw=ms_plate, feeder_match=sf2, raw_label=""
         )
@@ -250,13 +250,13 @@ class TournamentExcelExportTests(TestCase):
         mx_e1 = DrawEntrant.objects.create(
             draw=mx_draw, effective_grade="D", raw_label="Adam Alpha & Cara Gamma"
         )
-        DrawEntrantMember.objects.create(entrant=mx_e1, competitor=cls.m1, slot=1)
-        DrawEntrantMember.objects.create(entrant=mx_e1, competitor=cls.w1, slot=2)
+        DrawEntrantMember.objects.create(entrant=mx_e1, player=cls.m1, slot=1)
+        DrawEntrantMember.objects.create(entrant=mx_e1, player=cls.w1, slot=2)
         mx_e2 = DrawEntrant.objects.create(
             draw=mx_draw, effective_grade="H", raw_label="Ben Beta & Dana Delta"
         )
-        DrawEntrantMember.objects.create(entrant=mx_e2, competitor=cls.m2, slot=1)
-        DrawEntrantMember.objects.create(entrant=mx_e2, competitor=cls.w2, slot=2)
+        DrawEntrantMember.objects.create(entrant=mx_e2, player=cls.m2, slot=1)
+        DrawEntrantMember.objects.create(entrant=mx_e2, player=cls.w2, slot=2)
         mx_rnd = Round.objects.create(draw=mx_draw, round_number=1, name="Final")
         TournamentMatch.objects.create(
             draw=mx_draw,
@@ -284,11 +284,11 @@ class TournamentExcelExportTests(TestCase):
         ws_e1 = DrawEntrant.objects.create(
             draw=ws_draw, effective_grade="B", raw_label="Cara Gamma"
         )
-        DrawEntrantMember.objects.create(entrant=ws_e1, competitor=cls.w1, slot=1)
+        DrawEntrantMember.objects.create(entrant=ws_e1, player=cls.w1, slot=1)
         ws_e2 = DrawEntrant.objects.create(
             draw=ws_draw, effective_grade="F", raw_label="Dana Delta"
         )
-        DrawEntrantMember.objects.create(entrant=ws_e2, competitor=cls.w2, slot=1)
+        DrawEntrantMember.objects.create(entrant=ws_e2, player=cls.w2, slot=1)
         ws_rnd = Round.objects.create(draw=ws_draw, round_number=1, name="Final")
         TournamentMatch.objects.create(
             draw=ws_draw,
@@ -338,11 +338,11 @@ class TournamentExcelExportTests(TestCase):
         ce1 = DrawEntrant.objects.create(
             draw=c_ms, seed=1, raw_label="Adam Alpha"
         )
-        DrawEntrantMember.objects.create(entrant=ce1, competitor=cls.m1, slot=1)
+        DrawEntrantMember.objects.create(entrant=ce1, player=cls.m1, slot=1)
         ce2 = DrawEntrant.objects.create(
             draw=c_ms, seed=2, raw_label="Ben Beta"
         )
-        DrawEntrantMember.objects.create(entrant=ce2, competitor=cls.m2, slot=1)
+        DrawEntrantMember.objects.create(entrant=ce2, player=cls.m2, slot=1)
         c_rnd = Round.objects.create(draw=c_ms, round_number=1, name="Final")
         TournamentMatch.objects.create(
             draw=c_ms,
@@ -370,7 +370,7 @@ class TournamentExcelExportTests(TestCase):
             parent_draw=c_ms,
         )
         cp1 = DrawEntrant.objects.create(draw=c_plate, raw_label="Ben Beta")
-        DrawEntrantMember.objects.create(entrant=cp1, competitor=cls.m2, slot=1)
+        DrawEntrantMember.objects.create(entrant=cp1, player=cls.m2, slot=1)
         c_plate.champion_entrant = cp1
         c_plate.save(update_fields=["champion_entrant"])
 
@@ -383,7 +383,7 @@ class TournamentExcelExportTests(TestCase):
             is_doubles=False,
         )
         cw1 = DrawEntrant.objects.create(draw=c_ws, raw_label="Cara Gamma")
-        DrawEntrantMember.objects.create(entrant=cw1, competitor=cls.w1, slot=1)
+        DrawEntrantMember.objects.create(entrant=cw1, player=cls.w1, slot=1)
 
         cls.final_m_id = final_m.id
 

@@ -991,7 +991,7 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
       queryClient.invalidateQueries({ queryKey: ["competition-draw"] }),
       queryClient.invalidateQueries({ queryKey: ["competition-edition"] }),
       queryClient.invalidateQueries({ queryKey: ["competition-stats"] }),
-      queryClient.invalidateQueries({ queryKey: ["competitor-profile"] }),
+      queryClient.invalidateQueries({ queryKey: ["player-competitions-profile"] }),
       queryClient.invalidateQueries({
         queryKey: ["organiser-brookside-workspace"],
       }),
@@ -1249,7 +1249,7 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
             />
           }
         />
-      ) : !data.has_competitor_profile ? (
+      ) : !data.has_player_profile ? (
         <EmptyState
           title="No Tournament Entry Found"
           message={`Your account is not linked to an entry in ${edition.name}. If you entered and expect to see your matches, please contact the tournament organiser.`}
@@ -1335,17 +1335,16 @@ export function CompetitionEnterResultScreen({ slug }: { slug: string }) {
                             </View>
                             <View style={styles.oppLinksCol}>
                               {m.opponent_members
-                                .filter((mem) => mem.competitor_id !== null)
+                                .filter((mem) => mem.player_id !== null)
                                 .map((mem) => (
                                   <Pressable
                                     key={`${m.match_id}-${mem.slot}`}
                                     onPress={(e) => {
                                       e.stopPropagation();
                                       router.push(
-                                        `/competitor/${
-                                          mem.competitor_slug ||
-                                          mem.competitor_id
-                                        }` as never
+                                        `/player/${
+                                          mem.player_slug || mem.player_id
+                                        }?tab=competitions` as never
                                       );
                                     }}
                                   >

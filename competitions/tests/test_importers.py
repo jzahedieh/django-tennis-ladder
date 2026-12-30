@@ -7,18 +7,17 @@ from competitions.importers.scores import parse_tennis_score
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
-    CompetitorAlias,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
     EditionRating,
     ImportRun,
+    PlayerAlias,
     Round,
     TournamentMatch,
     UnresolvedIdentity,
 )
-from ladder.models import Player as LadderPlayer
+from ladder.models import Player
 
 
 class ScoreParserTests(TestCase):
@@ -87,19 +86,19 @@ class ImporterPipelineAndProvidersTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_brookside_rulesets")
-        cls.ladder_paul = LadderPlayer.objects.create(
+        cls.ladder_paul = Player.objects.create(
             first_name="Paul", last_name="Guenault"
         )
-        cls.ladder_robert = LadderPlayer.objects.create(
+        cls.ladder_robert = Player.objects.create(
             first_name="Robert", last_name="Morton"
         )
-        cls.comp_james = Competitor.objects.create(
+        cls.comp_james = Player.objects.create(
             first_name="James", last_name="Mallinder"
         )
-        CompetitorAlias.objects.create(
-            competitor=cls.comp_james,
+        PlayerAlias.objects.create(
+            player=cls.comp_james,
             raw_name="James Mallinder",
-            source=CompetitorAlias.Source.MANUAL,
+            source=PlayerAlias.Source.MANUAL,
             external_id="LTA-999",
         )
 
@@ -181,7 +180,7 @@ class ImporterPipelineAndProvidersTests(TestCase):
             "match": TournamentMatch.objects.count(),
             "run": ImportRun.objects.count(),
             "unres": UnresolvedIdentity.objects.count(),
-            "competitors": Competitor.objects.count(),
+            "players": Player.objects.count(),
         }
 
         res = run_import(
@@ -202,7 +201,7 @@ class ImporterPipelineAndProvidersTests(TestCase):
         self.assertEqual(TournamentMatch.objects.count(), before_counts["match"])
         self.assertEqual(ImportRun.objects.count(), before_counts["run"])
         self.assertEqual(UnresolvedIdentity.objects.count(), before_counts["unres"])
-        self.assertEqual(Competitor.objects.count(), before_counts["competitors"])
+        self.assertEqual(Player.objects.count(), before_counts["players"])
 
     def test_live_import_idempotency_identity_resolution_and_bracket_anomaly(self):
         provider = CanonicalJSONProvider()
@@ -215,24 +214,23 @@ class ImporterPipelineAndProvidersTests(TestCase):
         self.assertEqual(res1.stats["draws_created"], 1)
         self.assertEqual(res1.stats["entrants_created"], 4)
         self.assertEqual(res1.stats["matches_created"], 3)
-        self.assertEqual(res1.stats["auto_linked_from_ladder"], 1)
+        self.assertEqual(res1.stats["resolved_by_player"], 1)
         self.assertEqual(res1.stats["resolved_by_external_id"], 1)
         self.assertEqual(res1.stats["unresolved_identities"], 2)
 
-        # Diacritic normalization auto-linked 'Paul Guénault' -> ladder 'Paul Guenault'
-        paul_comp = Competitor.objects.get(ladder_player=self.ladder_paul)
+        # Diacritic normalization auto-linked 'Paul Guénault' -> Player 'Paul Guenault'
         p1_member = DrawEntrantMember.objects.get(entrant__source_key="p1")
-        self.assertEqual(p1_member.competitor_id, paul_comp.id)
+        self.assertEqual(p1_member.player_id, self.ladder_paul.id)
 
         # external_id LTA-999 resolved directly to James Mallinder
         p4_member = DrawEntrantMember.objects.get(entrant__source_key="p4")
-        self.assertEqual(p4_member.competitor_id, self.comp_james.id)
+        self.assertEqual(p4_member.player_id, self.comp_james.id)
 
         # Near-matches ('Rob Morton', 'Jim Mallinder') NEVER silently merged -> UnresolvedIdentity
         p2_member = DrawEntrantMember.objects.get(entrant__source_key="p2")
         p3_member = DrawEntrantMember.objects.get(entrant__source_key="p3")
-        self.assertIsNone(p2_member.competitor_id)
-        self.assertIsNone(p3_member.competitor_id)
+        self.assertIsNone(p2_member.player_id)
+        self.assertIsNone(p3_member.player_id)
 
         unres_rob = UnresolvedIdentity.objects.get(raw_name="Rob Morton")
         self.assertEqual(unres_rob.suggested_candidates_json[0]["name"], "Robert Morton")
