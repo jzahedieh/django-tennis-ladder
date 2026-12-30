@@ -24,18 +24,26 @@ from competitions.services.handicap_engine import (
     suggest_doubles_grade,
 )
 from ladder.models import Player as LadderPlayer
+from ladder.services.player_merge import (
+    LadderPlayerMergeRequest,
+    merge_ladder_players,
+)
 
 MergeLinkChoice = Literal["auto", "keep_target", "take_source"]
+MergeLadderPlayerChoice = Literal[
+    "auto", "keep_target", "take_source", "merge_into_target", "merge_into_source"
+]
 MergeRatingConflictStrategy = Literal["block", "keep_target", "take_source"]
 
 
 class CompetitorMergeRequest(BaseModel):
     source_competitor_id: int
     target_competitor_id: int
-    ladder_player_choice: MergeLinkChoice = "auto"
+    ladder_player_choice: MergeLadderPlayerChoice = "auto"
     user_choice: MergeLinkChoice = "auto"
     rating_conflict_strategy: MergeRatingConflictStrategy = "block"
     allow_same_draw: bool = False
+    allow_same_ladder_season: bool = False
     preserve_source_name_as_alias: bool = True
     canonical_first_name: str | None = None
     canonical_last_name: str | None = None
@@ -75,6 +83,11 @@ def _zero_stats() -> dict[str, int]:
         "aliases_deduplicated": 0,
         "aliases_created": 0,
         "unresolved_identities_repointed": 0,
+        "ladder_players_merged": 0,
+        "ladder_leagues_moved": 0,
+        "ladder_leagues_deduplicated": 0,
+        "ladder_results_repointed": 0,
+        "ladder_draft_removals_repointed": 0,
     }
 
 
@@ -651,8 +664,42 @@ def merge_competitors(
 
         # 4. ladder_player resolution
         final_lp: LadderPlayer | None = None
+        lp_merge_pair: tuple[LadderPlayer, LadderPlayer] | None = None
+        lp_expected_user_id: int | None = None
+        lp_flagged_anonymized = False
         if src_lp is not None and tgt_lp is not None and src_lp.id != tgt_lp.id:
-            if req.ladder_player_choice == "auto":
+            if req.ladder_player_choice in {"merge_into_target", "merge_into_source"}:
+                if req.ladder_player_choice == "merge_into_target":
+                    lp_merge_src, lp_merge_tgt = src_lp, tgt_lp
+                else:
+                    lp_merge_src, lp_merge_tgt = tgt_lp, src_lp
+                lp_merge_pair = (lp_merge_src, lp_merge_tgt)
+                final_lp = lp_merge_tgt
+                # Run preflight inside a savepoint so dry_run rollback stays strictly scoped.
+                with transaction.atomic():
+                    lp_preview = merge_ladder_players(
+                        LadderPlayerMergeRequest(
+                            source_player_id=lp_merge_src.id,
+                            target_player_id=lp_merge_tgt.id,
+                            user_choice=req.user_choice,
+                            competitor_choice="auto",
+                            allow_same_season=req.allow_same_ladder_season,
+                        ),
+                        dry_run=True,
+                        ignore_competitor_conflict=True,
+                    )
+                if not lp_preview["can_merge"]:
+                    for bl in lp_preview["blockers"]:
+                        if bl["code"] == "anonymized_player":
+                            lp_flagged_anonymized = True
+                        blockers.append(bl)
+                else:
+                    lp_expected_user_id = (
+                        lp_preview["target_after"]["user_id"]
+                        if lp_preview["target_after"] is not None
+                        else final_lp.user_id
+                    )
+            elif req.ladder_player_choice == "auto":
                 blockers.append(
                     {
                         "code": "conflicting_ladder_players",
@@ -708,7 +755,14 @@ def merge_competitors(
         else:
             final_lp = tgt_lp
 
-        if final_lp is not None and final_lp.is_anonymized:
+        if lp_expected_user_id is None and final_lp is not None:
+            lp_expected_user_id = final_lp.user_id
+
+        if (
+            final_lp is not None
+            and final_lp.is_anonymized
+            and not lp_flagged_anonymized
+        ):
             blockers.append(
                 {
                     "code": "anonymized_ladder_player",
@@ -726,20 +780,21 @@ def merge_competitors(
         resolved_uid: int | None = None
         if src_uid is not None and tgt_uid is not None and src_uid != tgt_uid:
             if req.user_choice == "auto":
-                blockers.append(
-                    {
-                        "code": "conflicting_users",
-                        "message": (
-                            f"Source (#{source.id}) is linked to user #{src_uid} and "
-                            f"target (#{target.id}) is linked to user #{tgt_uid}."
-                        ),
-                        "overridable": True,
-                        "details": {
-                            "source_user_id": src_uid,
-                            "target_user_id": tgt_uid,
-                        },
-                    }
-                )
+                if not any(b["code"] == "conflicting_users" for b in blockers):
+                    blockers.append(
+                        {
+                            "code": "conflicting_users",
+                            "message": (
+                                f"Source (#{source.id}) is linked to user #{src_uid} and "
+                                f"target (#{target.id}) is linked to user #{tgt_uid}."
+                            ),
+                            "overridable": True,
+                            "details": {
+                                "source_user_id": src_uid,
+                                "target_user_id": tgt_uid,
+                            },
+                        }
+                    )
             elif req.user_choice == "keep_target":
                 resolved_uid = tgt_uid
                 warnings.append(
@@ -769,30 +824,30 @@ def merge_competitors(
             else:
                 resolved_uid = tgt_uid
 
-        if final_lp is not None and final_lp.user_id is not None:
+        if final_lp is not None and lp_expected_user_id is not None:
             if resolved_uid is None and req.user_choice == "auto":
-                resolved_uid = final_lp.user_id
-            elif resolved_uid is not None and resolved_uid != final_lp.user_id:
+                resolved_uid = lp_expected_user_id
+            elif resolved_uid is not None and resolved_uid != lp_expected_user_id:
                 if req.user_choice == "auto":
                     blockers.append(
                         {
                             "code": "user_ladder_player_mismatch",
                             "message": (
                                 f"Resolved user #{resolved_uid} does not match retained "
-                                f"ladder.Player #{final_lp.id}'s user #{final_lp.user_id}."
+                                f"ladder.Player #{final_lp.id}'s user #{lp_expected_user_id}."
                             ),
                             "overridable": True,
                             "details": {
                                 "resolved_user_id": resolved_uid,
                                 "ladder_player_id": final_lp.id,
-                                "ladder_player_user_id": final_lp.user_id,
+                                "ladder_player_user_id": lp_expected_user_id,
                             },
                         }
                     )
                 else:
                     warnings.append(
                         f"Resolved user #{resolved_uid} differs from retained "
-                        f"ladder.Player #{final_lp.id}'s user #{final_lp.user_id}."
+                        f"ladder.Player #{final_lp.id}'s user #{lp_expected_user_id}."
                     )
 
         # 6. Soft metadata warnings
@@ -828,8 +883,41 @@ def merge_competitors(
             raise CompetitorMergeConflictError(result)
 
         # --- Execution phase ---
-        # 1. Swap ladder_player safely (clear source BEFORE assigning target to avoid OneToOne violation)
-        if source.ladder_player_id is not None and (
+        # 1. Swap/merge ladder_player safely (clear source BEFORE assigning/merging to avoid OneToOne violation)
+        if lp_merge_pair is not None:
+            lp_merge_src, lp_merge_tgt = lp_merge_pair
+            if source.ladder_player_id is not None:
+                source.ladder_player = None
+                source.save(update_fields=["ladder_player", "updated_at"])
+            if lp_merge_tgt.id == src_lp.id and target.ladder_player_id is not None:
+                target.ladder_player = None
+                target.save(update_fields=["ladder_player", "updated_at"])
+            lp_live = merge_ladder_players(
+                LadderPlayerMergeRequest(
+                    source_player_id=lp_merge_src.id,
+                    target_player_id=lp_merge_tgt.id,
+                    user_choice=req.user_choice,
+                    competitor_choice="auto",
+                    allow_same_season=req.allow_same_ladder_season,
+                ),
+                dry_run=False,
+                ignore_competitor_conflict=True,
+            )
+            final_lp = _load_ladder_player(lp_merge_tgt.id)
+            stats["ladder_players_merged"] = 1
+            stats["ladder_leagues_moved"] = lp_live["stats"]["leagues_moved"]
+            stats["ladder_leagues_deduplicated"] = lp_live["stats"][
+                "leagues_deduplicated"
+            ]
+            stats["ladder_results_repointed"] = (
+                lp_live["stats"]["results_as_player_repointed"]
+                + lp_live["stats"]["results_as_opponent_repointed"]
+            )
+            stats["ladder_draft_removals_repointed"] = lp_live["stats"][
+                "draft_removals_repointed"
+            ]
+            warnings.extend(lp_live["warnings"])
+        elif source.ladder_player_id is not None and (
             final_lp is None or final_lp.id == source.ladder_player_id
         ):
             source.ladder_player = None

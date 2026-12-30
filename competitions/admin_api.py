@@ -1,7 +1,7 @@
 from collections import defaultdict
 
 from django.db import transaction
-from django.db.models import Q, Value
+from django.db.models import Count, Q, Value
 from django.db.models.functions import Concat
 from django.shortcuts import get_object_or_404
 from ninja import Router
@@ -24,7 +24,13 @@ from competitions.schemas import (
     AdminCompetitorMergeOut,
     AdminCompetitorsListOut,
     AdminCompetitorUpdateIn,
+    AdminLadderPlayerDetailOut,
+    AdminLadderPlayerMergeBatchIn,
+    AdminLadderPlayerMergeBatchOut,
+    AdminLadderPlayerMergeIn,
+    AdminLadderPlayerMergeOut,
     AdminLadderPlayersListOut,
+    AdminLadderPlayerUpdateIn,
     AdminUnresolvedIdentitiesListOut,
 )
 from competitions.services.competitor_merge import (
@@ -36,7 +42,16 @@ from competitions.services.competitor_merge import (
     merge_competitors,
     merge_competitors_batch,
 )
-from ladder.models import League, Player as LadderPlayer
+from ladder.models import DraftRemoval, League, Player as LadderPlayer, Result
+from ladder.services.player_merge import (
+    LadderPlayerMergeBatchRequest,
+    LadderPlayerMergeConflictError,
+    LadderPlayerMergeNotFoundError,
+    LadderPlayerMergeRequest,
+    LadderPlayerMergeValidationError,
+    merge_ladder_players,
+    merge_ladder_players_batch,
+)
 
 admin_router = Router(auth=ADMIN_IMPORT_AUTH)
 
@@ -575,14 +590,21 @@ def admin_list_ladder_players(
     player_ids = [p.id for p in page]
 
     seasons_by_player: dict[int, set[int]] = defaultdict(set)
+    leagues_count_by_player: dict[int, int] = defaultdict(int)
+    results_count_by_player: dict[int, int] = defaultdict(int)
     if player_ids:
-        for pid, start_dt in (
-            League.objects.filter(player_id__in=player_ids)
-            .values_list("player_id", "ladder__season__start_date")
-            .distinct()
-        ):
+        for pid, start_dt in League.objects.filter(
+            player_id__in=player_ids
+        ).values_list("player_id", "ladder__season__start_date"):
+            leagues_count_by_player[pid] += 1
             if start_dt is not None:
                 seasons_by_player[pid].add(int(start_dt.year))
+        for row in (
+            Result.objects.filter(player_id__in=player_ids)
+            .values("player_id")
+            .annotate(c=Count("id"))
+        ):
+            results_count_by_player[row["player_id"]] = int(row["c"])
 
     items = []
     for p in page:
@@ -598,10 +620,13 @@ def admin_list_ladder_players(
                 "normalized_name": normalize_name(full),
                 "user_id": p.user_id,
                 "is_anonymized": bool(p.is_anonymized),
+                "merge_history": p.merge_history or "",
                 "linked_competitor_id": linked_comp.id if linked_comp else None,
                 "linked_competitor_name": (
                     linked_comp.full_display_name if linked_comp else None
                 ),
+                "leagues_count": leagues_count_by_player.get(p.id, 0),
+                "results_count": results_count_by_player.get(p.id, 0),
                 "seasons_active": sorted(seasons_by_player.get(p.id, set())),
             }
         )
@@ -613,6 +638,139 @@ def admin_list_ladder_players(
         "has_more": (clamped_offset + len(items)) < total,
         "items": items,
     }
+
+
+def _build_ladder_player_detail(p: LadderPlayer) -> dict:
+    linked_comp = getattr(p, "competitor", None)
+    league_rows = list(
+        League.objects.filter(player_id=p.id)
+        .select_related("ladder__season")
+        .order_by("-ladder__season__start_date", "ladder__division", "id")
+    )
+    seasons_active = sorted(
+        {
+            int(lg.ladder.season.start_date.year)
+            for lg in league_rows
+            if lg.ladder.season.start_date is not None
+        }
+    )
+    full = f"{p.first_name} {p.last_name}".strip()
+    return {
+        "id": p.id,
+        "slug": p.slug or str(p.id),
+        "first_name": p.first_name,
+        "last_name": p.last_name,
+        "display_name": full,
+        "normalized_name": normalize_name(full),
+        "user_id": p.user_id,
+        "is_anonymized": bool(p.is_anonymized),
+        "merge_history": p.merge_history or "",
+        "linked_competitor_id": linked_comp.id if linked_comp else None,
+        "linked_competitor_name": (
+            linked_comp.full_display_name if linked_comp else None
+        ),
+        "linked_competitor_slug": (
+            (linked_comp.slug or str(linked_comp.id)) if linked_comp else None
+        ),
+        "leagues_count": len(league_rows),
+        "results_count": Result.objects.filter(player_id=p.id).count(),
+        "draft_removals_count": DraftRemoval.objects.filter(player_id=p.id).count(),
+        "seasons_active": seasons_active,
+        "leagues": [
+            {
+                "league_id": lg.id,
+                "ladder_id": lg.ladder_id,
+                "season_id": lg.ladder.season_id,
+                "season_name": lg.ladder.season.name,
+                "season_year": int(lg.ladder.season.start_date.year),
+                "season_round": lg.ladder.season.season_round,
+                "division": lg.ladder.division,
+                "is_draft": bool(lg.ladder.season.is_draft),
+            }
+            for lg in league_rows
+        ],
+    }
+
+
+@admin_router.post(
+    "/ladder-players/merge/",
+    response={200: AdminLadderPlayerMergeOut, 409: AdminLadderPlayerMergeOut},
+)
+def admin_merge_ladder_players(
+    request,
+    body: AdminLadderPlayerMergeIn,
+    dry_run: bool = False,
+):
+    req = LadderPlayerMergeRequest.model_validate(body.model_dump())
+    try:
+        result = merge_ladder_players(req, dry_run=dry_run)
+    except LadderPlayerMergeNotFoundError as exc:
+        raise HttpError(404, str(exc)) from exc
+    except LadderPlayerMergeValidationError as exc:
+        raise HttpError(400, str(exc)) from exc
+    except LadderPlayerMergeConflictError as exc:
+        return 409, exc.result
+    return 200, result
+
+
+@admin_router.post(
+    "/ladder-players/merge/batch/",
+    response={200: AdminLadderPlayerMergeBatchOut, 409: AdminLadderPlayerMergeBatchOut},
+)
+def admin_merge_ladder_players_batch(
+    request,
+    body: AdminLadderPlayerMergeBatchIn,
+    dry_run: bool = False,
+):
+    req = LadderPlayerMergeBatchRequest.model_validate(body.model_dump())
+    payload, ok = merge_ladder_players_batch(req, dry_run=dry_run)
+    return (200 if ok else 409), payload
+
+
+@admin_router.get(
+    "/ladder-players/{int:player_id}/",
+    response=AdminLadderPlayerDetailOut,
+)
+def admin_ladder_player_detail(request, player_id: int):
+    p = get_object_or_404(
+        LadderPlayer.objects.select_related("competitor"),
+        pk=player_id,
+    )
+    return _build_ladder_player_detail(p)
+
+
+@admin_router.patch(
+    "/ladder-players/{int:player_id}/",
+    response=AdminLadderPlayerDetailOut,
+)
+def admin_update_ladder_player(
+    request,
+    player_id: int,
+    body: AdminLadderPlayerUpdateIn,
+):
+    fields = body.model_fields_set
+    with transaction.atomic():
+        p = LadderPlayer.objects.select_for_update().filter(pk=player_id).first()
+        if p is None:
+            raise HttpError(404, f"ladder.Player #{player_id} not found.")
+        updated_fields: list[str] = []
+        if "first_name" in fields and body.first_name is not None:
+            first_c = clean_display_name(body.first_name)
+            if not first_c:
+                raise HttpError(400, "first_name cannot be blank.")
+            if p.first_name != first_c:
+                p.first_name = first_c
+                updated_fields.append("first_name")
+        if "last_name" in fields and body.last_name is not None:
+            last_c = clean_display_name(body.last_name)
+            if p.last_name != last_c:
+                p.last_name = last_c
+                updated_fields.append("last_name")
+        if updated_fields:
+            p.save(update_fields=updated_fields)
+
+    p = LadderPlayer.objects.select_related("competitor").get(pk=player_id)
+    return _build_ladder_player_detail(p)
 
 
 @admin_router.get(

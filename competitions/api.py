@@ -47,6 +47,7 @@ from competitions.schemas import (
     AdminEditionUpdateIn,
     AdminIdentitiesResultOut,
     AdminImportResultOut,
+    AdminLadderPlayerUpdateIn,
     AdminSchemaOut,
     CompetitionEditionSummaryOut,
     CompetitionMatchMutationOut,
@@ -95,6 +96,10 @@ from competitions.services.rules import (
     serialize_edition_rules_config,
 )
 from competitions.services.stats import CompetitionStatsService
+from ladder.services.player_merge import (
+    LadderPlayerMergeBatchRequest,
+    LadderPlayerMergeRequest,
+)
 
 router = Router(auth=OptionalJWTAuth())
 
@@ -264,6 +269,9 @@ def admin_import_schema(request):
         "competitor_merge_schema": CompetitorMergeRequest.model_json_schema(),
         "competitor_merge_batch_schema": CompetitorMergeBatchRequest.model_json_schema(),
         "competitor_update_schema": AdminCompetitorUpdateIn.model_json_schema(),
+        "ladder_player_merge_schema": LadderPlayerMergeRequest.model_json_schema(),
+        "ladder_player_merge_batch_schema": LadderPlayerMergeBatchRequest.model_json_schema(),
+        "ladder_player_update_schema": AdminLadderPlayerUpdateIn.model_json_schema(),
         "example_draw": build_example_draw_import(),
     }
 

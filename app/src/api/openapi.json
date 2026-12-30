@@ -2541,6 +2541,216 @@
         ]
       }
     },
+    "/v1/competitions/admin/ladder-players/merge/": {
+      "post": {
+        "operationId": "competitions_admin_api_admin_merge_ladder_players",
+        "summary": "Admin Merge Ladder Players",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLadderPlayerMergeOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLadderPlayerMergeOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Admin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLadderPlayerMergeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/admin/ladder-players/merge/batch/": {
+      "post": {
+        "operationId": "competitions_admin_api_admin_merge_ladder_players_batch",
+        "summary": "Admin Merge Ladder Players Batch",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLadderPlayerMergeBatchOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLadderPlayerMergeBatchOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Admin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLadderPlayerMergeBatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/admin/ladder-players/{player_id}/": {
+      "get": {
+        "operationId": "competitions_admin_api_admin_ladder_player_detail",
+        "summary": "Admin Ladder Player Detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "schema": {
+              "title": "Player Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLadderPlayerDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Admin"
+        ],
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "competitions_admin_api_admin_update_ladder_player",
+        "summary": "Admin Update Ladder Player",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "schema": {
+              "title": "Player Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLadderPlayerDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Admin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLadderPlayerUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
     "/v1/competitions/admin/unresolved-identities/": {
       "get": {
         "operationId": "competitions_admin_api_admin_list_unresolved_identities",
@@ -9573,6 +9783,21 @@
             "title": "Competitor Update Schema",
             "type": "object"
           },
+          "ladder_player_merge_schema": {
+            "additionalProperties": true,
+            "title": "Ladder Player Merge Schema",
+            "type": "object"
+          },
+          "ladder_player_merge_batch_schema": {
+            "additionalProperties": true,
+            "title": "Ladder Player Merge Batch Schema",
+            "type": "object"
+          },
+          "ladder_player_update_schema": {
+            "additionalProperties": true,
+            "title": "Ladder Player Update Schema",
+            "type": "object"
+          },
           "example_draw": {
             "additionalProperties": true,
             "title": "Example Draw",
@@ -9586,6 +9811,9 @@
           "competitor_merge_schema",
           "competitor_merge_batch_schema",
           "competitor_update_schema",
+          "ladder_player_merge_schema",
+          "ladder_player_merge_batch_schema",
+          "ladder_player_update_schema",
           "example_draw"
         ],
         "title": "AdminSchemaOut",
@@ -13275,6 +13503,31 @@
           "unresolved_identities_repointed": {
             "title": "Unresolved Identities Repointed",
             "type": "integer"
+          },
+          "ladder_players_merged": {
+            "default": 0,
+            "title": "Ladder Players Merged",
+            "type": "integer"
+          },
+          "ladder_leagues_moved": {
+            "default": 0,
+            "title": "Ladder Leagues Moved",
+            "type": "integer"
+          },
+          "ladder_leagues_deduplicated": {
+            "default": 0,
+            "title": "Ladder Leagues Deduplicated",
+            "type": "integer"
+          },
+          "ladder_results_repointed": {
+            "default": 0,
+            "title": "Ladder Results Repointed",
+            "type": "integer"
+          },
+          "ladder_draft_removals_repointed": {
+            "default": 0,
+            "title": "Ladder Draft Removals Repointed",
+            "type": "integer"
           }
         },
         "required": [
@@ -13335,7 +13588,9 @@
             "enum": [
               "auto",
               "keep_target",
-              "take_source"
+              "take_source",
+              "merge_into_target",
+              "merge_into_source"
             ],
             "title": "Ladder Player Choice",
             "type": "string"
@@ -13363,6 +13618,11 @@
           "allow_same_draw": {
             "default": false,
             "title": "Allow Same Draw",
+            "type": "boolean"
+          },
+          "allow_same_ladder_season": {
+            "default": false,
+            "title": "Allow Same Ladder Season",
             "type": "boolean"
           },
           "preserve_source_name_as_alias": {
@@ -13944,6 +14204,11 @@
             "title": "Is Anonymized",
             "type": "boolean"
           },
+          "merge_history": {
+            "default": "",
+            "title": "Merge History",
+            "type": "string"
+          },
           "linked_competitor_id": {
             "anyOf": [
               {
@@ -13965,6 +14230,16 @@
               }
             ],
             "title": "Linked Competitor Name"
+          },
+          "leagues_count": {
+            "default": 0,
+            "title": "Leagues Count",
+            "type": "integer"
+          },
+          "results_count": {
+            "default": 0,
+            "title": "Results Count",
+            "type": "integer"
           },
           "seasons_active": {
             "items": {
@@ -14020,6 +14295,534 @@
           "items"
         ],
         "title": "AdminLadderPlayersListOut",
+        "type": "object"
+      },
+      "AdminLadderPlayerMergeOut": {
+        "properties": {
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "can_merge": {
+            "title": "Can Merge",
+            "type": "boolean"
+          },
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminLadderPlayerMergeSnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminLadderPlayerMergeSnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminLadderPlayerMergeSnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blockers": {
+            "items": {
+              "$ref": "#/components/schemas/MergeConflictOut"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/AdminLadderPlayerMergeStatsOut"
+          }
+        },
+        "required": [
+          "dry_run",
+          "can_merge",
+          "applied",
+          "stats"
+        ],
+        "title": "AdminLadderPlayerMergeOut",
+        "type": "object"
+      },
+      "AdminLadderPlayerMergeSnapshotOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "merge_history": {
+            "default": "",
+            "title": "Merge History",
+            "type": "string"
+          },
+          "linked_competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Competitor Id"
+          },
+          "linked_competitor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Competitor Name"
+          },
+          "leagues_count": {
+            "default": 0,
+            "title": "Leagues Count",
+            "type": "integer"
+          },
+          "results_count": {
+            "default": 0,
+            "title": "Results Count",
+            "type": "integer"
+          },
+          "seasons_active": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Seasons Active",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "first_name",
+          "last_name",
+          "display_name",
+          "is_anonymized"
+        ],
+        "title": "AdminLadderPlayerMergeSnapshotOut",
+        "type": "object"
+      },
+      "AdminLadderPlayerMergeStatsOut": {
+        "properties": {
+          "leagues_moved": {
+            "title": "Leagues Moved",
+            "type": "integer"
+          },
+          "leagues_deduplicated": {
+            "title": "Leagues Deduplicated",
+            "type": "integer"
+          },
+          "results_as_player_repointed": {
+            "title": "Results As Player Repointed",
+            "type": "integer"
+          },
+          "results_as_opponent_repointed": {
+            "title": "Results As Opponent Repointed",
+            "type": "integer"
+          },
+          "draft_removals_repointed": {
+            "title": "Draft Removals Repointed",
+            "type": "integer"
+          },
+          "competitor_relinked": {
+            "title": "Competitor Relinked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "leagues_moved",
+          "leagues_deduplicated",
+          "results_as_player_repointed",
+          "results_as_opponent_repointed",
+          "draft_removals_repointed",
+          "competitor_relinked"
+        ],
+        "title": "AdminLadderPlayerMergeStatsOut",
+        "type": "object"
+      },
+      "AdminLadderPlayerMergeIn": {
+        "properties": {
+          "source_player_id": {
+            "title": "Source Player Id",
+            "type": "integer"
+          },
+          "target_player_id": {
+            "title": "Target Player Id",
+            "type": "integer"
+          },
+          "user_choice": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "keep_target",
+              "take_source"
+            ],
+            "title": "User Choice",
+            "type": "string"
+          },
+          "competitor_choice": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "keep_target",
+              "take_source"
+            ],
+            "title": "Competitor Choice",
+            "type": "string"
+          },
+          "allow_same_season": {
+            "default": false,
+            "title": "Allow Same Season",
+            "type": "boolean"
+          },
+          "canonical_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical First Name"
+          },
+          "canonical_last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical Last Name"
+          }
+        },
+        "required": [
+          "source_player_id",
+          "target_player_id"
+        ],
+        "title": "AdminLadderPlayerMergeIn",
+        "type": "object"
+      },
+      "AdminLadderPlayerMergeBatchOut": {
+        "properties": {
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "all_can_merge": {
+            "title": "All Can Merge",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "succeeded_count": {
+            "title": "Succeeded Count",
+            "type": "integer"
+          },
+          "blocked_count": {
+            "title": "Blocked Count",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/AdminLadderPlayerMergeOut"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dry_run",
+          "applied",
+          "all_can_merge",
+          "total",
+          "succeeded_count",
+          "blocked_count",
+          "results"
+        ],
+        "title": "AdminLadderPlayerMergeBatchOut",
+        "type": "object"
+      },
+      "AdminLadderPlayerMergeBatchIn": {
+        "properties": {
+          "merges": {
+            "items": {
+              "$ref": "#/components/schemas/AdminLadderPlayerMergeIn"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Merges",
+            "type": "array"
+          }
+        },
+        "required": [
+          "merges"
+        ],
+        "title": "AdminLadderPlayerMergeBatchIn",
+        "type": "object"
+      },
+      "AdminLadderLeagueAppearanceOut": {
+        "properties": {
+          "league_id": {
+            "title": "League Id",
+            "type": "integer"
+          },
+          "ladder_id": {
+            "title": "Ladder Id",
+            "type": "integer"
+          },
+          "season_id": {
+            "title": "Season Id",
+            "type": "integer"
+          },
+          "season_name": {
+            "title": "Season Name",
+            "type": "string"
+          },
+          "season_year": {
+            "title": "Season Year",
+            "type": "integer"
+          },
+          "season_round": {
+            "title": "Season Round",
+            "type": "integer"
+          },
+          "division": {
+            "title": "Division",
+            "type": "integer"
+          },
+          "is_draft": {
+            "title": "Is Draft",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "league_id",
+          "ladder_id",
+          "season_id",
+          "season_name",
+          "season_year",
+          "season_round",
+          "division",
+          "is_draft"
+        ],
+        "title": "AdminLadderLeagueAppearanceOut",
+        "type": "object"
+      },
+      "AdminLadderPlayerDetailOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "normalized_name": {
+            "title": "Normalized Name",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "merge_history": {
+            "default": "",
+            "title": "Merge History",
+            "type": "string"
+          },
+          "linked_competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Competitor Id"
+          },
+          "linked_competitor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Competitor Name"
+          },
+          "leagues_count": {
+            "default": 0,
+            "title": "Leagues Count",
+            "type": "integer"
+          },
+          "results_count": {
+            "default": 0,
+            "title": "Results Count",
+            "type": "integer"
+          },
+          "seasons_active": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Seasons Active",
+            "type": "array"
+          },
+          "linked_competitor_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Competitor Slug"
+          },
+          "draft_removals_count": {
+            "default": 0,
+            "title": "Draft Removals Count",
+            "type": "integer"
+          },
+          "leagues": {
+            "items": {
+              "$ref": "#/components/schemas/AdminLadderLeagueAppearanceOut"
+            },
+            "title": "Leagues",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "first_name",
+          "last_name",
+          "display_name",
+          "normalized_name",
+          "is_anonymized"
+        ],
+        "title": "AdminLadderPlayerDetailOut",
+        "type": "object"
+      },
+      "AdminLadderPlayerUpdateIn": {
+        "properties": {
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          }
+        },
+        "title": "AdminLadderPlayerUpdateIn",
         "type": "object"
       },
       "AdminUnresolvedIdentitiesListOut": {

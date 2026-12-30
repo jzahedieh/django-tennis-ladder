@@ -353,6 +353,9 @@ class AdminSchemaOut(Schema):
     competitor_merge_schema: dict[str, Any]
     competitor_merge_batch_schema: dict[str, Any]
     competitor_update_schema: dict[str, Any]
+    ladder_player_merge_schema: dict[str, Any]
+    ladder_player_merge_batch_schema: dict[str, Any]
+    ladder_player_update_schema: dict[str, Any]
     example_draw: dict[str, Any]
 
 
@@ -382,6 +385,9 @@ class AdminEditionUpdateIn(Schema):
 
 
 MergeLinkChoice = Literal["auto", "keep_target", "take_source"]
+MergeLadderPlayerChoice = Literal[
+    "auto", "keep_target", "take_source", "merge_into_target", "merge_into_source"
+]
 MergeRatingConflictStrategy = Literal["block", "keep_target", "take_source"]
 
 
@@ -512,15 +518,21 @@ class AdminCompetitorMergeStatsOut(Schema):
     aliases_deduplicated: int
     aliases_created: int
     unresolved_identities_repointed: int
+    ladder_players_merged: int = 0
+    ladder_leagues_moved: int = 0
+    ladder_leagues_deduplicated: int = 0
+    ladder_results_repointed: int = 0
+    ladder_draft_removals_repointed: int = 0
 
 
 class AdminCompetitorMergeIn(Schema):
     source_competitor_id: int
     target_competitor_id: int
-    ladder_player_choice: MergeLinkChoice = "auto"
+    ladder_player_choice: MergeLadderPlayerChoice = "auto"
     user_choice: MergeLinkChoice = "auto"
     rating_conflict_strategy: MergeRatingConflictStrategy = "block"
     allow_same_draw: bool = False
+    allow_same_ladder_season: bool = False
     preserve_source_name_as_alias: bool = True
     canonical_first_name: str | None = None
     canonical_last_name: str | None = None
@@ -561,8 +573,11 @@ class AdminLadderPlayerSummaryOut(Schema):
     normalized_name: str
     user_id: int | None = None
     is_anonymized: bool
+    merge_history: str = ""
     linked_competitor_id: int | None = None
     linked_competitor_name: str | None = None
+    leagues_count: int = 0
+    results_count: int = 0
     seasons_active: list[int] = Field(default_factory=list)
 
 
@@ -572,6 +587,89 @@ class AdminLadderPlayersListOut(Schema):
     limit: int
     has_more: bool
     items: list[AdminLadderPlayerSummaryOut]
+
+
+class AdminLadderLeagueAppearanceOut(Schema):
+    league_id: int
+    ladder_id: int
+    season_id: int
+    season_name: str
+    season_year: int
+    season_round: int
+    division: int
+    is_draft: bool
+
+
+class AdminLadderPlayerDetailOut(AdminLadderPlayerSummaryOut):
+    linked_competitor_slug: str | None = None
+    draft_removals_count: int = 0
+    leagues: list[AdminLadderLeagueAppearanceOut] = Field(default_factory=list)
+
+
+class AdminLadderPlayerUpdateIn(Schema):
+    first_name: str | None = None
+    last_name: str | None = None
+
+
+class AdminLadderPlayerMergeSnapshotOut(Schema):
+    id: int
+    slug: str
+    first_name: str
+    last_name: str
+    display_name: str
+    is_anonymized: bool
+    user_id: int | None = None
+    merge_history: str = ""
+    linked_competitor_id: int | None = None
+    linked_competitor_name: str | None = None
+    leagues_count: int = 0
+    results_count: int = 0
+    seasons_active: list[int] = Field(default_factory=list)
+
+
+class AdminLadderPlayerMergeStatsOut(Schema):
+    leagues_moved: int
+    leagues_deduplicated: int
+    results_as_player_repointed: int
+    results_as_opponent_repointed: int
+    draft_removals_repointed: int
+    competitor_relinked: bool
+
+
+class AdminLadderPlayerMergeIn(Schema):
+    source_player_id: int
+    target_player_id: int
+    user_choice: MergeLinkChoice = "auto"
+    competitor_choice: MergeLinkChoice = "auto"
+    allow_same_season: bool = False
+    canonical_first_name: str | None = None
+    canonical_last_name: str | None = None
+
+
+class AdminLadderPlayerMergeOut(Schema):
+    dry_run: bool
+    can_merge: bool
+    applied: bool
+    source: AdminLadderPlayerMergeSnapshotOut | None = None
+    target_before: AdminLadderPlayerMergeSnapshotOut | None = None
+    target_after: AdminLadderPlayerMergeSnapshotOut | None = None
+    blockers: list[MergeConflictOut] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    stats: AdminLadderPlayerMergeStatsOut
+
+
+class AdminLadderPlayerMergeBatchIn(Schema):
+    merges: list[AdminLadderPlayerMergeIn] = Field(..., min_length=1, max_length=200)
+
+
+class AdminLadderPlayerMergeBatchOut(Schema):
+    dry_run: bool
+    applied: bool
+    all_can_merge: bool
+    total: int
+    succeeded_count: int
+    blocked_count: int
+    results: list[AdminLadderPlayerMergeOut]
 
 
 class AdminUnresolvedIdentityOut(Schema):
