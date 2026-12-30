@@ -22,7 +22,8 @@ def anonymize_players(queryset) -> int:
     with transaction.atomic():
         for player in queryset.filter(is_anonymized=False):
             player.is_anonymized = True
-            player.save(update_fields=["is_anonymized", "slug"])
+            player.merge_history = ""
+            player.save(update_fields=["is_anonymized", "merge_history", "slug"])
             updated += 1
     return updated
 
@@ -187,6 +188,7 @@ def process_account_deletion_request(
         player.anonymized_label = "Former Member"
         player.first_name = "Former"
         player.last_name = "Member"
+        player.merge_history = ""
         player.user = None
         player.slug = f"former-member-{player.pk}"
         player.save()

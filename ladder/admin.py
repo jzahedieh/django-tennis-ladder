@@ -676,6 +676,7 @@ class PlayerAdmin(admin.ModelAdmin):
     search_fields = ("first_name", "last_name", "slug")
     ordering = ("last_name",)
     raw_id_fields = ("user",)
+    readonly_fields = ("merge_history",)
     actions = ["anonymize_selected_players"]
 
     @admin.action(description="Anonymize selected players (set is_anonymized=True)")

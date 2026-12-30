@@ -152,6 +152,11 @@ class Player(models.Model):
     last_name = models.CharField(max_length=100)
     slug = models.SlugField(max_length=140, unique=True, null=True, blank=True)
     user = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, blank=True)
+    merge_history = models.TextField(
+        blank=True,
+        default="",
+        help_text="Audit log of duplicate ladder.Player records merged into this player.",
+    )
     is_anonymized = models.BooleanField(default=False, db_index=True)
     anonymized_label = models.CharField(max_length=100, default="Former Member")
     is_authed = False
