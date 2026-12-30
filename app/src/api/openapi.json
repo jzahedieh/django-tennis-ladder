@@ -2137,6 +2137,481 @@
         ]
       }
     },
+    "/v1/competitions/admin/competitors/": {
+      "get": {
+        "operationId": "competitions_admin_api_admin_list_competitors",
+        "summary": "Admin List Competitors",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "include_anonymized",
+            "schema": {
+              "default": false,
+              "title": "Include Anonymized",
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "unlinked_only",
+            "schema": {
+              "default": false,
+              "title": "Unlinked Only",
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "competition_slug",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Competition Slug"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 500,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCompetitorsListOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Admin"
+        ],
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/admin/competitors/merge/": {
+      "post": {
+        "operationId": "competitions_admin_api_admin_merge_competitors",
+        "summary": "Admin Merge Competitors",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCompetitorMergeOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCompetitorMergeOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Admin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCompetitorMergeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/admin/competitors/merge/batch/": {
+      "post": {
+        "operationId": "competitions_admin_api_admin_merge_competitors_batch",
+        "summary": "Admin Merge Competitors Batch",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCompetitorMergeBatchOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCompetitorMergeBatchOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Admin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCompetitorMergeBatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/admin/competitors/{competitor_id}/": {
+      "get": {
+        "operationId": "competitions_admin_api_admin_competitor_detail",
+        "summary": "Admin Competitor Detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competitor_id",
+            "schema": {
+              "title": "Competitor Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCompetitorDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Admin"
+        ],
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "competitions_admin_api_admin_update_competitor",
+        "summary": "Admin Update Competitor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competitor_id",
+            "schema": {
+              "title": "Competitor Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCompetitorDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Admin"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCompetitorUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/admin/ladder-players/": {
+      "get": {
+        "operationId": "competitions_admin_api_admin_list_ladder_players",
+        "summary": "Admin List Ladder Players",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "unlinked_only",
+            "schema": {
+              "default": false,
+              "title": "Unlinked Only",
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "include_anonymized",
+            "schema": {
+              "default": false,
+              "title": "Include Anonymized",
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 500,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLadderPlayersListOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Admin"
+        ],
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/competitions/admin/unresolved-identities/": {
+      "get": {
+        "operationId": "competitions_admin_api_admin_list_unresolved_identities",
+        "summary": "Admin List Unresolved Identities",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "default": "pending",
+              "title": "Status",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUnresolvedIdentitiesListOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Competition Admin"
+        ],
+        "security": [
+          {
+            "ImportAPIKeyAuth": []
+          },
+          {
+            "StaffJWTAuth": []
+          }
+        ]
+      }
+    },
     "/v1/competitions/organiser/competitions/": {
       "get": {
         "operationId": "competitions_organiser_api_list_organiser_competitions",
@@ -9083,6 +9558,21 @@
             "title": "Identities Schema",
             "type": "object"
           },
+          "competitor_merge_schema": {
+            "additionalProperties": true,
+            "title": "Competitor Merge Schema",
+            "type": "object"
+          },
+          "competitor_merge_batch_schema": {
+            "additionalProperties": true,
+            "title": "Competitor Merge Batch Schema",
+            "type": "object"
+          },
+          "competitor_update_schema": {
+            "additionalProperties": true,
+            "title": "Competitor Update Schema",
+            "type": "object"
+          },
           "example_draw": {
             "additionalProperties": true,
             "title": "Example Draw",
@@ -9093,6 +9583,9 @@
           "edition_schema",
           "draw_schema",
           "identities_schema",
+          "competitor_merge_schema",
+          "competitor_merge_batch_schema",
+          "competitor_update_schema",
           "example_draw"
         ],
         "title": "AdminSchemaOut",
@@ -12320,6 +12813,1323 @@
           "entrant_b_label"
         ],
         "title": "FinalsScheduleMatchOut",
+        "type": "object"
+      },
+      "AdminCompetitorAliasOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "raw_name": {
+            "title": "Raw Name",
+            "type": "string"
+          },
+          "normalized_name": {
+            "title": "Normalized Name",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          }
+        },
+        "required": [
+          "id",
+          "raw_name",
+          "normalized_name",
+          "source"
+        ],
+        "title": "AdminCompetitorAliasOut",
+        "type": "object"
+      },
+      "AdminCompetitorSummaryOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "normalized_name": {
+            "title": "Normalized Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "gender": {
+            "default": "",
+            "title": "Gender",
+            "type": "string"
+          },
+          "club_team_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Team Tier"
+          },
+          "coach_notes": {
+            "default": "",
+            "title": "Coach Notes",
+            "type": "string"
+          },
+          "merge_history": {
+            "default": "",
+            "title": "Merge History",
+            "type": "string"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          },
+          "ladder_player_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Name"
+          },
+          "ladder_player_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Slug"
+          },
+          "ladder_player_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player User Id"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/AdminCompetitorAliasOut"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "draws_count": {
+            "default": 0,
+            "title": "Draws Count",
+            "type": "integer"
+          },
+          "ratings_count": {
+            "default": 0,
+            "title": "Ratings Count",
+            "type": "integer"
+          },
+          "years_active": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years Active",
+            "type": "array"
+          },
+          "competitions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Competitions",
+            "type": "array"
+          },
+          "categories_seen": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories Seen",
+            "type": "array"
+          },
+          "partners": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Partners",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "first_name",
+          "last_name",
+          "display_name",
+          "normalized_name",
+          "is_anonymized"
+        ],
+        "title": "AdminCompetitorSummaryOut",
+        "type": "object"
+      },
+      "AdminCompetitorsListOut": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminCompetitorSummaryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "offset",
+          "limit",
+          "has_more",
+          "items"
+        ],
+        "title": "AdminCompetitorsListOut",
+        "type": "object"
+      },
+      "AdminCompetitorMergeOut": {
+        "properties": {
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "can_merge": {
+            "title": "Can Merge",
+            "type": "boolean"
+          },
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminCompetitorMergeSnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminCompetitorMergeSnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target_after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminCompetitorMergeSnapshotOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blockers": {
+            "items": {
+              "$ref": "#/components/schemas/MergeConflictOut"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/AdminCompetitorMergeStatsOut"
+          }
+        },
+        "required": [
+          "dry_run",
+          "can_merge",
+          "applied",
+          "stats"
+        ],
+        "title": "AdminCompetitorMergeOut",
+        "type": "object"
+      },
+      "AdminCompetitorMergeSnapshotOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "gender": {
+            "default": "",
+            "title": "Gender",
+            "type": "string"
+          },
+          "club_team_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Team Tier"
+          },
+          "coach_notes": {
+            "default": "",
+            "title": "Coach Notes",
+            "type": "string"
+          },
+          "merge_history": {
+            "default": "",
+            "title": "Merge History",
+            "type": "string"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          },
+          "ladder_player_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Name"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/AdminCompetitorAliasOut"
+            },
+            "title": "Aliases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "first_name",
+          "last_name",
+          "display_name",
+          "is_anonymized"
+        ],
+        "title": "AdminCompetitorMergeSnapshotOut",
+        "type": "object"
+      },
+      "AdminCompetitorMergeStatsOut": {
+        "properties": {
+          "entrant_members_repointed": {
+            "title": "Entrant Members Repointed",
+            "type": "integer"
+          },
+          "entrants_pair_keys_updated": {
+            "title": "Entrants Pair Keys Updated",
+            "type": "integer"
+          },
+          "entrants_grades_updated": {
+            "title": "Entrants Grades Updated",
+            "type": "integer"
+          },
+          "ratings_moved": {
+            "title": "Ratings Moved",
+            "type": "integer"
+          },
+          "ratings_merged": {
+            "title": "Ratings Merged",
+            "type": "integer"
+          },
+          "ratings_deleted": {
+            "title": "Ratings Deleted",
+            "type": "integer"
+          },
+          "aliases_moved": {
+            "title": "Aliases Moved",
+            "type": "integer"
+          },
+          "aliases_deduplicated": {
+            "title": "Aliases Deduplicated",
+            "type": "integer"
+          },
+          "aliases_created": {
+            "title": "Aliases Created",
+            "type": "integer"
+          },
+          "unresolved_identities_repointed": {
+            "title": "Unresolved Identities Repointed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entrant_members_repointed",
+          "entrants_pair_keys_updated",
+          "entrants_grades_updated",
+          "ratings_moved",
+          "ratings_merged",
+          "ratings_deleted",
+          "aliases_moved",
+          "aliases_deduplicated",
+          "aliases_created",
+          "unresolved_identities_repointed"
+        ],
+        "title": "AdminCompetitorMergeStatsOut",
+        "type": "object"
+      },
+      "MergeConflictOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "overridable": {
+            "title": "Overridable",
+            "type": "boolean"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "overridable"
+        ],
+        "title": "MergeConflictOut",
+        "type": "object"
+      },
+      "AdminCompetitorMergeIn": {
+        "properties": {
+          "source_competitor_id": {
+            "title": "Source Competitor Id",
+            "type": "integer"
+          },
+          "target_competitor_id": {
+            "title": "Target Competitor Id",
+            "type": "integer"
+          },
+          "ladder_player_choice": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "keep_target",
+              "take_source"
+            ],
+            "title": "Ladder Player Choice",
+            "type": "string"
+          },
+          "user_choice": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "keep_target",
+              "take_source"
+            ],
+            "title": "User Choice",
+            "type": "string"
+          },
+          "rating_conflict_strategy": {
+            "default": "block",
+            "enum": [
+              "block",
+              "keep_target",
+              "take_source"
+            ],
+            "title": "Rating Conflict Strategy",
+            "type": "string"
+          },
+          "allow_same_draw": {
+            "default": false,
+            "title": "Allow Same Draw",
+            "type": "boolean"
+          },
+          "preserve_source_name_as_alias": {
+            "default": true,
+            "title": "Preserve Source Name As Alias",
+            "type": "boolean"
+          },
+          "canonical_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical First Name"
+          },
+          "canonical_last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical Last Name"
+          }
+        },
+        "required": [
+          "source_competitor_id",
+          "target_competitor_id"
+        ],
+        "title": "AdminCompetitorMergeIn",
+        "type": "object"
+      },
+      "AdminCompetitorMergeBatchOut": {
+        "properties": {
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "all_can_merge": {
+            "title": "All Can Merge",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "succeeded_count": {
+            "title": "Succeeded Count",
+            "type": "integer"
+          },
+          "blocked_count": {
+            "title": "Blocked Count",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/AdminCompetitorMergeOut"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dry_run",
+          "applied",
+          "all_can_merge",
+          "total",
+          "succeeded_count",
+          "blocked_count",
+          "results"
+        ],
+        "title": "AdminCompetitorMergeBatchOut",
+        "type": "object"
+      },
+      "AdminCompetitorMergeBatchIn": {
+        "properties": {
+          "merges": {
+            "items": {
+              "$ref": "#/components/schemas/AdminCompetitorMergeIn"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Merges",
+            "type": "array"
+          }
+        },
+        "required": [
+          "merges"
+        ],
+        "title": "AdminCompetitorMergeBatchIn",
+        "type": "object"
+      },
+      "AdminCompetitorDetailOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "normalized_name": {
+            "title": "Normalized Name",
+            "type": "string"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "gender": {
+            "default": "",
+            "title": "Gender",
+            "type": "string"
+          },
+          "club_team_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Team Tier"
+          },
+          "coach_notes": {
+            "default": "",
+            "title": "Coach Notes",
+            "type": "string"
+          },
+          "merge_history": {
+            "default": "",
+            "title": "Merge History",
+            "type": "string"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          },
+          "ladder_player_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Name"
+          },
+          "ladder_player_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Slug"
+          },
+          "ladder_player_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player User Id"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/AdminCompetitorAliasOut"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "draws_count": {
+            "default": 0,
+            "title": "Draws Count",
+            "type": "integer"
+          },
+          "ratings_count": {
+            "default": 0,
+            "title": "Ratings Count",
+            "type": "integer"
+          },
+          "years_active": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years Active",
+            "type": "array"
+          },
+          "competitions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Competitions",
+            "type": "array"
+          },
+          "categories_seen": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories Seen",
+            "type": "array"
+          },
+          "partners": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Partners",
+            "type": "array"
+          },
+          "draw_appearances": {
+            "items": {
+              "$ref": "#/components/schemas/AdminCompetitorDrawAppearanceOut"
+            },
+            "title": "Draw Appearances",
+            "type": "array"
+          },
+          "ratings": {
+            "items": {
+              "$ref": "#/components/schemas/AdminCompetitorRatingOut"
+            },
+            "title": "Ratings",
+            "type": "array"
+          },
+          "resolved_identities_count": {
+            "default": 0,
+            "title": "Resolved Identities Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "first_name",
+          "last_name",
+          "display_name",
+          "normalized_name",
+          "is_anonymized"
+        ],
+        "title": "AdminCompetitorDetailOut",
+        "type": "object"
+      },
+      "AdminCompetitorDrawAppearanceOut": {
+        "properties": {
+          "draw_id": {
+            "title": "Draw Id",
+            "type": "integer"
+          },
+          "edition_year": {
+            "title": "Edition Year",
+            "type": "integer"
+          },
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "draw_slug": {
+            "title": "Draw Slug",
+            "type": "string"
+          },
+          "draw_name": {
+            "title": "Draw Name",
+            "type": "string"
+          },
+          "gender_category": {
+            "title": "Gender Category",
+            "type": "string"
+          },
+          "is_doubles": {
+            "title": "Is Doubles",
+            "type": "boolean"
+          },
+          "is_plate": {
+            "title": "Is Plate",
+            "type": "boolean"
+          },
+          "entrant_id": {
+            "title": "Entrant Id",
+            "type": "integer"
+          },
+          "raw_label": {
+            "default": "",
+            "title": "Raw Label",
+            "type": "string"
+          },
+          "member_raw_name": {
+            "default": "",
+            "title": "Member Raw Name",
+            "type": "string"
+          },
+          "effective_grade": {
+            "default": "",
+            "title": "Effective Grade",
+            "type": "string"
+          },
+          "partner_competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Competitor Id"
+          },
+          "partner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Name"
+          }
+        },
+        "required": [
+          "draw_id",
+          "edition_year",
+          "competition_slug",
+          "draw_slug",
+          "draw_name",
+          "gender_category",
+          "is_doubles",
+          "is_plate",
+          "entrant_id"
+        ],
+        "title": "AdminCompetitorDrawAppearanceOut",
+        "type": "object"
+      },
+      "AdminCompetitorRatingOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "edition_year": {
+            "title": "Edition Year",
+            "type": "integer"
+          },
+          "competition_slug": {
+            "title": "Competition Slug",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "partner_competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Competitor Id"
+          },
+          "partner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Name"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "edition_year",
+          "competition_slug",
+          "category",
+          "grade"
+        ],
+        "title": "AdminCompetitorRatingOut",
+        "type": "object"
+      },
+      "AdminCompetitorUpdateIn": {
+        "properties": {
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "preserve_previous_name_as_alias": {
+            "default": true,
+            "title": "Preserve Previous Name As Alias",
+            "type": "boolean"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "club_team_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Team Tier"
+          },
+          "clear_club_team_tier": {
+            "default": false,
+            "title": "Clear Club Team Tier",
+            "type": "boolean"
+          },
+          "coach_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coach Notes"
+          },
+          "ladder_player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder Player Id"
+          },
+          "unlink_ladder_player": {
+            "default": false,
+            "title": "Unlink Ladder Player",
+            "type": "boolean"
+          },
+          "add_aliases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Add Aliases",
+            "type": "array"
+          },
+          "remove_alias_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Remove Alias Ids",
+            "type": "array"
+          }
+        },
+        "title": "AdminCompetitorUpdateIn",
+        "type": "object"
+      },
+      "AdminLadderPlayerSummaryOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "normalized_name": {
+            "title": "Normalized Name",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "is_anonymized": {
+            "title": "Is Anonymized",
+            "type": "boolean"
+          },
+          "linked_competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Competitor Id"
+          },
+          "linked_competitor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Competitor Name"
+          },
+          "seasons_active": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Seasons Active",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "first_name",
+          "last_name",
+          "display_name",
+          "normalized_name",
+          "is_anonymized"
+        ],
+        "title": "AdminLadderPlayerSummaryOut",
+        "type": "object"
+      },
+      "AdminLadderPlayersListOut": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminLadderPlayerSummaryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "offset",
+          "limit",
+          "has_more",
+          "items"
+        ],
+        "title": "AdminLadderPlayersListOut",
+        "type": "object"
+      },
+      "AdminUnresolvedIdentitiesListOut": {
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminUnresolvedIdentityOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "offset",
+          "limit",
+          "has_more",
+          "items"
+        ],
+        "title": "AdminUnresolvedIdentitiesListOut",
+        "type": "object"
+      },
+      "AdminUnresolvedIdentityOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "raw_name": {
+            "title": "Raw Name",
+            "type": "string"
+          },
+          "normalized_name": {
+            "title": "Normalized Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "import_run_id": {
+            "title": "Import Run Id",
+            "type": "integer"
+          },
+          "edition_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edition Year"
+          },
+          "competition_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competition Slug"
+          },
+          "resolved_competitor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Competitor Id"
+          },
+          "suggested_candidates": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Suggested Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "raw_name",
+          "normalized_name",
+          "status",
+          "import_run_id"
+        ],
+        "title": "AdminUnresolvedIdentityOut",
         "type": "object"
       },
       "OrganiserCompetitionOptionOut": {

@@ -140,6 +140,7 @@ def anonymize_competitors(queryset) -> int:
     updated = 0
     for comp in queryset.filter(is_anonymized=False):
         comp.is_anonymized = True
-        comp.save(update_fields=["is_anonymized", "slug", "updated_at"])
+        comp.merge_history = ""
+        comp.save(update_fields=["is_anonymized", "merge_history", "slug", "updated_at"])
         updated += 1
     return updated

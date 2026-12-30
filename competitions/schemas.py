@@ -350,6 +350,9 @@ class AdminSchemaOut(Schema):
     edition_schema: dict[str, Any]
     draw_schema: dict[str, Any]
     identities_schema: dict[str, Any]
+    competitor_merge_schema: dict[str, Any]
+    competitor_merge_batch_schema: dict[str, Any]
+    competitor_update_schema: dict[str, Any]
     example_draw: dict[str, Any]
 
 
@@ -376,6 +379,219 @@ class AdminEditionUpdateIn(Schema):
     is_public: bool | None = None
     status: str | None = None
     notes: str | None = None
+
+
+MergeLinkChoice = Literal["auto", "keep_target", "take_source"]
+MergeRatingConflictStrategy = Literal["block", "keep_target", "take_source"]
+
+
+class AdminCompetitorAliasOut(Schema):
+    id: int
+    raw_name: str
+    normalized_name: str
+    source: str
+    external_id: str | None = None
+
+
+class AdminCompetitorSummaryOut(Schema):
+    id: int
+    slug: str
+    first_name: str
+    last_name: str
+    display_name: str
+    normalized_name: str
+    is_anonymized: bool
+    gender: str = ""
+    club_team_tier: int | None = None
+    coach_notes: str = ""
+    merge_history: str = ""
+    ladder_player_id: int | None = None
+    ladder_player_name: str | None = None
+    ladder_player_slug: str | None = None
+    ladder_player_user_id: int | None = None
+    user_id: int | None = None
+    aliases: list[AdminCompetitorAliasOut] = Field(default_factory=list)
+    draws_count: int = 0
+    ratings_count: int = 0
+    years_active: list[int] = Field(default_factory=list)
+    competitions: list[str] = Field(default_factory=list)
+    categories_seen: list[str] = Field(default_factory=list)
+    partners: list[str] = Field(default_factory=list)
+
+
+class AdminCompetitorsListOut(Schema):
+    total: int
+    offset: int
+    limit: int
+    has_more: bool
+    items: list[AdminCompetitorSummaryOut]
+
+
+class AdminCompetitorDrawAppearanceOut(Schema):
+    draw_id: int
+    edition_year: int
+    competition_slug: str
+    draw_slug: str
+    draw_name: str
+    gender_category: str
+    is_doubles: bool
+    is_plate: bool
+    entrant_id: int
+    raw_label: str = ""
+    member_raw_name: str = ""
+    effective_grade: str = ""
+    partner_competitor_id: int | None = None
+    partner_name: str | None = None
+
+
+class AdminCompetitorRatingOut(Schema):
+    id: int
+    edition_year: int
+    competition_slug: str
+    category: str
+    grade: str
+    partner_competitor_id: int | None = None
+    partner_name: str | None = None
+    notes: str = ""
+
+
+class AdminCompetitorDetailOut(AdminCompetitorSummaryOut):
+    draw_appearances: list[AdminCompetitorDrawAppearanceOut] = Field(
+        default_factory=list
+    )
+    ratings: list[AdminCompetitorRatingOut] = Field(default_factory=list)
+    resolved_identities_count: int = 0
+
+
+class AdminCompetitorUpdateIn(Schema):
+    first_name: str | None = None
+    last_name: str | None = None
+    preserve_previous_name_as_alias: bool = True
+    gender: str | None = None
+    club_team_tier: int | None = None
+    clear_club_team_tier: bool = False
+    coach_notes: str | None = None
+    ladder_player_id: int | None = None
+    unlink_ladder_player: bool = False
+    add_aliases: list[str] = Field(default_factory=list)
+    remove_alias_ids: list[int] = Field(default_factory=list)
+
+
+class MergeConflictOut(Schema):
+    code: str
+    message: str
+    overridable: bool
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
+class AdminCompetitorMergeSnapshotOut(Schema):
+    id: int
+    slug: str
+    first_name: str
+    last_name: str
+    display_name: str
+    is_anonymized: bool
+    gender: str = ""
+    club_team_tier: int | None = None
+    coach_notes: str = ""
+    merge_history: str = ""
+    ladder_player_id: int | None = None
+    ladder_player_name: str | None = None
+    user_id: int | None = None
+    aliases: list[AdminCompetitorAliasOut] = Field(default_factory=list)
+
+
+class AdminCompetitorMergeStatsOut(Schema):
+    entrant_members_repointed: int
+    entrants_pair_keys_updated: int
+    entrants_grades_updated: int
+    ratings_moved: int
+    ratings_merged: int
+    ratings_deleted: int
+    aliases_moved: int
+    aliases_deduplicated: int
+    aliases_created: int
+    unresolved_identities_repointed: int
+
+
+class AdminCompetitorMergeIn(Schema):
+    source_competitor_id: int
+    target_competitor_id: int
+    ladder_player_choice: MergeLinkChoice = "auto"
+    user_choice: MergeLinkChoice = "auto"
+    rating_conflict_strategy: MergeRatingConflictStrategy = "block"
+    allow_same_draw: bool = False
+    preserve_source_name_as_alias: bool = True
+    canonical_first_name: str | None = None
+    canonical_last_name: str | None = None
+
+
+class AdminCompetitorMergeOut(Schema):
+    dry_run: bool
+    can_merge: bool
+    applied: bool
+    source: AdminCompetitorMergeSnapshotOut | None = None
+    target_before: AdminCompetitorMergeSnapshotOut | None = None
+    target_after: AdminCompetitorMergeSnapshotOut | None = None
+    blockers: list[MergeConflictOut] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    stats: AdminCompetitorMergeStatsOut
+
+
+class AdminCompetitorMergeBatchIn(Schema):
+    merges: list[AdminCompetitorMergeIn] = Field(..., min_length=1, max_length=200)
+
+
+class AdminCompetitorMergeBatchOut(Schema):
+    dry_run: bool
+    applied: bool
+    all_can_merge: bool
+    total: int
+    succeeded_count: int
+    blocked_count: int
+    results: list[AdminCompetitorMergeOut]
+
+
+class AdminLadderPlayerSummaryOut(Schema):
+    id: int
+    slug: str
+    first_name: str
+    last_name: str
+    display_name: str
+    normalized_name: str
+    user_id: int | None = None
+    is_anonymized: bool
+    linked_competitor_id: int | None = None
+    linked_competitor_name: str | None = None
+    seasons_active: list[int] = Field(default_factory=list)
+
+
+class AdminLadderPlayersListOut(Schema):
+    total: int
+    offset: int
+    limit: int
+    has_more: bool
+    items: list[AdminLadderPlayerSummaryOut]
+
+
+class AdminUnresolvedIdentityOut(Schema):
+    id: int
+    raw_name: str
+    normalized_name: str
+    status: str
+    import_run_id: int
+    edition_year: int | None = None
+    competition_slug: str | None = None
+    resolved_competitor_id: int | None = None
+    suggested_candidates: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class AdminUnresolvedIdentitiesListOut(Schema):
+    total: int
+    offset: int
+    limit: int
+    has_more: bool
+    items: list[AdminUnresolvedIdentityOut]
 
 
 class CompetitionMetaOut(Schema):
