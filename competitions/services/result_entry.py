@@ -9,13 +9,13 @@ from ninja.errors import HttpError
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
     TournamentMatch,
     draw_sort_key,
 )
+from ladder.models import Player
 from competitions.privacy import format_entrant_label, serialize_entrant_members
 from competitions.services.entries import propagate_match_winner
 from competitions.services.notifications import (
@@ -55,27 +55,12 @@ def get_scoring_format(competition: Competition) -> str:
     return SCORING_FORMAT_BEST_OF_3_TB7
 
 
-def get_user_competitors(user) -> list[Competitor]:
+def get_user_players(user) -> list[Player]:
     if user is None or not getattr(user, "is_authenticated", False):
         return []
-    qs = (
-        Competitor.objects.filter(
-            Q(user=user) | Q(ladder_player__user=user),
-            is_anonymized=False,
-        )
-        .select_related("ladder_player")
-        .distinct()
+    return list(
+        Player.objects.filter(user=user, is_anonymized=False).order_by("id")
     )
-    competitors = list(qs)
-    competitors.sort(
-        key=lambda c: (
-            0
-            if (c.ladder_player is not None and c.ladder_player.user_id == user.id)
-            else 1,
-            c.id,
-        )
-    )
-    return competitors
 
 
 def get_live_edition_for_competition(
@@ -461,12 +446,12 @@ def _get_participant_match_and_side(
             f"{competition.name} does not currently have an active tournament open for result entry.",
         )
 
-    user_comps = get_user_competitors(user)
-    user_comp_ids = {c.id for c in user_comps}
-    if not user_comp_ids:
+    user_players = get_user_players(user)
+    user_player_ids = {p.id for p in user_players}
+    if not user_player_ids:
         raise HttpError(
             403,
-            "Your account is not linked to a competitor profile for this competition.",
+            "Your account is not linked to a player profile for this competition.",
         )
 
     qs = TournamentMatch.objects.select_related(
@@ -476,8 +461,8 @@ def _get_participant_match_and_side(
         "entrant_a__feeder_match",
         "entrant_b__feeder_match",
     ).prefetch_related(
-        "entrant_a__members__competitor",
-        "entrant_b__members__competitor",
+        "entrant_a__members__player",
+        "entrant_b__members__player",
     )
     if lock_row:
         qs = qs.select_for_update()
@@ -509,11 +494,11 @@ def _get_participant_match_and_side(
             "Both sides must be decided before a match result can be recorded.",
         )
 
-    a_comp_ids = {m.competitor_id for m in ent_a.members.all() if m.competitor_id}
-    b_comp_ids = {m.competitor_id for m in ent_b.members.all() if m.competitor_id}
+    a_player_ids = {m.player_id for m in ent_a.members.all() if m.player_id}
+    b_player_ids = {m.player_id for m in ent_b.members.all() if m.player_id}
 
-    in_a = bool(user_comp_ids & a_comp_ids)
-    in_b = bool(user_comp_ids & b_comp_ids)
+    in_a = bool(user_player_ids & a_player_ids)
+    in_b = bool(user_player_ids & b_player_ids)
     if in_a == in_b:
         if not in_a:
             raise HttpError(
@@ -528,16 +513,16 @@ def _get_participant_match_and_side(
 
 def _find_partner_name(
     entrant: DrawEntrant,
-    user_comp_ids: set[int],
+    user_player_ids: set[int],
 ) -> str | None:
     if not entrant.draw.is_doubles:
         return None
     others = []
     for member in sorted(entrant.members.all(), key=lambda m: (m.slot, m.id or 0)):
-        if member.competitor_id in user_comp_ids:
+        if member.player_id in user_player_ids:
             continue
-        if member.competitor is not None:
-            others.append(member.competitor.full_display_name)
+        if member.player is not None:
+            others.append(member.player.full_display_name)
         elif member.raw_name:
             others.append(member.raw_name)
     return " & ".join(others) if others else None
@@ -550,9 +535,9 @@ class CompetitionResultService:
     def get_entry_context(user, competition_slug: str) -> dict:
         competition = get_object_or_404(Competition, slug=competition_slug)
         scoring_format = get_scoring_format(competition)
-        user_comps = get_user_competitors(user)
-        user_comp_ids = {c.id for c in user_comps}
-        primary_comp = user_comps[0] if user_comps else None
+        user_players = get_user_players(user)
+        user_comp_ids = {p.id for p in user_players}
+        primary_comp = user_players[0] if user_players else None
 
         live_edition = get_live_edition_for_competition(competition)
         if live_edition is None:
@@ -596,9 +581,9 @@ class CompetitionResultService:
                 "is_open": False,
                 "closed_reason": closed_reason,
                 "edition": None,
-                "has_competitor_profile": bool(primary_comp),
-                "competitor_id": primary_comp.id if primary_comp else None,
-                "competitor_slug": (
+                "has_player_profile": bool(primary_comp),
+                "player_id": primary_comp.id if primary_comp else None,
+                "player_slug": (
                     (primary_comp.slug or str(primary_comp.id))
                     if primary_comp
                     else None
@@ -619,9 +604,9 @@ class CompetitionResultService:
                 "is_open": True,
                 "closed_reason": None,
                 "edition": _serialize_edition_summary(live_edition),
-                "has_competitor_profile": False,
-                "competitor_id": None,
-                "competitor_slug": None,
+                "has_player_profile": False,
+                "player_id": None,
+                "player_slug": None,
                 "playable_matches": [],
                 "draw_statuses": [],
                 "entered_matches": [],
@@ -639,9 +624,7 @@ class CompetitionResultService:
                     ).prefetch_related(
                         Prefetch(
                             "members",
-                            queryset=DrawEntrantMember.objects.select_related(
-                                "competitor__ladder_player"
-                            ),
+                            queryset=DrawEntrantMember.objects.select_related("player"),
                         )
                     ),
                 ),
@@ -661,18 +644,18 @@ class CompetitionResultService:
                         "source_match_b__entrant_a",
                         "source_match_b__entrant_b",
                     ).prefetch_related(
-                        "entrant_a__members__competitor__ladder_player",
-                        "entrant_a__feeder_match__entrant_a__members__competitor",
-                        "entrant_a__feeder_match__entrant_b__members__competitor",
-                        "entrant_a__feeder_eligible_entrant__members__competitor",
-                        "entrant_b__members__competitor__ladder_player",
-                        "entrant_b__feeder_match__entrant_a__members__competitor",
-                        "entrant_b__feeder_match__entrant_b__members__competitor",
-                        "entrant_b__feeder_eligible_entrant__members__competitor",
-                        "source_match_a__entrant_a__members__competitor",
-                        "source_match_a__entrant_b__members__competitor",
-                        "source_match_b__entrant_a__members__competitor",
-                        "source_match_b__entrant_b__members__competitor",
+                        "entrant_a__members__player",
+                        "entrant_a__feeder_match__entrant_a__members__player",
+                        "entrant_a__feeder_match__entrant_b__members__player",
+                        "entrant_a__feeder_eligible_entrant__members__player",
+                        "entrant_b__members__player",
+                        "entrant_b__feeder_match__entrant_a__members__player",
+                        "entrant_b__feeder_match__entrant_b__members__player",
+                        "entrant_b__feeder_eligible_entrant__members__player",
+                        "source_match_a__entrant_a__members__player",
+                        "source_match_a__entrant_b__members__player",
+                        "source_match_b__entrant_a__members__player",
+                        "source_match_b__entrant_b__members__player",
                     ).order_by("round__round_number", "position_in_round", "id"),
                 ),
             ),
@@ -703,7 +686,7 @@ class CompetitionResultService:
                 if ent.is_bye:
                     continue
                 ent_comp_ids = {
-                    m.competitor_id for m in ent.members.all() if m.competitor_id
+                    m.player_id for m in ent.members.all() if m.player_id
                 }
                 if ent_comp_ids & user_comp_ids:
                     user_entrants.append(ent)
@@ -711,7 +694,6 @@ class CompetitionResultService:
             if not user_entrants:
                 continue
 
-            # Index downstream links in this draw once
             next_by_source: dict[int, list[TournamentMatch]] = {}
             for m in all_matches:
                 if m.source_match_a_id is not None:
@@ -734,7 +716,7 @@ class CompetitionResultService:
                     if pe.is_bye:
                         continue
                     if {
-                        m.competitor_id for m in pe.members.all() if m.competitor_id
+                        m.player_id for m in pe.members.all() if m.player_id
                     } & user_comp_ids:
                         user_in_linked_plate = True
                         break
@@ -1119,9 +1101,9 @@ class CompetitionResultService:
             "is_open": True,
             "closed_reason": None,
             "edition": _serialize_edition_summary(live_edition),
-            "has_competitor_profile": True,
-            "competitor_id": primary_comp.id if primary_comp else None,
-            "competitor_slug": (
+            "has_player_profile": True,
+            "player_id": primary_comp.id if primary_comp else None,
+            "player_slug": (
                 (primary_comp.slug or str(primary_comp.id))
                 if primary_comp
                 else None
@@ -1285,11 +1267,11 @@ class CompetitionResultService:
                 f"{competition.name} does not currently have an active tournament open.",
             )
 
-        user_comp_ids = {c.id for c in get_user_competitors(user)}
+        user_comp_ids = {p.id for p in get_user_players(user)}
         if not user_comp_ids:
             raise HttpError(
                 403,
-                "Your account is not linked to a competitor profile.",
+                "Your account is not linked to a player profile.",
             )
 
         entrant = get_object_or_404(
@@ -1309,7 +1291,7 @@ class CompetitionResultService:
             )
 
         ent_comp_ids = {
-            m.competitor_id for m in entrant.members.all() if m.competitor_id
+            m.player_id for m in entrant.members.all() if m.player_id
         }
         if not (user_comp_ids & ent_comp_ids):
             raise HttpError(

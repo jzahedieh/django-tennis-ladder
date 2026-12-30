@@ -10,7 +10,6 @@ from api.auth import _signing_key, create_access_token
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
@@ -19,7 +18,7 @@ from competitions.models import (
     Round,
     TournamentMatch,
 )
-from ladder.models import Player as LadderPlayer
+from ladder.models import Player
 
 
 class CompetitionsPrivacyTests(TestCase):
@@ -40,27 +39,16 @@ class CompetitionsPrivacyTests(TestCase):
             is_staff=True,
         )
 
-        cls.ladder_alice = LadderPlayer.objects.create(
+        cls.alice = Player.objects.create(
             first_name="Alice", last_name="Henderson", user=cls.member_user
         )
-        cls.ladder_anon = LadderPlayer.objects.create(
-            first_name="Secret", last_name="Withdrawn"
-        )
-
-        cls.alice = Competitor.objects.create(
-            first_name="Alice",
-            last_name="Henderson",
-            ladder_player=cls.ladder_alice,
-            user=cls.member_user,
-        )
-        cls.ayrton = Competitor.objects.create(
+        cls.ayrton = Player.objects.create(
             first_name="Ayrton",
             last_name="de Beauffort",
         )
-        cls.anon_comp = Competitor.objects.create(
+        cls.anon_player = Player.objects.create(
             first_name="Secret",
             last_name="Withdrawn",
-            ladder_player=cls.ladder_anon,
             is_anonymized=True,
             anonymized_label="Former Member",
         )
@@ -93,26 +81,26 @@ class CompetitionsPrivacyTests(TestCase):
             edition=cls.public_edition,
             category=EditionRating.Category.MEN,
             grade="C",
-            competitor=cls.ayrton,
+            player=cls.ayrton,
         )
         EditionRating.objects.create(
             edition=cls.public_edition,
             category=EditionRating.Category.MEN,
             grade="E",
-            competitor=cls.anon_comp,
+            player=cls.anon_player,
         )
         EditionRating.objects.create(
             edition=cls.public_edition,
             category=EditionRating.Category.MIXED,
             grade="B",
-            competitor_a=cls.alice,
-            competitor_b=cls.ayrton,
+            player_a=cls.alice,
+            player_b=cls.ayrton,
         )
         EditionRating.objects.create(
             edition=cls.draft_edition,
             category=EditionRating.Category.MEN,
             grade="A",
-            competitor=cls.ayrton,
+            player=cls.ayrton,
         )
 
         cls.draw = Draw.objects.create(
@@ -131,19 +119,19 @@ class CompetitionsPrivacyTests(TestCase):
         )
         DrawEntrantMember.objects.create(
             entrant=cls.ent_a,
-            competitor=cls.alice,
+            player=cls.alice,
             slot=1,
             raw_name="Alice Henderson",
         )
         DrawEntrantMember.objects.create(
             entrant=cls.ent_a,
-            competitor=cls.ayrton,
+            player=cls.ayrton,
             slot=2,
             raw_name="Ayrton de Beauffort",
         )
         cls.ent_a.recompute_pair_key(save=True)
 
-        # Entrant B mixes an anonymized competitor and an UNLINKED raw_name
+        # Entrant B mixes an anonymized player and an UNLINKED raw_name
         cls.ent_b = DrawEntrant.objects.create(
             draw=cls.draw,
             source_key="pair-2",
@@ -151,13 +139,13 @@ class CompetitionsPrivacyTests(TestCase):
         )
         DrawEntrantMember.objects.create(
             entrant=cls.ent_b,
-            competitor=cls.anon_comp,
+            player=cls.anon_player,
             slot=1,
             raw_name="Secret Withdrawn",
         )
         DrawEntrantMember.objects.create(
             entrant=cls.ent_b,
-            competitor=None,
+            player=None,
             slot=2,
             raw_name="Unlinked Surnametest",
         )
@@ -209,12 +197,11 @@ class CompetitionsPrivacyTests(TestCase):
             "/v1/competitions/brookside-handicap/2026/ratings/",
             (
                 f"/v1/competitions/brookside-handicap/2026/handicap-calc/"
-                f"?category=men&side_a_competitors={self.ayrton.id}&side_b_competitors={self.anon_comp.id}"
+                f"?category=men&side_a_players={self.ayrton.id}&side_b_players={self.anon_player.id}"
             ),
-            f"/v1/competitions/competitors/{self.alice.slug}/",
-            f"/v1/competitions/competitors/{self.anon_comp.slug}/",
-            f"/v1/competitions/by-ladder-player/{self.ladder_alice.id}/",
-            "/v1/competitions/competitors/search/?q=Alice",
+            f"/v1/players/{self.alice.slug}/competitions/",
+            f"/v1/players/{self.anon_player.slug}/competitions/",
+            "/v1/players/search/?q=Alice",
             "/v1/competitions/brookside-handicap/stats/",
         ]
         for url in urls:
@@ -244,7 +231,17 @@ class CompetitionsPrivacyTests(TestCase):
         self.assertEqual(png_resp["Content-Type"], "image/png")
         self.assertIn("no-store", png_resp["Cache-Control"])
 
-    def test_authenticated_shows_full_names_except_anonymized_and_suppresses_ladder_link(self):
+    def test_removed_legacy_competitor_endpoints_return_404(self):
+        headers = self._auth_header(self.member_user)
+        for url in [
+            "/v1/competitions/competitors/search/?q=Alice",
+            f"/v1/competitions/competitors/{self.alice.slug}/",
+            f"/v1/competitions/by-ladder-player/{self.alice.id}/",
+        ]:
+            self.assertEqual(self.client.get(url).status_code, 404, url)
+            self.assertEqual(self.client.get(url, **headers).status_code, 404, url)
+
+    def test_authenticated_shows_full_names_except_anonymized(self):
         headers = self._auth_header(self.member_user)
 
         graph = self.client.get(
@@ -256,23 +253,15 @@ class CompetitionsPrivacyTests(TestCase):
         self.assertIn("Alice Henderson & Ayrton de Beauffort", labels)
         self.assertIn("Former Member & Unlinked Surnametest", labels)
 
-        # Anonymized competitor still masked & ladder_player_id suppressed even when authenticated
+        # Anonymized player stays masked even when authenticated
         anon_profile = self.client.get(
-            f"/v1/competitions/competitors/{self.anon_comp.slug}/",
+            f"/v1/players/{self.anon_player.slug}/competitions/",
             **headers,
         ).json()
-        self.assertEqual(anon_profile["competitor"]["display_name"], "Former Member")
-        self.assertTrue(anon_profile["competitor"]["is_anonymized"])
-        self.assertIsNone(anon_profile["competitor"]["ladder_player_id"])
+        self.assertEqual(anon_profile["player"]["display_name"], "Former Member")
+        self.assertTrue(anon_profile["player"]["is_anonymized"])
         self.assertNotIn("Secret", json.dumps(anon_profile))
         self.assertNotIn("Withdrawn", json.dumps(anon_profile))
-
-        # Cannot de-anonymize via /by-ladder-player/{ladder_player_id}/
-        anon_lookup = self.client.get(
-            f"/v1/competitions/by-ladder-player/{self.ladder_anon.id}/",
-            **headers,
-        )
-        self.assertEqual(anon_lookup.status_code, 404)
 
         # Authenticated stats shows full names for non-anonymized players, keeps anonymized masked
         stats_data = self.client.get(
@@ -290,56 +279,44 @@ class CompetitionsPrivacyTests(TestCase):
     def test_search_enumeration_protection_and_anonymized_exclusion(self):
         # < 2 chars returns empty
         self.assertEqual(
-            self.client.get("/v1/competitions/competitors/search/?q=A").json()["options"],
+            self.client.get("/v1/players/search/?q=A").json()["options"],
             [],
         )
         # Unauthenticated cannot search by surname alone
         self.assertEqual(
-            self.client.get(
-                "/v1/competitions/competitors/search/?q=Henderson"
-            ).json()["options"],
+            self.client.get("/v1/players/search/?q=Henderson").json()["options"],
             [],
         )
         # Unauthenticated cannot probe with full surname as 2nd token
         self.assertEqual(
-            self.client.get(
-                "/v1/competitions/competitors/search/?q=Alice%20Henderson"
-            ).json()["options"],
+            self.client.get("/v1/players/search/?q=Alice%20Henderson").json()["options"],
             [],
         )
         # Unauthenticated CAN search by first name or first + single initial
-        res_first = self.client.get(
-            "/v1/competitions/competitors/search/?q=Alice"
-        ).json()["options"]
+        res_first = self.client.get("/v1/players/search/?q=Alice").json()["options"]
         self.assertEqual(len(res_first), 1)
-        self.assertEqual(res_first[0]["display_name"], "Alice H.")
+        self.assertEqual(res_first[0]["label"], "Alice H.")
 
-        res_init = self.client.get(
-            "/v1/competitions/competitors/search/?q=Alice%20H."
-        ).json()["options"]
+        res_init = self.client.get("/v1/players/search/?q=Alice%20H.").json()["options"]
         self.assertEqual(len(res_init), 1)
-        self.assertEqual(res_init[0]["display_name"], "Alice H.")
+        self.assertEqual(res_init[0]["label"], "Alice H.")
 
-        # Anonymized competitor is NEVER searchable by real name (unauth or auth)
+        # Anonymized player is NEVER searchable by real name (unauth or auth)
         self.assertEqual(
-            self.client.get(
-                "/v1/competitions/competitors/search/?q=Secret"
-            ).json()["options"],
+            self.client.get("/v1/players/search/?q=Secret").json()["options"],
             [],
         )
         headers = self._auth_header(self.member_user)
         self.assertEqual(
-            self.client.get(
-                "/v1/competitions/competitors/search/?q=Withdrawn", **headers
-            ).json()["options"],
+            self.client.get("/v1/players/search/?q=Withdrawn", **headers).json()["options"],
             [],
         )
         # Authenticated CAN search non-anonymized surnames
         auth_res = self.client.get(
-            "/v1/competitions/competitors/search/?q=Beauffort", **headers
+            "/v1/players/search/?q=Beauffort", **headers
         ).json()["options"]
         self.assertEqual(len(auth_res), 1)
-        self.assertEqual(auth_res[0]["display_name"], "Ayrton de Beauffort")
+        self.assertEqual(auth_res[0]["label"], "Ayrton de Beauffort")
 
     def test_expired_or_invalid_bearer_returns_401_never_downgrades(self):
         expired_token = jwt.encode(
@@ -357,7 +334,7 @@ class CompetitionsPrivacyTests(TestCase):
             "/v1/competitions/brookside-handicap/2026/",
             "/v1/competitions/brookside-handicap/2026/draws/mixed-doubles/",
             "/v1/competitions/brookside-handicap/stats/",
-            "/v1/competitions/competitors/search/?q=Alice",
+            "/v1/players/search/?q=Alice",
         ]:
             resp_exp = self.client.get(
                 url, HTTP_AUTHORIZATION=f"Bearer {expired_token}"
@@ -393,9 +370,9 @@ class CompetitionsPrivacyTests(TestCase):
             ).status_code,
             404,
         )
-        # Draft edition rating is also excluded from competitor profile for regular members
+        # Draft edition rating is also excluded from player competition profile for regular members
         ayrton_prof = self.client.get(
-            f"/v1/competitions/competitors/{self.ayrton.slug}/", **member_headers
+            f"/v1/players/{self.ayrton.slug}/competitions/", **member_headers
         ).json()
         self.assertEqual(
             [r["year"] for r in ayrton_prof["ratings_history"]], [2026, 2026]

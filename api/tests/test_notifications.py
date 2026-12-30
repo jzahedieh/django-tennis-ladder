@@ -26,7 +26,6 @@ from competitions.importers.schemas import (
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
@@ -73,39 +72,39 @@ def _register_token(user: User, suffix: str, *, active: bool = True) -> DevicePu
     )
 
 
-def _create_entrant(draw: Draw, comp: Competitor, *, seed: int | None = None) -> DrawEntrant:
+def _create_entrant(draw: Draw, player: Player, *, seed: int | None = None) -> DrawEntrant:
     ent = DrawEntrant.objects.create(
         draw=draw,
-        raw_label=comp.full_display_name,
+        raw_label=player.full_display_name,
         seed=seed,
     )
     DrawEntrantMember.objects.create(
         entrant=ent,
-        competitor=comp,
+        player=player,
         slot=1,
-        raw_name=comp.full_display_name,
+        raw_name=player.full_display_name,
     )
     return ent
 
 
 def _create_doubles_entrant(
-    draw: Draw, comp_a: Competitor, comp_b: Competitor
+    draw: Draw, player_a: Player, player_b: Player
 ) -> DrawEntrant:
     ent = DrawEntrant.objects.create(
         draw=draw,
-        raw_label=f"{comp_a.full_display_name} & {comp_b.full_display_name}",
+        raw_label=f"{player_a.full_display_name} & {player_b.full_display_name}",
     )
     DrawEntrantMember.objects.create(
         entrant=ent,
-        competitor=comp_a,
+        player=player_a,
         slot=1,
-        raw_name=comp_a.full_display_name,
+        raw_name=player_a.full_display_name,
     )
     DrawEntrantMember.objects.create(
         entrant=ent,
-        competitor=comp_b,
+        player=player_b,
         slot=2,
-        raw_name=comp_b.full_display_name,
+        raw_name=player_b.full_display_name,
     )
     ent.recompute_pair_key(save=True)
     return ent
@@ -683,9 +682,7 @@ class TournamentDrawPublishedNotificationTests(TestCase):
             "td_admin@example.com", "Admin", "User", superuser=True
         )
 
-        # User linked via Competitor.user
         cls.u1 = _make_user("td_u1@example.com", "Sam", "Direct")
-        # User linked via Competitor.ladder_player.user only
         cls.u2 = _make_user("td_u2@example.com", "Pat", "LadderLinked")
         cls.u3 = _make_user("td_u3@example.com", "Joe", "Third")
         cls.u4 = _make_user("td_u4@example.com", "Mia", "Fourth")
@@ -695,19 +692,16 @@ class TournamentDrawPublishedNotificationTests(TestCase):
         _register_token(cls.u3, "td_u3")
         _register_token(cls.u4, "td_u4")
 
-        cls.lp2 = Player.objects.create(
-            first_name="Pat", last_name="LadderLinked", user=cls.u2
-        )
-        cls.comp1 = Competitor.objects.create(
+        cls.comp1 = Player.objects.create(
             first_name="Sam", last_name="Direct", user=cls.u1
         )
-        cls.comp2 = Competitor.objects.create(
-            first_name="Pat", last_name="LadderLinked", ladder_player=cls.lp2
+        cls.comp2 = Player.objects.create(
+            first_name="Pat", last_name="LadderLinked", user=cls.u2
         )
-        cls.comp3 = Competitor.objects.create(
+        cls.comp3 = Player.objects.create(
             first_name="Joe", last_name="Third", user=cls.u3
         )
-        cls.comp4 = Competitor.objects.create(
+        cls.comp4 = Player.objects.create(
             first_name="Mia", last_name="Fourth", user=cls.u4
         )
 
@@ -954,13 +948,9 @@ class TournamentDrawPublishedNotificationTests(TestCase):
         m1.outcome_type = TournamentMatch.OutcomeType.COMPLETED
         m1.save()
         confirmed_loser_uids = {
-            m.competitor.user_id
+            m.player.user_id
             for m in m1.entrant_b.members.all()
-            if m.competitor and m.competitor.user_id
-        } | {
-            m.competitor.ladder_player.user_id
-            for m in m1.entrant_b.members.all()
-            if m.competitor and m.competitor.ladder_player and m.competitor.ladder_player.user_id
+            if m.player and m.player.user_id
         }
 
         _, plate_msgs = self._run_and_capture(
@@ -1057,7 +1047,7 @@ class TournamentMatchCompletedNotificationTests(TestCase):
         for i in range(1, 11):
             u = _make_user(f"tm_p{i}@example.com", f"Player{i}", f"Test{i}")
             _register_token(u, f"tm_p{i}")
-            c = Competitor.objects.create(
+            c = Player.objects.create(
                 first_name=f"Player{i}", last_name=f"Test{i}", user=u
             )
             cls.users[i] = u

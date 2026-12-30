@@ -669,14 +669,40 @@ class SeasonAdmin(DraftHelpers, admin.ModelAdmin):
 # ------------------------------
 # The rest of your admin configs
 # ------------------------------
+from competitions.models import PlayerAlias
+
+
+class PlayerAliasInline(admin.TabularInline):
+    model = PlayerAlias
+    extra = 0
+    fields = ("raw_name", "normalized_name", "source", "external_id")
+    readonly_fields = ("normalized_name",)
+
+
 @admin.register(Player)
 class PlayerAdmin(admin.ModelAdmin):
-    list_display = ("first_name", "last_name", "user", "is_anonymized", "anonymized_label")
-    list_filter = ("is_anonymized",)
-    search_fields = ("first_name", "last_name", "slug")
-    ordering = ("last_name",)
+    list_display = (
+        "id",
+        "first_name",
+        "last_name",
+        "gender",
+        "club_team_tier",
+        "user",
+        "is_anonymized",
+        "anonymized_label",
+    )
+    list_filter = ("is_anonymized", "gender", "club_team_tier")
+    search_fields = (
+        "first_name",
+        "last_name",
+        "slug",
+        "aliases__raw_name",
+        "aliases__normalized_name",
+    )
+    ordering = ("last_name", "first_name")
     raw_id_fields = ("user",)
     readonly_fields = ("merge_history",)
+    inlines = [PlayerAliasInline]
     actions = ["anonymize_selected_players"]
 
     @admin.action(description="Anonymize selected players (set is_anonymized=True)")
@@ -721,15 +747,7 @@ class AccountDeletionRequestAdmin(admin.ModelAdmin):
         if target_user is None:
             return "No matching user"
 
-        from competitions.models import Competitor
-
-        player_ids = list(
-            Player.objects.filter(user=target_user).values_list("id", flat=True)
-        )
-        comp_q = Q(user=target_user)
-        if player_ids:
-            comp_q |= Q(ladder_player_id__in=player_ids)
-        comp_count = Competitor.objects.filter(comp_q).distinct().count()
+        player_count = Player.objects.filter(user=target_user).count()
         email_display = (target_user.email or target_user.username or "").strip()
         staff_suffix = (
             " [STAFF/SUPERUSER - manual review]"
@@ -738,7 +756,7 @@ class AccountDeletionRequestAdmin(admin.ModelAdmin):
         )
         return (
             f"user #{target_user.pk} ({email_display}) — "
-            f"{len(player_ids)} player, {comp_count} competitor{staff_suffix}"
+            f"{player_count} player(s){staff_suffix}"
         )
 
     @admin.action(

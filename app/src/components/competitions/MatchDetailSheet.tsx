@@ -68,13 +68,13 @@ function EntrantDetailBlock({
   isWinner,
   hasHandicap,
   theme,
-  onNavigateCompetitor,
+  onNavigatePlayer,
 }: {
   entrant: DrawEntrantOut | undefined;
   isWinner: boolean;
   hasHandicap: boolean;
   theme: CompetitionTheme;
-  onNavigateCompetitor: (competitorKey: string | number) => void;
+  onNavigatePlayer: (playerKey: string | number) => void;
 }) {
   if (!entrant) {
     return (
@@ -96,9 +96,9 @@ function EntrantDetailBlock({
               {entrant.members.map((m, idx) => (
                 <React.Fragment key={`${m.slot}-${m.display_name}`}>
                   {idx > 0 ? <Text style={styles.amp}> &amp; </Text> : null}
-                  {m.competitor_id !== null && m.competitor_id !== undefined ? (
+                  {m.player_id !== null && m.player_id !== undefined ? (
                     <Pressable
-                      onPress={() => onNavigateCompetitor(m.competitor_slug || m.competitor_id!)}
+                      onPress={() => onNavigatePlayer(m.player_slug || m.player_id!)}
                     >
                       <Text
                         style={[
@@ -323,16 +323,16 @@ export function MatchDetailSheet({
   );
 
   const expectedMembers = draw.is_doubles ? 2 : 1;
-  const compIdsA =
+  const playerIdsA =
     entrantA?.members
-      .map((m) => m.competitor_id)
+      .map((m) => m.player_id)
       .filter((id): id is number => id !== null && id !== undefined) ?? [];
-  const compIdsB =
+  const playerIdsB =
     entrantB?.members
-      .map((m) => m.competitor_id)
+      .map((m) => m.player_id)
       .filter((id): id is number => id !== null && id !== undefined) ?? [];
-  const canUseCompetitorIds =
-    compIdsA.length === expectedMembers && compIdsB.length === expectedMembers;
+  const canUsePlayerIds =
+    playerIdsA.length === expectedMembers && playerIdsB.length === expectedMembers;
 
   const hcCategory =
     draw.gender_category === "women"
@@ -347,7 +347,7 @@ export function MatchDetailSheet({
       edition.competition_slug,
       edition.year,
       match?.id,
-      canUseCompetitorIds ? `${compIdsA.join(",")}:${compIdsB.join(",")}` : `${entrantA?.effective_grade}:${entrantB?.effective_grade}`,
+      canUsePlayerIds ? `${playerIdsA.join(",")}:${playerIdsB.join(",")}` : `${entrantA?.effective_grade}:${entrantB?.effective_grade}`,
     ],
     enabled: shouldFetchHandicap,
     queryFn: async () => {
@@ -355,9 +355,9 @@ export function MatchDetailSheet({
         category: hcCategory,
         is_doubles: draw.is_doubles,
       };
-      if (canUseCompetitorIds) {
-        query.side_a_competitors = compIdsA.join(",");
-        query.side_b_competitors = compIdsB.join(",");
+      if (canUsePlayerIds) {
+        query.side_a_players = playerIdsA.join(",");
+        query.side_b_players = playerIdsB.join(",");
       } else {
         query.side_a_grades = entrantA?.effective_grade || "TBC";
         query.side_b_grades = entrantB?.effective_grade || "TBC";
@@ -400,9 +400,9 @@ export function MatchDetailSheet({
     derivA?.used_table_3 || derivB?.used_table_3
   );
 
-  const handleOpenCompetitor = (competitorKey: string | number) => {
+  const handleOpenPlayer = (playerKey: string | number) => {
     onClose();
-    router.push(`/competitor/${competitorKey}` as never);
+    router.push(`/player/${playerKey}?tab=competitions` as never);
   };
 
   const higherSideName =
@@ -587,7 +587,7 @@ export function MatchDetailSheet({
                   isWinner={aWon}
                   hasHandicap={edition.has_handicap_ruleset}
                   theme={theme}
-                  onNavigateCompetitor={handleOpenCompetitor}
+                  onNavigatePlayer={handleOpenPlayer}
                 />
                 <View style={styles.vsDivider} />
                 <EntrantDetailBlock
@@ -595,7 +595,7 @@ export function MatchDetailSheet({
                   isWinner={bWon}
                   hasHandicap={edition.has_handicap_ruleset}
                   theme={theme}
-                  onNavigateCompetitor={handleOpenCompetitor}
+                  onNavigatePlayer={handleOpenPlayer}
                 />
 
                 <View style={styles.resultStrip}>

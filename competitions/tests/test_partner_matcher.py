@@ -8,9 +8,7 @@ from api.auth import create_access_token
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
-    DrawEntrant,
     EditionRating,
     HandicapRuleSet,
 )
@@ -405,14 +403,12 @@ class ClubSolutionsSummerCsvPartnerTests(TestCase):
                         "event_key": ev_p["event_key"],
                         "members": [
                             {
-                                "competitor_id": None,
-                                "ladder_player_id": None,
+                                "player_id": None,
                                 "raw_name": ra["members"][0]["raw_name"],
                                 "gender": "",
                             },
                             {
-                                "competitor_id": None,
-                                "ladder_player_id": None,
+                                "player_id": None,
                                 "raw_name": rb["members"][0]["raw_name"],
                                 "gender": "",
                             },
@@ -432,8 +428,7 @@ class ClubSolutionsSummerCsvPartnerTests(TestCase):
                     "event_key": r["event_key"],
                     "members": [
                         {
-                            "competitor_id": None,
-                            "ladder_player_id": None,
+                            "player_id": None,
                             "raw_name": m["raw_name"],
                             "gender": "",
                         }

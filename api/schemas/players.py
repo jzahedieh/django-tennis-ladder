@@ -152,7 +152,10 @@ class PlayerProfileOut(Schema):
     player_id: int
     player_slug: str = ""
     player_name: str
+    is_anonymized: bool = False
     is_authenticated_view: bool
+    has_ladder_history: bool = False
+    has_competition_history: bool = False
     stats: PlayerCareerStatsOut
     insights: PlayerInsightsOut
     centile_chart_data: list[CentilePointOut]

@@ -4,6 +4,13 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 
 from api.auth import create_access_token
+from competitions.models import (
+    Competition,
+    CompetitionEdition,
+    Draw,
+    DrawEntrant,
+    DrawEntrantMember,
+)
 from ladder.models import Ladder, League, Player, Result, Season
 
 
@@ -90,6 +97,9 @@ class PlayersAndStatsApiTests(TestCase):
         self.assertEqual(fresh_data["stats"]["bronze_medals"], 0)
         self.assertEqual(fresh_data["stats"]["podiums"], 0)
         self.assertEqual(fresh_data["stats"]["podium_badges"], [])
+        self.assertFalse(fresh_data["is_anonymized"])
+        self.assertFalse(fresh_data["has_ladder_history"])
+        self.assertFalse(fresh_data["has_competition_history"])
         self.assertFalse(fresh_data["insights"]["has_matches"])
 
         # Authenticated view of Alice shows full rival names and match insights
@@ -101,6 +111,9 @@ class PlayersAndStatsApiTests(TestCase):
         self.assertEqual(alice_resp.status_code, 200)
         alice_data = alice_resp.json()
         self.assertTrue(alice_data["is_authenticated_view"])
+        self.assertFalse(alice_data["is_anonymized"])
+        self.assertTrue(alice_data["has_ladder_history"])
+        self.assertFalse(alice_data["has_competition_history"])
         self.assertEqual(alice_data["player_name"], "Alice Smith")
         self.assertEqual(alice_data["stats"]["won"], 1)
         self.assertEqual(alice_data["stats"]["division_titles"], 1)
@@ -171,4 +184,47 @@ class PlayersAndStatsApiTests(TestCase):
         auth_data = auth_resp.json()
         self.assertEqual(
             auth_data["leaderboards"]["most_won"][0]["player_name"], "Alice Smith"
+        )
+
+    def test_player_competitions_endpoint_and_history_flags(self):
+        comp = Competition.objects.create(
+            name="Club Champs",
+            slug="club-champs",
+            competition_type=Competition.CompetitionType.CHAMPIONSHIP,
+        )
+        edition = CompetitionEdition.objects.create(
+            competition=comp,
+            year=2026,
+            slug="2026",
+            name="Club Champs 2026",
+            is_public=True,
+        )
+        draw = Draw.objects.create(
+            edition=edition,
+            name="Men's Singles",
+            slug="mens-singles",
+            gender_category=Draw.GenderCategory.MEN,
+        )
+        comp_only = Player.objects.create(first_name="Chloe", last_name="Champ")
+        ent = DrawEntrant.objects.create(draw=draw, raw_label="Chloe Champ")
+        DrawEntrantMember.objects.create(entrant=ent, player=comp_only, slot=1)
+
+        profile = self.client.get(f"/v1/players/{comp_only.slug}/").json()
+        self.assertFalse(profile["has_ladder_history"])
+        self.assertTrue(profile["has_competition_history"])
+
+        anon_comp = self.client.get(f"/v1/players/{comp_only.slug}/competitions/")
+        self.assertEqual(anon_comp.status_code, 200)
+        self.assertEqual(anon_comp.json()["player"]["display_name"], "Chloe C.")
+        self.assertEqual(anon_comp.json()["stats"]["draws_entered"], 1)
+
+        token, _ = create_access_token(self.user)
+        auth_comp = self.client.get(
+            f"/v1/players/{comp_only.slug}/competitions/",
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+        )
+        self.assertEqual(auth_comp.status_code, 200)
+        self.assertEqual(auth_comp.json()["player"]["display_name"], "Chloe Champ")
+        self.assertEqual(
+            self.client.get("/v1/players/999999/competitions/").status_code, 404
         )

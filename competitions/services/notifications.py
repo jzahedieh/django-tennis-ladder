@@ -40,22 +40,18 @@ def _is_confirmed_entrant(entrant: DrawEntrant | None) -> bool:
 
 def _resolve_user_ids_for_entrants(entrants: Iterable[DrawEntrant]) -> set[int]:
     """
-    Resolve active user IDs for all non-anonymized members of the given entrants,
-    checking both Competitor.user and linked Competitor.ladder_player.user.
+    Resolve active user IDs for all non-anonymized members of the given entrants.
     """
     user_ids: set[int] = set()
     for entrant in entrants:
         if entrant is None or entrant.is_bye:
             continue
         for member in entrant.members.all():
-            comp = member.competitor
-            if comp is None or comp.is_anonymized:
+            player = member.player
+            if player is None or player.is_anonymized:
                 continue
-            if comp.user_id is not None:
-                user_ids.add(comp.user_id)
-            lp = comp.ladder_player
-            if lp is not None and not lp.is_anonymized and lp.user_id is not None:
-                user_ids.add(lp.user_id)
+            if player.user_id is not None:
+                user_ids.add(player.user_id)
     return user_ids
 
 
@@ -104,7 +100,7 @@ def notify_draws_published(
     claimed_draws = sorted(
         Draw.objects.filter(pk__in=candidate_ids)
         .select_related("edition__competition")
-        .prefetch_related("entrants__members__competitor__ladder_player"),
+        .prefetch_related("entrants__members__player"),
         key=draw_sort_key,
     )
 
@@ -177,9 +173,9 @@ def _load_draw_bracket_index(
         TournamentMatch.objects.filter(draw_id=draw_id)
         .select_related("round", "draw", "winner", "entrant_a", "entrant_b")
         .prefetch_related(
-            "winner__members__competitor__ladder_player",
-            "entrant_a__members__competitor__ladder_player",
-            "entrant_b__members__competitor__ladder_player",
+            "winner__members__player",
+            "entrant_a__members__player",
+            "entrant_b__members__player",
         )
     )
     matches_by_id = {m.id: m for m in matches}
@@ -290,9 +286,9 @@ def notify_tournament_match_decided(
             "entrant_b",
         )
         .prefetch_related(
-            "winner__members__competitor__ladder_player",
-            "entrant_a__members__competitor__ladder_player",
-            "entrant_b__members__competitor__ladder_player",
+            "winner__members__player",
+            "entrant_a__members__player",
+            "entrant_b__members__player",
         )
         .filter(pk=match_obj.pk)
         .first()
@@ -505,7 +501,7 @@ def notify_tournament_match_decided(
                 draw__published_notified_at__isnull=False,
             )
             .select_related("draw")
-            .prefetch_related("members__competitor__ladder_player")
+            .prefetch_related("members__player")
         )
         for plate_ent in plate_entrants:
             plate_draw = plate_ent.draw
@@ -517,8 +513,8 @@ def notify_tournament_match_decided(
                 .filter(Q(entrant_a=plate_ent) | Q(entrant_b=plate_ent))
                 .select_related("round", "entrant_a", "entrant_b")
                 .prefetch_related(
-                    "entrant_a__members__competitor__ladder_player",
-                    "entrant_b__members__competitor__ladder_player",
+                    "entrant_a__members__player",
+                    "entrant_b__members__player",
                 )
                 .order_by("round__round_number", "position_in_round")
                 .first()

@@ -53,8 +53,6 @@ export function DesktopNavBar() {
     activeTheme,
     currentCompetitionSlug,
     currentCompetition,
-    myCompetitorId,
-    myCompetitorSlug,
     openSwitcher,
   } = useCompetitions();
   const manageableCompetitions = competitions.filter((c) =>
@@ -134,10 +132,12 @@ export function DesktopNavBar() {
     pathname.startsWith("/competitions/") &&
     !isCompStatsActive &&
     !isCompEnterActive;
-  const myCompetitorKey = myCompetitorSlug ?? (myCompetitorId ? String(myCompetitorId) : null);
+  const myProfileKey = user?.player_slug || (user?.player_id ? String(user.player_id) : null);
+  const myProfileHref = myProfileKey
+    ? `/player/${myProfileKey}${currentCompetitionSlug ? "?tab=competitions" : ""}`
+    : null;
   const isCompProfileActive = Boolean(
-    (myCompetitorSlug && pathname === `/competitor/${myCompetitorSlug}`) ||
-      (myCompetitorId && pathname === `/competitor/${myCompetitorId}`)
+    myProfileKey && pathname === `/player/${myProfileKey}`
   );
   const headerFg = activeTheme.headerText;
   const headerSubFg = activeTheme.isDarkHeader
@@ -313,25 +313,25 @@ export function DesktopNavBar() {
 
               <View style={styles.menuAnchor}>
                 <Pressable
-                  disabled={!myCompetitorId}
+                  disabled={!myProfileHref}
                   onHoverIn={() => {
-                    if (!myCompetitorId) setHoveredTip("profile");
+                    if (!myProfileHref) setHoveredTip("profile");
                   }}
                   onHoverOut={() =>
                     setHoveredTip((prev) => (prev === "profile" ? null : prev))
                   }
-                  accessibilityState={{ disabled: !myCompetitorId }}
+                  accessibilityState={{ disabled: !myProfileHref }}
                   onPress={() => {
-                    if (myCompetitorKey) {
-                      navigate(`/competitor/${myCompetitorKey}`);
+                    if (myProfileHref) {
+                      navigate(myProfileHref);
                     }
                   }}
                   style={[
                     styles.navItem,
                     navBorderStyle,
                     isCompProfileActive && activeItemStyle,
-                    !myCompetitorId && styles.navItemDisabled,
-                    !myCompetitorId && Platform.OS === "web"
+                    !myProfileHref && styles.navItemDisabled,
+                    !myProfileHref && Platform.OS === "web"
                       ? ({ cursor: "not-allowed" } as unknown as ViewStyle)
                       : null,
                   ]}
@@ -343,13 +343,13 @@ export function DesktopNavBar() {
                       isCompProfileActive && activeTextStyle,
                     ]}
                   >
-                    Competition Profile
+                    My Profile
                   </Text>
                 </Pressable>
-                {hoveredTip === "profile" && !myCompetitorId ? (
+                {hoveredTip === "profile" && !myProfileHref ? (
                   <View style={styles.tooltip}>
                     <Text style={styles.tooltipText}>
-                      Log in with a linked player to view your competition profile
+                      Log in with a linked player to view your profile
                     </Text>
                   </View>
                 ) : null}
@@ -527,9 +527,9 @@ export function DesktopNavBar() {
                       My Account & Subscriptions
                     </Text>
                   </Pressable>
-                  {user.player_id ? (
+                  {myProfileHref ? (
                     <Pressable
-                      onPress={() => navigate(`/player/${user.player_slug || user.player_id}`)}
+                      onPress={() => navigate(myProfileHref)}
                       style={({ pressed }) => [
                         styles.dropdownItem,
                         pressed && styles.dropdownItemPressed,

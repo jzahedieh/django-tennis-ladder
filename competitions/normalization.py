@@ -1,5 +1,6 @@
 import re
-import unicodedata
+
+from tennis.names import clean_display_name, normalize_name
 
 # Curated nickname equivalence groups used ONLY for UnresolvedIdentity
 # candidate suggestions — never for silent auto-merging.
@@ -43,31 +44,7 @@ for _group in NICKNAME_GROUPS:
     for _token in _group:
         _NICKNAME_INDEX[_token] = _group
 
-_WHITESPACE_RE = re.compile(r"\s+")
-_NON_NAME_CHAR_RE = re.compile(r"[^a-z0-9\s\-']")
 _DOUBLES_SPLIT_RE = re.compile(r"\s*(?:&|\+|/|\band\b)\s*", re.IGNORECASE)
-
-
-def clean_display_name(raw_name: str | None) -> str:
-    """Trim leading/trailing whitespace and collapse internal spaces."""
-    if not raw_name:
-        return ""
-    return _WHITESPACE_RE.sub(" ", str(raw_name)).strip()
-
-
-def normalize_name(raw_name: str | None) -> str:
-    """
-    Fold diacritics to ASCII, lowercase, strip punctuation noise, and collapse
-    whitespace (e.g. 'Paul Guénault' -> 'paul guenault').
-    """
-    cleaned = clean_display_name(raw_name)
-    if not cleaned:
-        return ""
-    decomposed = unicodedata.normalize("NFKD", cleaned)
-    ascii_only = decomposed.encode("ascii", "ignore").decode("ascii")
-    lowered = ascii_only.lower()
-    stripped = _NON_NAME_CHAR_RE.sub(" ", lowered)
-    return _WHITESPACE_RE.sub(" ", stripped).strip()
 
 
 def split_name(raw_name: str | None) -> tuple[str, str]:

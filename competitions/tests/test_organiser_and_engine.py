@@ -11,7 +11,6 @@ from api.auth import create_access_token
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
@@ -309,29 +308,25 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
                 date_added=datetime.date(2026, 2, 1 + day_offset),
             )
 
-        # Competitors
-        cls.tom = Competitor.objects.create(
-            first_name="Tom",
-            last_name="Smith",
-            ladder_player=cls.lp_tom,
-            club_team_tier=2,
-            gender="men",
-            coach_notes="Internal coach note for Tom",
-        )
-        cls.alex = Competitor.objects.create(
+        # Players (unified with ladder players above)
+        cls.lp_tom.club_team_tier = 2
+        cls.lp_tom.gender = "men"
+        cls.lp_tom.coach_notes = "Internal coach note for Tom"
+        cls.lp_tom.save(update_fields=["club_team_tier", "gender", "coach_notes"])
+        cls.tom = cls.lp_tom
+
+        cls.lp_sarah.gender = "women"
+        cls.lp_sarah.save(update_fields=["gender"])
+        cls.sarah = cls.lp_sarah
+
+        cls.alex = LadderPlayer.objects.create(
             first_name="Alex", last_name="Mercer", gender="men"
         )
-        cls.sarah = Competitor.objects.create(
-            first_name="Sarah",
-            last_name="Jones",
-            ladder_player=cls.lp_sarah,
-            gender="women",
-        )
-        cls.claire = Competitor.objects.create(
+        cls.claire = LadderPlayer.objects.create(
             first_name="Claire", last_name="White", gender="women", club_team_tier=1
         )
-        cls.tbc_comp = Competitor.objects.create(first_name="TBC", last_name="")
-        cls.anon_comp = Competitor.objects.create(
+        cls.tbc_comp = LadderPlayer.objects.create(first_name="TBC", last_name="")
+        cls.anon_comp = LadderPlayer.objects.create(
             first_name="Secret",
             last_name="AnonRealName",
             is_anonymized=True,
@@ -354,10 +349,10 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
             handicap_ruleset=cls.ruleset,
         )
         EditionRating.objects.create(
-            edition=cls.ed_2025, category="men", grade="E", competitor=cls.tom
+            edition=cls.ed_2025, category="men", grade="E", player=cls.tom
         )
         EditionRating.objects.create(
-            edition=cls.ed_2025, category="women", grade="A", competitor=cls.claire
+            edition=cls.ed_2025, category="women", grade="A", player=cls.claire
         )
 
         cls.ed_2026 = CompetitionEdition.objects.create(
@@ -382,16 +377,16 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
 
         # 2026 ratings (Tom starts TBC so apply-suggestions / edit tests can act cleanly)
         cls.rat_tom = EditionRating.objects.create(
-            edition=cls.ed_2026, category="men", grade="TBC", competitor=cls.tom
+            edition=cls.ed_2026, category="men", grade="TBC", player=cls.tom
         )
         cls.rat_alex = EditionRating.objects.create(
-            edition=cls.ed_2026, category="men", grade="D", competitor=cls.alex
+            edition=cls.ed_2026, category="men", grade="D", player=cls.alex
         )
         cls.rat_claire = EditionRating.objects.create(
-            edition=cls.ed_2026, category="women", grade="A", competitor=cls.claire
+            edition=cls.ed_2026, category="women", grade="A", player=cls.claire
         )
         cls.rat_anon = EditionRating.objects.create(
-            edition=cls.ed_2026, category="men", grade="F", competitor=cls.anon_comp
+            edition=cls.ed_2026, category="men", grade="F", player=cls.anon_comp
         )
 
         # 2026 Men's Singles (4-draw SF -> Final for match edit + propagation)
@@ -456,8 +451,8 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
             raw_label="Tom Smith & Alex Mercer",
             effective_grade="TBC",
         )
-        DrawEntrantMember.objects.create(entrant=cls.ent_md, competitor=cls.tom, slot=1, raw_name="Tom Smith")
-        DrawEntrantMember.objects.create(entrant=cls.ent_md, competitor=cls.alex, slot=2, raw_name="Alex Mercer")
+        DrawEntrantMember.objects.create(entrant=cls.ent_md, player=cls.tom, slot=1, raw_name="Tom Smith")
+        DrawEntrantMember.objects.create(entrant=cls.ent_md, player=cls.alex, slot=2, raw_name="Alex Mercer")
         cls.ent_md.recompute_pair_key(save=True)
 
         cls.draw_xd = Draw.objects.create(
@@ -473,8 +468,8 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
             raw_label="Tom Smith & Claire White",
             effective_grade="TBC",
         )
-        DrawEntrantMember.objects.create(entrant=cls.ent_xd, competitor=cls.tom, slot=1, raw_name="Tom Smith")
-        DrawEntrantMember.objects.create(entrant=cls.ent_xd, competitor=cls.claire, slot=2, raw_name="Claire White")
+        DrawEntrantMember.objects.create(entrant=cls.ent_xd, player=cls.tom, slot=1, raw_name="Tom Smith")
+        DrawEntrantMember.objects.create(entrant=cls.ent_xd, player=cls.claire, slot=2, raw_name="Claire White")
         cls.ent_xd.recompute_pair_key(save=True)
 
         # Championship draft & entrant/match to confirm non-staff organiser isolation
@@ -518,7 +513,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
         )
         DrawEntrantMember.objects.create(
             entrant=ent,
-            competitor=comp,
+            player=comp,
             slot=1,
             raw_name=comp.full_display_name,
         )
@@ -656,8 +651,8 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
 
         # Missing Club Team queue includes Alex & Sarah (both have club_team_tier=None), Women sorted first
         missing_team_names = [
-            item["competitor"]["display_name"]
-            for item in ws["missing_team_competitors"]
+            item["player"]["display_name"]
+            for item in ws["missing_team_players"]
         ]
         self.assertIn("Alex Mercer", missing_team_names)
         self.assertNotIn("Tom Smith", missing_team_names)
@@ -684,7 +679,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
             data=json.dumps(
                 {
                     "category": "men",
-                    "competitor_id": self.tom.id,
+                    "player_id": self.tom.id,
                     "grade": "A*",
                     "suggested_grade": "D",
                     "override_reason": "Dominated winter matches",
@@ -709,8 +704,8 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
             data=json.dumps(
                 {
                     "category": "mixed",
-                    "competitor_a_id": self.claire.id,
-                    "competitor_b_id": self.tom.id,
+                    "player_a_id": self.claire.id,
+                    "player_b_id": self.tom.id,
                     "grade": "B",
                     "suggested_grade": "C",
                     "override_reason": "Claire is Grade A",
@@ -729,7 +724,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
 
         # 1. Update Alex's club_team_tier -> clears from missing_club_team
         comp_patch = self.client.patch(
-            f"/v1/competitions/organiser/competitors/{self.alex.id}/",
+            f"/v1/competitions/organiser/players/{self.alex.id}/",
             data=json.dumps({"club_team_tier": 3, "gender": "men"}),
             content_type="application/json",
             **org_headers,
@@ -754,7 +749,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
         self.assertEqual(ent_patch.json()["display_label"], "Marcus Replacement")
         self.assertEqual(ent_patch.json()["effective_grade"], "E")
         self.assertTrue(
-            Competitor.objects.filter(
+            LadderPlayer.objects.filter(
                 first_name="Marcus", last_name="Replacement"
             ).exists()
         )
@@ -852,8 +847,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
             {
                 "members": [
                     {
-                        "competitor_id": prev["rows"][0]["members"][0]["competitor_id"],
-                        "ladder_player_id": prev["rows"][0]["members"][0]["ladder_player_id"],
+                        "player_id": prev["rows"][0]["members"][0]["player_id"],
                         "raw_name": prev["rows"][0]["members"][0]["raw_name"],
                     }
                 ],
@@ -865,8 +859,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
             {
                 "members": [
                     {
-                        "competitor_id": prev["rows"][1]["members"][0]["competitor_id"],
-                        "ladder_player_id": prev["rows"][1]["members"][0]["ladder_player_id"],
+                        "player_id": prev["rows"][1]["members"][0]["player_id"],
                         "raw_name": prev["rows"][1]["members"][0]["raw_name"],
                     }
                 ],
@@ -878,8 +871,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
             {
                 "members": [
                     {
-                        "competitor_id": None,
-                        "ladder_player_id": None,
+                        "player_id": None,
                         "raw_name": "Brand Newentrant",
                     }
                 ],
@@ -897,7 +889,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
         )
         self.assertEqual(comm_res.status_code, 200)
         self.assertEqual(comm_res.json()["entrants_created"], 3)
-        self.assertEqual(comm_res.json()["competitors_created"], 2)
+        self.assertEqual(comm_res.json()["players_created"], 1)
 
         # Re-previewing the same CSV flags all 3 as duplicates!
         prev_again = self.client.post(
@@ -913,7 +905,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
             "/v1/competitions/organiser/people/search/?q=Tom", **org_headers
         )
         self.assertEqual(search_res.status_code, 200)
-        self.assertTrue(any(o["competitor_id"] == self.tom.id for o in search_res.json()["options"]))
+        self.assertTrue(any(o["player_id"] == self.tom.id for o in search_res.json()["options"]))
 
         late_res = self.client.post(
             "/v1/competitions/organiser/brookside/2028/entries/",
@@ -922,7 +914,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
                     "category": "men",
                     "is_doubles": False,
                     "add_to_draw": True,
-                    "competitor_ids": [self.tom.id],
+                    "player_ids": [self.tom.id],
                     "grade": "B",
                     "override_reason": "Late phone entry",
                 }
@@ -1014,8 +1006,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
                     "event_key": r["event_key"],
                     "members": [
                         {
-                            "competitor_id": m["competitor_id"],
-                            "ladder_player_id": m["ladder_player_id"],
+                            "player_id": m["player_id"],
                             "raw_name": m["raw_name"],
                         }
                         for m in r["members"]
@@ -1051,26 +1042,26 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
 
         # Auto-assigned ratings are saved (unoverridden) and synced to singles entrants
         r_tom_27 = EditionRating.objects.get(
-            edition=self.ed_2027_draft, category="men", competitor=self.tom
+            edition=self.ed_2027_draft, category="men", player=self.tom
         )
         self.assertEqual(r_tom_27.grade, "D")
         self.assertIsNone(r_tom_27.overridden_by)
 
         r_alex_27 = EditionRating.objects.get(
-            edition=self.ed_2027_draft, category="men", competitor=self.alex
+            edition=self.ed_2027_draft, category="men", player=self.alex
         )
         self.assertEqual(r_alex_27.grade, "D")
 
-        newcomer = Competitor.objects.get(first_name="Brand", last_name="Newcomer")
+        newcomer = LadderPlayer.objects.get(first_name="Brand", last_name="Newcomer")
         r_new_27 = EditionRating.objects.get(
-            edition=self.ed_2027_draft, category="men", competitor=newcomer
+            edition=self.ed_2027_draft, category="men", player=newcomer
         )
         self.assertEqual(r_new_27.grade, "TBC")
 
         ent_tom_27 = DrawEntrant.objects.get(
             draw__edition=self.ed_2027_draft,
             draw__slug="mens-singles",
-            members__competitor=self.tom,
+            members__player=self.tom,
         )
         self.assertEqual(ent_tom_27.effective_grade, "D")
 
@@ -1113,7 +1104,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
                     "category": "men",
                     "is_doubles": True,
                     "add_to_draw": True,
-                    "competitor_ids": [self.tom.id],
+                    "player_ids": [self.tom.id],
                     "grade": "D",
                     "override_reason": "Late individual doubles signup",
                 }
@@ -1170,8 +1161,7 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
                     "event_key": r["event_key"],
                     "members": [
                         {
-                            "competitor_id": None,
-                            "ladder_player_id": None,
+                            "player_id": None,
                             "raw_name": r["members"][0]["raw_name"],
                             "gender": m_g,
                         }
@@ -1189,30 +1179,30 @@ class BrooksideOrganiserApiAndWorkflowTests(TestCase):
             **org_headers,
         )
         self.assertEqual(comm.status_code, 200)
-        # Exactly 2 Competitor records created (1 Jamie Dual, 1 Sam Solo) — zero duplicates!
-        self.assertEqual(comm.json()["competitors_created"], 2)
+        # Exactly 2 Player records created (1 Jamie Dual, 1 Sam Solo) — zero duplicates!
+        self.assertEqual(comm.json()["players_created"], 2)
         self.assertEqual(
-            Competitor.objects.filter(first_name="Jamie", last_name="Dual").count(), 1
+            LadderPlayer.objects.filter(first_name="Jamie", last_name="Dual").count(), 1
         )
-        sam = Competitor.objects.get(first_name="Sam", last_name="Solo")
+        sam = LadderPlayer.objects.get(first_name="Sam", last_name="Solo")
         self.assertEqual(sam.gender, "women")
 
         # 3. Build Men's Doubles & Mixed Doubles draws for pairing + bracket generation tests
         ed_2029 = CompetitionEdition.objects.get(competition=self.brookside, year=2029)
-        m2 = Competitor.objects.create(first_name="Ben", last_name="Man2", gender="men")
-        m3 = Competitor.objects.create(first_name="Carl", last_name="Man3", gender="men")
-        m4 = Competitor.objects.create(first_name="Dan", last_name="Man4", gender="men")
-        w2 = Competitor.objects.create(first_name="Eva", last_name="Woman2", gender="women")
-        u_nopick = Competitor.objects.create(first_name="Pat", last_name="Unknown")
+        m2 = LadderPlayer.objects.create(first_name="Ben", last_name="Man2", gender="men")
+        m3 = LadderPlayer.objects.create(first_name="Carl", last_name="Man3", gender="men")
+        m4 = LadderPlayer.objects.create(first_name="Dan", last_name="Man4", gender="men")
+        w2 = LadderPlayer.objects.create(first_name="Eva", last_name="Woman2", gender="women")
+        u_nopick = LadderPlayer.objects.create(first_name="Pat", last_name="Unknown")
 
         # Give Men individual ratings so Table 3 & Mixed suggestions calculate cleanly
-        jamie = Competitor.objects.get(first_name="Jamie", last_name="Dual")
-        EditionRating.objects.filter(edition=ed_2029, category="men", competitor=jamie).update(grade="B")
-        EditionRating.objects.create(edition=ed_2029, category="men", competitor=m2, grade="B")
-        EditionRating.objects.create(edition=ed_2029, category="men", competitor=m3, grade="D")
-        EditionRating.objects.create(edition=ed_2029, category="men", competitor=m4, grade="D")
-        EditionRating.objects.filter(edition=ed_2029, category="women", competitor=sam).update(grade="D")
-        EditionRating.objects.create(edition=ed_2029, category="women", competitor=w2, grade="A")
+        jamie = LadderPlayer.objects.get(first_name="Jamie", last_name="Dual")
+        EditionRating.objects.filter(edition=ed_2029, category="men", player=jamie).update(grade="B")
+        EditionRating.objects.create(edition=ed_2029, category="men", player=m2, grade="B")
+        EditionRating.objects.create(edition=ed_2029, category="men", player=m3, grade="D")
+        EditionRating.objects.create(edition=ed_2029, category="men", player=m4, grade="D")
+        EditionRating.objects.filter(edition=ed_2029, category="women", player=sam).update(grade="D")
+        EditionRating.objects.create(edition=ed_2029, category="women", player=w2, grade="A")
 
         draw_md_29 = Draw.objects.get(edition=ed_2029, slug="mens-doubles")
         for c in (m2, m3, m4):

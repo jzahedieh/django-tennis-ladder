@@ -91,10 +91,6 @@ function RootShell() {
             options={{ title: "Competition" }}
           />
           <Stack.Screen
-            name="competitor/[id]"
-            options={{ title: "Competitor Profile" }}
-          />
-          <Stack.Screen
             name="organiser/brookside/index"
             options={{ title: "Brookside Organiser" }}
           />

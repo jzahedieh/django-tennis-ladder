@@ -1,3 +1,5 @@
+from django.contrib.auth.models import Group
+from django.db.models import Exists, Q
 from django.shortcuts import get_object_or_404
 from ninja import Router
 
@@ -8,10 +10,56 @@ from api.schemas.players import (
     PlayerSearchOut,
 )
 from api.serializers import serialize_h2h_summary
+from competitions.models import Competition, DrawEntrant, EditionRating
+from competitions.permissions import BROOKSIDE_ORGANISER_GROUP, get_request_user
+from competitions.privacy import can_view_non_public_editions
+from competitions.schemas import PlayerCompetitionProfileOut
+from competitions.services.profiles import build_player_competition_profile_for_request
 from ladder.models import Player
 from ladder.services.player import PlayerStatsService
 
 router = Router(auth=OptionalJWTAuth())
+
+
+def _player_has_visible_competition_history(
+    player: Player, request, *, authenticated: bool
+) -> bool:
+    include_non_public = can_view_non_public_editions(request)
+    entrant_qs = DrawEntrant.objects.filter(members__player=player)
+    rating_qs = EditionRating.objects.filter(
+        Q(player=player) | Q(player_a=player) | Q(player_b=player)
+    )
+    if not include_non_public:
+        auth_obj = get_request_user(request)
+        if authenticated and auth_obj is not None and getattr(auth_obj, "pk", None):
+            is_brookside_org = Exists(
+                Group.objects.filter(
+                    name=BROOKSIDE_ORGANISER_GROUP,
+                    user=auth_obj.pk,
+                )
+            )
+            entrant_qs = entrant_qs.filter(
+                Q(draw__edition__is_public=True)
+                | (
+                    Q(
+                        draw__edition__competition__competition_type=Competition.CompetitionType.HANDICAP
+                    )
+                    & is_brookside_org
+                )
+            )
+            rating_qs = rating_qs.filter(
+                Q(edition__is_public=True)
+                | (
+                    Q(
+                        edition__competition__competition_type=Competition.CompetitionType.HANDICAP
+                    )
+                    & is_brookside_org
+                )
+            )
+        else:
+            entrant_qs = entrant_qs.filter(draw__edition__is_public=True)
+            rating_qs = rating_qs.filter(edition__is_public=True)
+    return entrant_qs.exists() or rating_qs.exists()
 
 
 @router.get("/search/", response=PlayerSearchOut)
@@ -81,17 +129,33 @@ def player_profile(request, player_id: str):
             }
         )
 
+    has_comp = _player_has_visible_competition_history(
+        player, request, authenticated=authenticated
+    )
+
     return {
         "player_id": player.id,
         "player_slug": player.slug or str(player.id),
         "player_name": data["player_name"],
+        "is_anonymized": bool(player.is_anonymized),
         "is_authenticated_view": authenticated,
+        "has_ladder_history": len(season_history) > 0,
+        "has_competition_history": has_comp,
         "stats": raw_stats,
         "insights": raw_insights,
         "centile_chart_data": data["centile_chart_data"],
         "head_to_head": [serialize_h2h_summary(h) for h in data["head"]],
         "season_history": season_history,
     }
+
+
+@router.get("/{player_id}/competitions/", response=PlayerCompetitionProfileOut)
+def player_competitions_profile(request, player_id: str):
+    player = get_object_or_404(Player, slug=player_id)
+    authenticated = is_authenticated_request(request)
+    return build_player_competition_profile_for_request(
+        player, request, authenticated=authenticated
+    )
 
 
 @router.get("/{player_id}/vs/{opponent_id}/", response=HeadToHeadOut)

@@ -5,7 +5,6 @@ from django.db.models import Exists, Q
 
 from competitions.models import (
     Competition,
-    Competitor,
     DrawEntrant,
     EditionRating,
     TournamentMatch,
@@ -14,12 +13,13 @@ from competitions.models import (
 from competitions.permissions import BROOKSIDE_ORGANISER_GROUP, get_request_user
 from competitions.privacy import (
     can_view_non_public_editions,
-    serialize_competitor_ref,
+    serialize_player_ref,
 )
+from ladder.models import Player
 
 
-def build_competitor_profile(
-    competitor: Competitor,
+def build_player_competition_profile(
+    player: Player,
     *,
     authenticated: bool,
     include_non_public: bool = False,
@@ -27,13 +27,13 @@ def build_competitor_profile(
 ) -> dict:
     """
     Aggregates tournament history, titles, finals, win/loss summary,
-    ratings history, and doubles partnerships for a Competitor, strictly
+    ratings history, and doubles partnerships for a Player, strictly
     filtered to visible editions and formatted via competitions/privacy.py.
     """
     entrant_qs = (
-        DrawEntrant.objects.filter(members__competitor=competitor)
+        DrawEntrant.objects.filter(members__player=player)
         .select_related("draw__edition__competition")
-        .prefetch_related("members__competitor")
+        .prefetch_related("members__player")
         .distinct()
     )
     if not include_non_public:
@@ -61,7 +61,6 @@ def build_competitor_profile(
     entrants = list(entrant_qs)
     entrant_ids = [e.id for e in entrants]
 
-    # Fetch all matches involving any of this competitor's entrants in one query
     matches_by_entrant: dict[int, list[TournamentMatch]] = defaultdict(list)
     if entrant_ids:
         matches_qs = (
@@ -86,7 +85,6 @@ def build_competitor_profile(
 
     partnerships: dict[str, dict] = {}
 
-    # Sort entrants newest year first, then competition name and canonical draw order
     entrants.sort(
         key=lambda e: (
             -e.draw.edition.year,
@@ -107,16 +105,16 @@ def build_competitor_profile(
         edition = draw.edition
         comp_obj = edition.competition
 
-        partner_comp: Competitor | None = None
+        partner_player: Player | None = None
         if draw.is_doubles:
             for mem in ent.members.all():
-                if mem.competitor_id and mem.competitor_id != competitor.id:
-                    partner_comp = mem.competitor
+                if mem.player_id and mem.player_id != player.id:
+                    partner_player = mem.player
                     break
 
         partner_ref = (
-            serialize_competitor_ref(partner_comp, authenticated=authenticated)
-            if partner_comp is not None
+            serialize_player_ref(partner_player, authenticated=authenticated)
+            if partner_player is not None
             else None
         )
 
@@ -176,9 +174,9 @@ def build_competitor_profile(
                 }
             )
 
-        if draw.is_doubles and partner_comp is not None:
+        if draw.is_doubles and partner_player is not None:
             pk = ent.pair_key or ",".join(
-                str(i) for i in sorted([competitor.id, partner_comp.id])
+                str(i) for i in sorted([player.id, partner_player.id])
             )
             bucket = partnerships.get(pk)
             if bucket is None:
@@ -229,14 +227,11 @@ def build_competitor_profile(
             }
         )
 
-    # Ratings history (single & mixed, filtered to visible editions)
     ratings_qs = (
         EditionRating.objects.filter(
-            Q(competitor=competitor)
-            | Q(competitor_a=competitor)
-            | Q(competitor_b=competitor)
+            Q(player=player) | Q(player_a=player) | Q(player_b=player)
         )
-        .select_related("edition__competition", "competitor_a", "competitor_b")
+        .select_related("edition__competition", "player_a", "player_b")
         .order_by("-edition__year", "edition__competition__name", "category")
     )
     if not include_non_public:
@@ -266,9 +261,9 @@ def build_competitor_profile(
         partner_obj = None
         if rating.category == EditionRating.Category.MIXED:
             partner_obj = (
-                rating.competitor_b
-                if rating.competitor_a_id == competitor.id
-                else rating.competitor_a
+                rating.player_b
+                if rating.player_a_id == player.id
+                else rating.player_a
             )
         ratings_history.append(
             {
@@ -278,7 +273,7 @@ def build_competitor_profile(
                 "category": rating.category,
                 "grade": rating.grade,
                 "partner": (
-                    serialize_competitor_ref(partner_obj, authenticated=authenticated)
+                    serialize_player_ref(partner_obj, authenticated=authenticated)
                     if partner_obj is not None
                     else None
                 ),
@@ -297,9 +292,7 @@ def build_competitor_profile(
     )
 
     return {
-        "competitor": serialize_competitor_ref(
-            competitor, authenticated=authenticated
-        ),
+        "player": serialize_player_ref(player, authenticated=authenticated),
         "is_authenticated_view": authenticated,
         "stats": {
             "draws_entered": len(entrants),
@@ -317,13 +310,13 @@ def build_competitor_profile(
     }
 
 
-def build_competitor_profile_for_request(
-    competitor: Competitor, request, *, authenticated: bool
+def build_player_competition_profile_for_request(
+    player: Player, request, *, authenticated: bool
 ) -> dict:
     include_non_public = can_view_non_public_editions(request)
     auth_obj = get_request_user(request)
-    return build_competitor_profile(
-        competitor,
+    return build_player_competition_profile(
+        player,
         authenticated=authenticated,
         include_non_public=include_non_public,
         include_non_public_handicap_user=(

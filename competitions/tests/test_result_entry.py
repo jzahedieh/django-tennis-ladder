@@ -10,7 +10,6 @@ from api.auth import create_access_token
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
@@ -64,29 +63,25 @@ class CompetitionResultEntryTests(TestCase):
             password="Password123!",
         )
 
-        # User A links via ladder_player.user; User B links via Competitor.user directly
-        cls.lp_a = Player.objects.create(
-            first_name="Alice", last_name="Adams", user=cls.user_a
-        )
-        cls.comp_a = Competitor.objects.create(
+        cls.comp_a = Player.objects.create(
             first_name="Alice",
             last_name="Adams",
             gender="women",
-            ladder_player=cls.lp_a,
+            user=cls.user_a,
         )
-        cls.comp_b = Competitor.objects.create(
+        cls.comp_b = Player.objects.create(
             first_name="Bob",
             last_name="Brown",
             gender="men",
             user=cls.user_b,
         )
-        cls.comp_c = Competitor.objects.create(
+        cls.comp_c = Player.objects.create(
             first_name="Charlie",
             last_name="Clark",
             gender="men",
             user=cls.user_c,
         )
-        cls.comp_d = Competitor.objects.create(
+        cls.comp_d = Player.objects.create(
             first_name="Dana",
             last_name="Davis",
             gender="women",
@@ -126,7 +121,7 @@ class CompetitionResultEntryTests(TestCase):
         )
 
     def _add_entrant(
-        self, draw: Draw, comps: list[Competitor], *, grade: str = ""
+        self, draw: Draw, comps: list[Player], *, grade: str = ""
     ) -> DrawEntrant:
         label = " & ".join(c.full_display_name for c in comps)
         ent = DrawEntrant.objects.create(
@@ -137,7 +132,7 @@ class CompetitionResultEntryTests(TestCase):
         for idx, comp in enumerate(comps, start=1):
             DrawEntrantMember.objects.create(
                 entrant=ent,
-                competitor=comp,
+                player=comp,
                 slot=idx,
                 raw_name=comp.full_display_name,
             )
@@ -147,8 +142,8 @@ class CompetitionResultEntryTests(TestCase):
                 EditionRating.objects.get_or_create(
                     edition=draw.edition,
                     category=EditionRating.Category.MIXED,
-                    competitor_a=c1,
-                    competitor_b=c2,
+                    player_a=c1,
+                    player_b=c2,
                     defaults={"grade": grade},
                 )
             elif draw.gender_category in {
@@ -159,7 +154,7 @@ class CompetitionResultEntryTests(TestCase):
                     EditionRating.objects.get_or_create(
                         edition=draw.edition,
                         category=draw.gender_category,
-                        competitor=comp,
+                        player=comp,
                         defaults={"grade": grade},
                     )
         ent.recompute_pair_key(save=True)
@@ -186,10 +181,10 @@ class CompetitionResultEntryTests(TestCase):
         if is_doubles:
             e1 = self._add_entrant(draw, [self.comp_a, self.comp_d], grade="D")
             e2 = self._add_entrant(draw, [self.comp_b, self.comp_c], grade="F")
-            c5 = Competitor.objects.create(first_name="Evan", last_name="Evans", gender="men")
-            c6 = Competitor.objects.create(first_name="Fay", last_name="Fox", gender="women")
-            c7 = Competitor.objects.create(first_name="Gus", last_name="Gray", gender="men")
-            c8 = Competitor.objects.create(first_name="Hana", last_name="Hill", gender="women")
+            c5 = Player.objects.create(first_name="Evan", last_name="Evans", gender="men")
+            c6 = Player.objects.create(first_name="Fay", last_name="Fox", gender="women")
+            c7 = Player.objects.create(first_name="Gus", last_name="Gray", gender="men")
+            c8 = Player.objects.create(first_name="Hana", last_name="Hill", gender="women")
             e3 = self._add_entrant(draw, [c5, c6], grade="G")
             e4 = self._add_entrant(draw, [c7, c8], grade="H")
         else:
@@ -727,8 +722,8 @@ class CompetitionResultEntryTests(TestCase):
         ent_b = self._add_entrant(draw, [self.comp_b], grade="D")
         ent_c = self._add_entrant(draw, [self.comp_c], grade="E")
         ent_d = self._add_entrant(draw, [self.comp_d], grade="F")
-        c5 = Competitor.objects.create(first_name="Evan", last_name="Evans", gender="men")
-        c6 = Competitor.objects.create(first_name="Fay", last_name="Fox", gender="women")
+        c5 = Player.objects.create(first_name="Evan", last_name="Evans", gender="men")
+        c6 = Player.objects.create(first_name="Fay", last_name="Fox", gender="women")
         self._add_entrant(draw, [c5], grade="G")
         self._add_entrant(draw, [c6], grade="H")
         generate_knockout_bracket(draw, seed=42)
@@ -866,11 +861,11 @@ class CompetitionResultEntryTests(TestCase):
         plate_m = plate_draw.matches.filter(
             outcome_type=TournamentMatch.OutcomeType.UNPLAYED
         ).filter(
-            entrant_a__members__competitor=self.comp_b
+            entrant_a__members__player=self.comp_b
         ).first() or plate_draw.matches.filter(
             outcome_type=TournamentMatch.OutcomeType.UNPLAYED
         ).filter(
-            entrant_b__members__competitor=self.comp_b
+            entrant_b__members__player=self.comp_b
         ).first()
         if plate_m is not None:
             plate_m.winner_id = plate_m.entrant_a_id

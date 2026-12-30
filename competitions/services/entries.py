@@ -8,12 +8,11 @@ from django.db.models import Q
 
 from competitions.models import (
     CompetitionEdition,
-    Competitor,
-    CompetitorAlias,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
     EditionRating,
+    PlayerAlias,
     TournamentMatch,
 )
 from competitions.normalization import (
@@ -25,10 +24,10 @@ from competitions.normalization import (
 )
 from competitions.services.brookside_2026_tables import TBC_GRADE
 from competitions.services.handicap_engine import (
-    _fetch_ladder_signals_by_lp_ids,
+    _fetch_ladder_signals_by_player_ids,
     _fetch_prior_brookside_and_finishes,
-    _resolve_genders_for_competitors,
-    is_tbc_competitor,
+    _resolve_genders_for_players,
+    is_tbc_player,
     normalize_historical_grade,
     suggest_doubles_grade,
     suggest_individual_rating,
@@ -39,7 +38,7 @@ from competitions.services.notifications import (
 )
 from competitions.services.partner_matcher import match_all_doubles_events_from_comments
 from competitions.services.rules import edition_uses_handicap
-from ladder.models import League, Player as LadderPlayer, Season
+from ladder.models import League, Player, Season
 
 CANONICAL_EVENTS: dict[str, dict] = {
     "mens_singles": {
@@ -252,58 +251,38 @@ def detect_csv_columns(headers: list[str], is_doubles: bool) -> dict[str, str | 
 
 
 class _PeopleSnapshot:
-    """In-memory snapshot of Competitors, Aliases, and Ladder Players for fast matching."""
+    """In-memory snapshot of unified Players and PlayerAliases for fast matching."""
 
     def __init__(self):
-        self.competitors = list(
-            Competitor.objects.filter(is_anonymized=False).select_related("user", "ladder_player__user")
+        self.players = list(
+            Player.objects.filter(is_anonymized=False).select_related("user")
         )
-        self.comp_by_id: dict[int, Competitor] = {c.id: c for c in self.competitors}
-        self.comp_by_norm: dict[str, list[Competitor]] = {}
-        self.comp_by_ladder_id: dict[int, Competitor] = {}
-        self.comp_by_email: dict[str, list[Competitor]] = {}
+        self.player_by_id: dict[int, Player] = {p.id: p for p in self.players}
+        self.player_by_norm: dict[str, list[Player]] = {}
+        self.player_by_email: dict[str, list[Player]] = {}
 
-        for c in self.competitors:
-            if is_tbc_competitor(c):
+        for p in self.players:
+            if is_tbc_player(p):
                 continue
-            norm = c.normalized_full_name
+            norm = p.normalized_full_name
             if norm:
-                self.comp_by_norm.setdefault(norm, []).append(c)
-            if c.ladder_player_id is not None:
-                self.comp_by_ladder_id[c.ladder_player_id] = c
-            emails = set()
-            if c.user and c.user.email:
-                emails.add(c.user.email.strip().lower())
-            if c.ladder_player and c.ladder_player.user and c.ladder_player.user.email:
-                emails.add(c.ladder_player.user.email.strip().lower())
-            for em in emails:
-                self.comp_by_email.setdefault(em, []).append(c)
+                self.player_by_norm.setdefault(norm, []).append(p)
+            if p.user and p.user.email:
+                em = p.user.email.strip().lower()
+                self.player_by_email.setdefault(em, []).append(p)
 
-        self.aliases_by_norm: dict[str, list[Competitor]] = {}
-        for alias in CompetitorAlias.objects.select_related("competitor"):
-            if alias.competitor.is_anonymized or is_tbc_competitor(alias.competitor):
+        self.aliases_by_norm: dict[str, list[Player]] = {}
+        for alias in PlayerAlias.objects.select_related("player"):
+            if alias.player.is_anonymized or is_tbc_player(alias.player):
                 continue
             if alias.normalized_name:
                 self.aliases_by_norm.setdefault(alias.normalized_name, []).append(
-                    alias.competitor
+                    alias.player
                 )
 
-        self.ladder_players = list(
-            LadderPlayer.objects.filter(is_anonymized=False).select_related("user")
-        )
-        self.lp_by_id: dict[int, LadderPlayer] = {lp.id: lp for lp in self.ladder_players}
-        self.lp_by_norm: dict[str, list[LadderPlayer]] = {}
-        self.lp_by_email: dict[str, list[LadderPlayer]] = {}
-        for lp in self.ladder_players:
-            norm = normalize_name(f"{lp.first_name} {lp.last_name}".strip())
-            if norm:
-                self.lp_by_norm.setdefault(norm, []).append(lp)
-            if lp.user and lp.user.email:
-                self.lp_by_email.setdefault(lp.user.email.strip().lower(), []).append(lp)
-
     @staticmethod
-    def _dedupe_comps(items: list[Competitor]) -> list[Competitor]:
-        seen: dict[int, Competitor] = {}
+    def _dedupe_players(items: list[Player]) -> list[Player]:
+        seen: dict[int, Player] = {}
         for item in items:
             seen[item.id] = item
         return list(seen.values())
@@ -317,15 +296,15 @@ class _PeopleSnapshot:
             return []
 
         scored: list[tuple[float, dict]] = []
-        for comp in self.competitors:
-            if is_tbc_competitor(comp):
+        for player in self.players:
+            if is_tbc_player(player):
                 continue
-            cand_norm = comp.normalized_full_name
+            cand_norm = player.normalized_full_name
             if not cand_norm:
                 continue
             ratio = SequenceMatcher(None, norm_q, cand_norm).ratio()
-            c_first = normalize_name(comp.first_name)
-            c_last = normalize_name(comp.last_name)
+            c_first = normalize_name(player.first_name)
+            c_last = normalize_name(player.last_name)
             score = ratio
             reasons: list[str] = []
             if last_q_norm and c_last and last_q_norm == c_last:
@@ -344,43 +323,9 @@ class _PeopleSnapshot:
                     (
                         min(round(score, 3), 1.0),
                         {
-                            "kind": "competitor",
-                            "competitor_id": comp.id,
-                            "ladder_player_id": comp.ladder_player_id,
-                            "display_name": comp.full_display_name,
-                            "score": min(round(score, 3), 1.0),
-                            "reasons": reasons or ["fuzzy"],
-                        },
-                    )
-                )
-
-        for lp in self.ladder_players:
-            if lp.id in self.comp_by_ladder_id:
-                continue
-            full = f"{lp.first_name} {lp.last_name}".strip()
-            cand_norm = normalize_name(full)
-            if not cand_norm:
-                continue
-            ratio = SequenceMatcher(None, norm_q, cand_norm).ratio()
-            l_first = normalize_name(lp.first_name)
-            l_last = normalize_name(lp.last_name)
-            score = ratio
-            reasons = []
-            if last_q_norm and l_last and last_q_norm == l_last:
-                score += 0.25
-                reasons.append("exact_surname")
-            if first_q_norm and l_first and are_nicknames(first_q_norm, l_first):
-                score += 0.25
-                reasons.append("nickname")
-            if score >= 0.52 or reasons:
-                scored.append(
-                    (
-                        min(round(score, 3), 1.0),
-                        {
-                            "kind": "ladder_player",
-                            "competitor_id": None,
-                            "ladder_player_id": lp.id,
-                            "display_name": full,
+                            "kind": "player",
+                            "player_id": player.id,
+                            "display_name": player.full_display_name,
                             "score": min(round(score, 3), 1.0),
                             "reasons": reasons or ["fuzzy"],
                         },
@@ -396,83 +341,43 @@ class _PeopleSnapshot:
         em = (email or "").strip().lower()
 
         if em:
-            em_comps = self._dedupe_comps(self.comp_by_email.get(em, []))
-            if len(em_comps) == 1:
-                c = em_comps[0]
+            em_players = self._dedupe_players(self.player_by_email.get(em, []))
+            if len(em_players) == 1:
+                p = em_players[0]
                 return {
                     "raw_name": cleaned,
                     "email": em,
                     "status": "matched",
                     "match_method": "email",
-                    "competitor_id": c.id,
-                    "ladder_player_id": c.ladder_player_id,
-                    "matched_display_name": c.full_display_name,
-                    "candidates": [],
-                }
-            em_lps = self.lp_by_email.get(em, [])
-            if len(em_lps) == 1:
-                lp = em_lps[0]
-                linked = self.comp_by_ladder_id.get(lp.id)
-                return {
-                    "raw_name": cleaned,
-                    "email": em,
-                    "status": "matched",
-                    "match_method": "email_ladder",
-                    "competitor_id": linked.id if linked else None,
-                    "ladder_player_id": lp.id,
-                    "matched_display_name": (
-                        linked.full_display_name
-                        if linked
-                        else f"{lp.first_name} {lp.last_name}".strip()
-                    ),
+                    "player_id": p.id,
+                    "matched_display_name": p.full_display_name,
                     "candidates": [],
                 }
 
         if norm:
-            alias_matches = self._dedupe_comps(self.aliases_by_norm.get(norm, []))
+            alias_matches = self._dedupe_players(self.aliases_by_norm.get(norm, []))
             if len(alias_matches) == 1:
-                c = alias_matches[0]
+                p = alias_matches[0]
                 return {
                     "raw_name": cleaned,
                     "email": em,
                     "status": "matched",
                     "match_method": "alias",
-                    "competitor_id": c.id,
-                    "ladder_player_id": c.ladder_player_id,
-                    "matched_display_name": c.full_display_name,
+                    "player_id": p.id,
+                    "matched_display_name": p.full_display_name,
                     "candidates": [],
                 }
 
-            comp_matches = self._dedupe_comps(self.comp_by_norm.get(norm, []))
-            if len(comp_matches) == 1:
-                c = comp_matches[0]
+            player_matches = self._dedupe_players(self.player_by_norm.get(norm, []))
+            if len(player_matches) == 1:
+                p = player_matches[0]
                 return {
                     "raw_name": cleaned,
                     "email": em,
                     "status": "matched",
-                    "match_method": "exact_competitor",
-                    "competitor_id": c.id,
-                    "ladder_player_id": c.ladder_player_id,
-                    "matched_display_name": c.full_display_name,
-                    "candidates": [],
-                }
-
-            lp_matches = self.lp_by_norm.get(norm, [])
-            if len(lp_matches) == 1 and len(comp_matches) == 0 and len(alias_matches) == 0:
-                lp = lp_matches[0]
-                linked = self.comp_by_ladder_id.get(lp.id)
-                return {
-                    "raw_name": cleaned,
-                    "email": em,
-                    "status": "matched",
-                    "match_method": "exact_ladder",
-                    "competitor_id": linked.id if linked else None,
-                    "ladder_player_id": lp.id,
-                    "matched_display_name": (
-                        linked.full_display_name
-                        if linked
-                        else f"{lp.first_name} {lp.last_name}".strip()
-                    ),
+                    "match_method": "exact_player",
+                    "player_id": p.id,
+                    "matched_display_name": p.full_display_name,
                     "candidates": [],
                 }
 
@@ -481,8 +386,7 @@ class _PeopleSnapshot:
             "email": em,
             "status": "needs_review",
             "match_method": None,
-            "competitor_id": None,
-            "ladder_player_id": None,
+            "player_id": None,
             "matched_display_name": None,
             "candidates": self.suggest_candidates(cleaned),
         }
@@ -551,12 +455,12 @@ def _existing_draw_member_sets(
     for ent in draw.entrants.all():
         if ent.is_bye:
             continue
-        cids = tuple(sorted(m.competitor_id for m in ent.members.all() if m.competitor_id))
-        if cids:
-            existing_pair_sets.add(cids)
-            existing_grades[cids] = ent.effective_grade or ""
-            for cid in cids:
-                existing_single_ids.add(cid)
+        pids = tuple(sorted(m.player_id for m in ent.members.all() if m.player_id))
+        if pids:
+            existing_pair_sets.add(pids)
+            existing_grades[pids] = ent.effective_grade or ""
+            for pid in pids:
+                existing_single_ids.add(pid)
     return existing_pair_sets, existing_single_ids, existing_grades
 
 
@@ -638,18 +542,18 @@ def preview_csv_entries(
 
     existing_ratings_single = (
         {
-            (r.category, r.competitor_id): normalize_historical_grade(r.grade)
+            (r.category, r.player_id): normalize_historical_grade(r.grade)
             for r in edition.ratings.filter(category__in=["men", "women"])
-            if r.competitor_id
+            if r.player_id
         }
         if uses_hc
         else {}
     )
     existing_ratings_mixed = (
         {
-            tuple(sorted((r.competitor_a_id, r.competitor_b_id))): normalize_historical_grade(r.grade)
+            tuple(sorted((r.player_a_id, r.player_b_id))): normalize_historical_grade(r.grade)
             for r in edition.ratings.filter(category="mixed")
-            if r.competitor_a_id and r.competitor_b_id
+            if r.player_a_id and r.player_b_id
         }
         if uses_hc
         else {}
@@ -658,10 +562,8 @@ def preview_csv_entries(
     staged_rows: list[dict] = []
     filtered_out_rows = 0
     events_detected: dict[str, int] = {}
-    collected_comp_ids: set[int] = set()
-    collected_lp_ids: set[int] = set()
-    in_csv_gender_by_comp: dict[int, str] = {}
-    in_csv_gender_by_lp: dict[int, str] = {}
+    collected_player_ids: set[int] = set()
+    in_csv_gender_by_player: dict[int, str] = {}
     in_csv_gender_by_person_key: dict[str, str] = {}
 
     for idx, row in enumerate(reader, start=1):
@@ -702,32 +604,28 @@ def preview_csv_entries(
 
         awaiting_partner = bool(row_meta and row_is_doubles and len(matched_members) == 1)
 
-        comp_ids = [m["competitor_id"] for m in matched_members if m["competitor_id"]]
+        player_ids = [m["player_id"] for m in matched_members if m["player_id"]]
         already_in_draw = False
-        if row_meta and len(comp_ids) == len(matched_members):
+        if row_meta and len(player_ids) == len(matched_members):
             pair_sets, single_ids, paired_single_ids, draw_has_matches = _get_draw_sets(
                 row_event_key
             )
-            if len(comp_ids) == 1:
+            if len(player_ids) == 1:
                 if not uses_hc and row_is_doubles and not draw_has_matches:
-                    already_in_draw = comp_ids[0] in paired_single_ids
+                    already_in_draw = player_ids[0] in paired_single_ids
                 else:
-                    already_in_draw = comp_ids[0] in single_ids
-            elif len(comp_ids) == 2:
-                already_in_draw = tuple(sorted(comp_ids)) in pair_sets
+                    already_in_draw = player_ids[0] in single_ids
+            elif len(player_ids) == 2:
+                already_in_draw = tuple(sorted(player_ids)) in pair_sets
 
         for m in matched_members:
-            if m["competitor_id"]:
-                collected_comp_ids.add(m["competitor_id"])
-            if m["ladder_player_id"]:
-                collected_lp_ids.add(m["ladder_player_id"])
+            if m["player_id"]:
+                collected_player_ids.add(m["player_id"])
 
         if len(matched_members) == 1:
             m0 = matched_members[0]
-            if m0["competitor_id"]:
-                person_key = f"comp:{m0['competitor_id']}"
-            elif m0["ladder_player_id"]:
-                person_key = f"lp:{m0['ladder_player_id']}"
+            if m0["player_id"]:
+                person_key = f"player:{m0['player_id']}"
             else:
                 n_raw = normalize_name(m0["raw_name"])
                 em_raw = (m0["email"] or "").strip().lower()
@@ -739,10 +637,8 @@ def preview_csv_entries(
             g = row_meta["gender_category"]
             in_csv_gender_by_person_key.setdefault(person_key, g)
             for m in matched_members:
-                if m["competitor_id"]:
-                    in_csv_gender_by_comp.setdefault(m["competitor_id"], g)
-                if m["ladder_player_id"]:
-                    in_csv_gender_by_lp.setdefault(m["ladder_player_id"], g)
+                if m["player_id"]:
+                    in_csv_gender_by_player.setdefault(m["player_id"], g)
 
         parsed_team = (
             parse_team_tier(row.get(effective_mapping["team_col"] or "", ""))
@@ -789,35 +685,34 @@ def preview_csv_entries(
                 "notes": notes,
                 "warnings": warnings,
                 "_row_meta": row_meta,
-                "_comp_ids": comp_ids,
+                "_player_ids": player_ids,
             }
         )
 
-    # Pass 2: batch-fetch prior Brookside ratings, finishes, genders & Ladder signals
-    comps_by_id = {
-        cid: snapshot.comp_by_id[cid]
-        for cid in collected_comp_ids
-        if cid in snapshot.comp_by_id
+    players_by_id = {
+        pid: snapshot.player_by_id[pid]
+        for pid in collected_player_ids
+        if pid in snapshot.player_by_id
     }
-    for comp in comps_by_id.values():
-        if comp.ladder_player_id and not comp.is_anonymized:
-            collected_lp_ids.add(comp.ladder_player_id)
 
     edition_ratings_list = list(edition.ratings.all()) if uses_hc else []
     edition_draws_list = list(edition.draws.prefetch_related("entrants__members"))
-    genders = _resolve_genders_for_competitors(
-        comps_by_id, edition_ratings_list, edition_draws_list
+    genders = _resolve_genders_for_players(
+        players_by_id, edition_ratings_list, edition_draws_list
     )
-    for cid, g in in_csv_gender_by_comp.items():
-        genders.setdefault(cid, g)
+    for pid, g in in_csv_gender_by_player.items():
+        genders.setdefault(pid, g)
 
     if uses_hc:
-        ladder_by_lp = _fetch_ladder_signals_by_lp_ids(edition, list(collected_lp_ids))
+        active_signal_ids = [
+            pid for pid, p in players_by_id.items() if not p.is_anonymized
+        ]
+        ladder_by_player = _fetch_ladder_signals_by_player_ids(edition, active_signal_ids)
         prior_single, prior_mixed, brookside_finishes, champs_finishes = (
-            _fetch_prior_brookside_and_finishes(edition, set(comps_by_id.keys()))
+            _fetch_prior_brookside_and_finishes(edition, set(players_by_id.keys()))
         )
     else:
-        ladder_by_lp = {}
+        ladder_by_player = {}
         prior_single, prior_mixed, brookside_finishes, champs_finishes = {}, {}, {}, {}
 
     rows_out: list[dict] = []
@@ -827,7 +722,7 @@ def preview_csv_entries(
 
     for item in staged_rows:
         row_meta = item.pop("_row_meta")
-        comp_ids: list[int] = item.pop("_comp_ids")
+        player_ids: list[int] = item.pop("_player_ids")
         matched_members = item["members"]
         already_in_draw = item["already_in_draw"]
         parsed_grade = item["parsed_grade"]
@@ -841,8 +736,8 @@ def preview_csv_entries(
 
         if uses_hc and row_meta is not None:
             rating_cat = row_meta["rating_category"]
-            if rating_cat == "mixed" and len(comp_ids) == 2:
-                pair = tuple(sorted((comp_ids[0], comp_ids[1])))
+            if rating_cat == "mixed" and len(player_ids) == 2:
+                pair = tuple(sorted((player_ids[0], player_ids[1])))
                 ex_m = existing_ratings_mixed.get(pair, "")
                 if ex_m and ex_m != TBC_GRADE:
                     existing_grade = ex_m
@@ -863,41 +758,38 @@ def preview_csv_entries(
                     auto_grade_source = "Pair rating: TBC"
             elif len(matched_members) == 1:
                 m0 = matched_members[0]
-                cid = m0.get("competitor_id")
-                lp_id = m0.get("ladder_player_id")
-                comp = comps_by_id.get(cid) if cid else None
-                if comp and comp.ladder_player_id and not comp.is_anonymized:
-                    lp_id = comp.ladder_player_id
+                pid = m0.get("player_id")
+                player = players_by_id.get(pid) if pid else None
 
                 indiv_cat = ""
                 if row_meta["gender_category"] in {"men", "women"}:
                     indiv_cat = row_meta["gender_category"]
-                elif cid:
-                    indiv_cat = genders.get(cid, "") or in_csv_gender_by_person_key.get(
+                elif pid:
+                    indiv_cat = genders.get(pid, "") or in_csv_gender_by_person_key.get(
                         item["person_key"], ""
                     )
-                elif lp_id:
-                    indiv_cat = in_csv_gender_by_lp.get(
-                        lp_id, ""
-                    ) or in_csv_gender_by_person_key.get(item["person_key"], "")
                 else:
                     indiv_cat = in_csv_gender_by_person_key.get(item["person_key"], "")
 
                 if indiv_cat in {"men", "women"}:
-                    if cid:
-                        ex_s = existing_ratings_single.get((indiv_cat, cid), "")
+                    if pid:
+                        ex_s = existing_ratings_single.get((indiv_cat, pid), "")
                         if ex_s and ex_s != TBC_GRADE:
                             existing_grade = ex_s
-                        p_info = prior_single.get((cid, indiv_cat))
+                        p_info = prior_single.get((pid, indiv_cat))
                         if p_info:
                             prior_year, prior_grade = p_info
 
                     eff_team = (
                         parsed_team
                         if parsed_team is not None
-                        else (comp.club_team_tier if comp else None)
+                        else (player.club_team_tier if player else None)
                     )
-                    lsig = ladder_by_lp.get(lp_id, {}) if lp_id else {}
+                    lsig = (
+                        ladder_by_player.get(pid, {})
+                        if pid and player and not player.is_anonymized
+                        else {}
+                    )
                     sugg = suggest_individual_rating(
                         category=indiv_cat,
                         team_tier=eff_team,
@@ -908,8 +800,8 @@ def preview_csv_entries(
                         prior_brookside_grade=prior_grade or None,
                         prior_brookside_year=prior_year,
                         target_year=edition.year,
-                        prior_brookside_finish=brookside_finishes.get(cid) if cid else None,
-                        prior_champs_finish=champs_finishes.get(cid) if cid else None,
+                        prior_brookside_finish=brookside_finishes.get(pid) if pid else None,
+                        prior_champs_finish=champs_finishes.get(pid) if pid else None,
                     )
 
                     if parsed_grade and parsed_grade != TBC_GRADE:
@@ -947,8 +839,7 @@ def preview_csv_entries(
             row_meta["gender_category"]
             if (row_meta is not None and row_meta["gender_category"] in {"men", "women"})
             else (
-                genders.get(matched_members[0].get("competitor_id") or -1, "")
-                or in_csv_gender_by_lp.get(matched_members[0].get("ladder_player_id") or -1, "")
+                genders.get(matched_members[0].get("player_id") or -1, "")
                 or in_csv_gender_by_person_key.get(item["person_key"], "")
                 if len(matched_members) == 1
                 else ""
@@ -976,8 +867,7 @@ def preview_csv_entries(
                 "row_index": r["row_index"],
                 "raw_name": r["members"][0]["raw_name"],
                 "matched_display_name": r["members"][0].get("matched_display_name"),
-                "competitor_id": r["members"][0].get("competitor_id"),
-                "ladder_player_id": r["members"][0].get("ladder_player_id"),
+                "player_id": r["members"][0].get("player_id"),
                 "member_id": r.get("member_id", ""),
                 "comment": r.get("notes", ""),
             }
@@ -1024,41 +914,26 @@ def preview_csv_entries(
     }
 
 
-def resolve_or_create_competitor(
+def resolve_or_create_player(
     *,
-    competitor_id: int | None = None,
-    ladder_player_id: int | None = None,
+    player_id: int | None = None,
     raw_name: str = "",
     gender: str = "",
     club_team_tier: int | None = None,
-) -> tuple[Competitor, bool]:
+) -> tuple[Player, bool]:
     """
-    Resolve an existing Competitor, link/create from a LadderPlayer, or create a new Competitor.
-    Returns (competitor, created_new_bool).
+    Resolve an existing Player or create a new Player.
+    Returns (player, created_new_bool).
     """
     created = False
-    comp = None
-    if competitor_id is not None:
-        comp = Competitor.objects.get(pk=competitor_id)
-    elif ladder_player_id is not None:
-        lp = LadderPlayer.objects.select_related("user").get(pk=ladder_player_id)
-        comp = Competitor.objects.filter(ladder_player=lp).first()
-        if comp is None:
-            comp = Competitor.objects.create(
-                first_name=clean_display_name(lp.first_name),
-                last_name=clean_display_name(lp.last_name),
-                ladder_player=lp,
-                user=lp.user,
-                gender=gender if gender in {"men", "women"} else "",
-                club_team_tier=club_team_tier,
-            )
-            created = True
+    if player_id is not None:
+        player = Player.objects.get(pk=player_id)
     else:
         cleaned = normalize_csv_person_name(raw_name)
         first, last = split_name(cleaned)
         if not first:
-            raise ValueError("A competitor name is required when creating a new competitor.")
-        comp = Competitor.objects.create(
+            raise ValueError("A player name is required when creating a new player.")
+        player = Player.objects.create(
             first_name=first,
             last_name=last,
             gender=gender if gender in {"men", "women"} else "",
@@ -1067,32 +942,32 @@ def resolve_or_create_competitor(
         created = True
 
     updated_fields: list[str] = []
-    if gender in {"men", "women"} and not comp.gender:
-        comp.gender = gender
+    if gender in {"men", "women"} and not player.gender:
+        player.gender = gender
         updated_fields.append("gender")
-    if club_team_tier is not None and comp.club_team_tier is None:
-        comp.club_team_tier = club_team_tier
+    if club_team_tier is not None and player.club_team_tier is None:
+        player.club_team_tier = club_team_tier
         updated_fields.append("club_team_tier")
     if updated_fields:
-        comp.save(update_fields=[*updated_fields, "updated_at"])
+        player.save(update_fields=updated_fields)
 
     cleaned_raw = normalize_csv_person_name(raw_name)
     norm_raw = normalize_name(cleaned_raw)
-    if norm_raw and norm_raw != comp.normalized_full_name:
-        CompetitorAlias.objects.get_or_create(
-            competitor=comp,
+    if norm_raw and norm_raw != player.normalized_full_name:
+        PlayerAlias.objects.get_or_create(
+            player=player,
             normalized_name=norm_raw,
-            source=CompetitorAlias.Source.MANUAL,
+            source=PlayerAlias.Source.MANUAL,
             defaults={"raw_name": cleaned_raw[:150]},
         )
 
-    return comp, created
+    return player, created
 
 
 def sync_draw_entrant_grades_for_edition(
     edition: CompetitionEdition,
     *,
-    competitor_ids: set[int] | None = None,
+    player_ids: set[int] | None = None,
     mixed_pair: tuple[int, int] | None = None,
 ) -> int:
     """
@@ -1104,11 +979,11 @@ def sync_draw_entrant_grades_for_edition(
     for r in EditionRating.objects.filter(edition=edition):
         norm = normalize_historical_grade(r.grade)
         if r.category == EditionRating.Category.MIXED:
-            if r.competitor_a_id and r.competitor_b_id:
-                pair = tuple(sorted((r.competitor_a_id, r.competitor_b_id)))
+            if r.player_a_id and r.player_b_id:
+                pair = tuple(sorted((r.player_a_id, r.player_b_id)))
                 mixed_grades[pair] = norm
-        elif r.competitor_id:
-            single_grades[(r.category, r.competitor_id)] = norm
+        elif r.player_id:
+            single_grades[(r.category, r.player_id)] = norm
 
     entrants_qs = DrawEntrant.objects.filter(
         draw__edition=edition,
@@ -1127,38 +1002,38 @@ def sync_draw_entrant_grades_for_edition(
             Draw.GenderCategory.MIXED,
         }:
             continue
-        cids = [
-            m.competitor_id
+        pids = [
+            m.player_id
             for m in sorted(members_list, key=lambda x: x.slot)
-            if m.competitor_id is not None
+            if m.player_id is not None
         ]
-        if competitor_ids is not None or mixed_pair is not None:
-            matches_comp = bool(competitor_ids and any(cid in competitor_ids for cid in cids))
+        if player_ids is not None or mixed_pair is not None:
+            matches_player = bool(player_ids and any(pid in player_ids for pid in pids))
             matches_pair = bool(
                 mixed_pair
-                and len(cids) == 2
-                and tuple(sorted((cids[0], cids[1]))) == mixed_pair
+                and len(pids) == 2
+                and tuple(sorted((pids[0], pids[1]))) == mixed_pair
             )
-            if not matches_comp and not matches_pair:
+            if not matches_player and not matches_pair:
                 continue
 
         if draw.gender_category == Draw.GenderCategory.MIXED:
-            if len(cids) == 2:
-                pair = (min(cids[0], cids[1]), max(cids[0], cids[1]))
+            if len(pids) == 2:
+                pair = (min(pids[0], pids[1]), max(pids[0], pids[1]))
                 new_grade = mixed_grades.get(pair, TBC_GRADE)
             else:
                 new_grade = TBC_GRADE
         elif draw.is_doubles:
-            if len(cids) == 2:
-                g1 = single_grades.get((draw.gender_category, cids[0]), TBC_GRADE)
-                g2 = single_grades.get((draw.gender_category, cids[1]), TBC_GRADE)
+            if len(pids) == 2:
+                g1 = single_grades.get((draw.gender_category, pids[0]), TBC_GRADE)
+                g2 = single_grades.get((draw.gender_category, pids[1]), TBC_GRADE)
                 new_grade = suggest_doubles_grade(g1, g2, edition.handicap_ruleset)
             else:
                 new_grade = TBC_GRADE
         else:
             new_grade = (
-                single_grades.get((draw.gender_category, cids[0]), TBC_GRADE)
-                if cids
+                single_grades.get((draw.gender_category, pids[0]), TBC_GRADE)
+                if pids
                 else TBC_GRADE
             )
 
@@ -1218,16 +1093,16 @@ def commit_csv_entries(
 
         entrants_created = 0
         entrants_skipped_duplicate = 0
-        competitors_created = 0
+        players_created = 0
         ratings_created = 0
         ratings_auto_assigned = 0
-        touched_comps_by_id: dict[int, Competitor] = {}
-        created_by_norm: dict[str, Competitor] = {}
+        touched_players_by_id: dict[int, Player] = {}
+        created_by_norm: dict[str, Player] = {}
         touched_mixed_pairs: list[tuple[int, int]] = []
         in_csv_gender: dict[int, str] = {}
         single_rating_objs: dict[tuple[str, int], EditionRating] = {}
         explicit_csv_single_keys: set[tuple[str, int]] = set()
-        mixed_solo_entries: list[tuple[Competitor, str]] = []
+        mixed_solo_entries: list[tuple[Player, str]] = []
 
         for idx, row in enumerate(rows, start=1):
             if row.get("skip"):
@@ -1261,10 +1136,9 @@ def commit_csv_entries(
                 draws_touched.append(draw.slug)
 
             team_tier = row.get("parsed_team")
-            resolved_comps: list[Competitor] = []
+            resolved_players: list[Player] = []
             for m_spec in member_specs:
-                cid_in = m_spec.get("competitor_id")
-                lp_id_in = m_spec.get("ladder_player_id")
+                pid_in = m_spec.get("player_id")
                 raw_name_in = m_spec.get("raw_name", "")
                 explicit_m_gender = (m_spec.get("gender") or "").strip().lower()
                 eff_gender = (
@@ -1272,40 +1146,39 @@ def commit_csv_entries(
                     if explicit_m_gender in {"men", "women"}
                     else member_gender
                 )
-                if cid_in is None and lp_id_in is None:
+                if pid_in is None:
                     norm_in = normalize_name(normalize_csv_person_name(raw_name_in))
                     reused = created_by_norm.get(norm_in) if norm_in else None
                     if reused is not None:
-                        cid_in = reused.id
-                comp, created_new = resolve_or_create_competitor(
-                    competitor_id=cid_in,
-                    ladder_player_id=lp_id_in,
+                        pid_in = reused.id
+                player, created_new = resolve_or_create_player(
+                    player_id=pid_in,
                     raw_name=raw_name_in,
                     gender=eff_gender,
                     club_team_tier=team_tier if len(member_specs) == 1 else None,
                 )
                 if created_new:
-                    competitors_created += 1
-                    if cid_in is None and lp_id_in is None and comp.normalized_full_name:
-                        created_by_norm[comp.normalized_full_name] = comp
-                resolved_comps.append(comp)
-                touched_comps_by_id[comp.id] = comp
+                    players_created += 1
+                    if pid_in is None and player.normalized_full_name:
+                        created_by_norm[player.normalized_full_name] = player
+                resolved_players.append(player)
+                touched_players_by_id[player.id] = player
                 if eff_gender in {"men", "women"}:
-                    in_csv_gender.setdefault(comp.id, eff_gender)
+                    in_csv_gender.setdefault(player.id, eff_gender)
 
-            if len(resolved_comps) == 2 and resolved_comps[0].id == resolved_comps[1].id:
+            if len(resolved_players) == 2 and resolved_players[0].id == resolved_players[1].id:
                 raise ValueError(
                     f"Row {idx}: doubles pair cannot reference the same player twice."
                 )
 
-            if len(resolved_comps) == 1:
-                cid_only = resolved_comps[0].id
-                if cid_only in existing_single_ids:
+            if len(resolved_players) == 1:
+                pid_only = resolved_players[0].id
+                if pid_only in existing_single_ids:
                     entrants_skipped_duplicate += 1
                     continue
-                existing_single_ids.add(cid_only)
+                existing_single_ids.add(pid_only)
             else:
-                pair_key = tuple(sorted(c.id for c in resolved_comps))
+                pair_key = tuple(sorted(p.id for p in resolved_players))
                 if pair_key in existing_pair_sets:
                     entrants_skipped_duplicate += 1
                     continue
@@ -1314,7 +1187,7 @@ def commit_csv_entries(
                         ent
                         for ent in draw.entrants.filter(
                             is_bye=False,
-                            members__competitor_id__in=[c.id for c in resolved_comps],
+                            members__player_id__in=[p.id for p in resolved_players],
                         )
                         .prefetch_related("members")
                         .distinct()
@@ -1322,25 +1195,25 @@ def commit_csv_entries(
                     ]
                     for solo_ent in solo_to_upgrade:
                         for sm in solo_ent.members.all():
-                            if sm.competitor_id:
-                                existing_single_ids.discard(sm.competitor_id)
+                            if sm.player_id:
+                                existing_single_ids.discard(sm.player_id)
                         solo_ent.delete()
                 existing_pair_sets.add(pair_key)
-                for c in resolved_comps:
-                    existing_single_ids.add(c.id)
+                for p in resolved_players:
+                    existing_single_ids.add(p.id)
 
-            raw_label = " & ".join(c.full_display_name for c in resolved_comps)
+            raw_label = " & ".join(p.full_display_name for p in resolved_players)
             ent = DrawEntrant.objects.create(
                 draw=draw,
                 raw_label=raw_label[:255],
                 effective_grade=TBC_GRADE if uses_hc else "",
             )
-            for slot_idx, comp in enumerate(resolved_comps, start=1):
+            for slot_idx, player in enumerate(resolved_players, start=1):
                 DrawEntrantMember.objects.create(
                     entrant=ent,
-                    competitor=comp,
+                    player=player,
                     slot=slot_idx,
-                    raw_name=comp.full_display_name[:150],
+                    raw_name=player.full_display_name[:150],
                 )
             ent.recompute_pair_key(save=True)
             entrants_created += 1
@@ -1354,17 +1227,17 @@ def commit_csv_entries(
             notes = clean_display_name(row.get("notes", ""))
 
             if rating_cat == EditionRating.Category.MIXED:
-                if len(resolved_comps) == 2:
-                    low_c, high_c = (
-                        (resolved_comps[0], resolved_comps[1])
-                        if resolved_comps[0].id < resolved_comps[1].id
-                        else (resolved_comps[1], resolved_comps[0])
+                if len(resolved_players) == 2:
+                    low_p, high_p = (
+                        (resolved_players[0], resolved_players[1])
+                        if resolved_players[0].id < resolved_players[1].id
+                        else (resolved_players[1], resolved_players[0])
                     )
                     rating_obj, r_created = EditionRating.objects.get_or_create(
                         edition=edition,
                         category=EditionRating.Category.MIXED,
-                        competitor_a=low_c,
-                        competitor_b=high_c,
+                        player_a=low_p,
+                        player_b=high_p,
                         defaults={"grade": parsed_grade, "notes": notes},
                     )
                     if r_created:
@@ -1372,88 +1245,83 @@ def commit_csv_entries(
                     elif parsed_grade != TBC_GRADE and rating_obj.grade == TBC_GRADE:
                         rating_obj.grade = parsed_grade
                         rating_obj.save(update_fields=["grade", "updated_at"])
-                    touched_mixed_pairs.append((low_c.id, high_c.id))
+                    touched_mixed_pairs.append((low_p.id, high_p.id))
                 else:
-                    mixed_solo_entries.append((resolved_comps[0], notes))
+                    mixed_solo_entries.append((resolved_players[0], notes))
             else:
-                for comp in resolved_comps:
+                for player in resolved_players:
                     rating_obj, r_created = EditionRating.objects.get_or_create(
                         edition=edition,
                         category=rating_cat,
-                        competitor=comp,
+                        player=player,
                         defaults={
-                            "grade": parsed_grade if len(resolved_comps) == 1 else TBC_GRADE,
+                            "grade": parsed_grade if len(resolved_players) == 1 else TBC_GRADE,
                             "notes": notes,
                         },
                     )
                     if r_created:
                         ratings_created += 1
                     elif (
-                        len(resolved_comps) == 1
+                        len(resolved_players) == 1
                         and parsed_grade != TBC_GRADE
                         and rating_obj.grade == TBC_GRADE
                     ):
                         rating_obj.grade = parsed_grade
                         rating_obj.save(update_fields=["grade", "updated_at"])
-                    if len(resolved_comps) == 1 and parsed_grade != TBC_GRADE:
-                        explicit_csv_single_keys.add((rating_cat, comp.id))
-                    single_rating_objs[(rating_cat, comp.id)] = rating_obj
+                    if len(resolved_players) == 1 and parsed_grade != TBC_GRADE:
+                        explicit_csv_single_keys.add((rating_cat, player.id))
+                    single_rating_objs[(rating_cat, player.id)] = rating_obj
 
-        # Ensure solo Mixed doubles entrants with resolvable gender get an individual rating row
-        if uses_hc and mixed_solo_entries and touched_comps_by_id:
-            resolved_genders = _resolve_genders_for_competitors(
-                touched_comps_by_id,
+        if uses_hc and mixed_solo_entries and touched_players_by_id:
+            resolved_genders = _resolve_genders_for_players(
+                touched_players_by_id,
                 list(edition.ratings.all()),
                 list(edition.draws.prefetch_related("entrants__members")),
             )
-            for comp, notes in mixed_solo_entries:
-                g = comp.gender or in_csv_gender.get(comp.id) or resolved_genders.get(comp.id, "")
+            for player, notes in mixed_solo_entries:
+                g = player.gender or in_csv_gender.get(player.id) or resolved_genders.get(player.id, "")
                 if g in {"men", "women"}:
-                    if not comp.gender:
-                        comp.gender = g
-                        comp.save(update_fields=["gender", "updated_at"])
-                    if (g, comp.id) not in single_rating_objs:
+                    if not player.gender:
+                        player.gender = g
+                        player.save(update_fields=["gender"])
+                    if (g, player.id) not in single_rating_objs:
                         rating_obj, r_created = EditionRating.objects.get_or_create(
                             edition=edition,
                             category=g,
-                            competitor=comp,
+                            player=player,
                             defaults={"grade": TBC_GRADE, "notes": notes},
                         )
                         if r_created:
                             ratings_created += 1
-                        single_rating_objs[(g, comp.id)] = rating_obj
+                        single_rating_objs[(g, player.id)] = rating_obj
 
         if uses_hc and auto_assign_ratings and single_rating_objs:
-            lp_ids = list(
-                {
-                    c.ladder_player_id
-                    for c in touched_comps_by_id.values()
-                    if c.ladder_player_id and not c.is_anonymized
-                }
-            )
-            ladder_by_lp = _fetch_ladder_signals_by_lp_ids(edition, lp_ids)
+            active_pids = [
+                p.id for p in touched_players_by_id.values() if not p.is_anonymized
+            ]
+            ladder_by_pid = _fetch_ladder_signals_by_player_ids(edition, active_pids)
             prior_single, _, brookside_finishes, champs_finishes = (
                 _fetch_prior_brookside_and_finishes(
-                    edition, set(touched_comps_by_id.keys())
+                    edition, set(touched_players_by_id.keys())
                 )
             )
-            for (cat, cid), rating_obj in single_rating_objs.items():
-                if (cat, cid) in explicit_csv_single_keys:
+            for (cat, pid), rating_obj in single_rating_objs.items():
+                if (cat, pid) in explicit_csv_single_keys:
                     continue
                 if normalize_historical_grade(rating_obj.grade) != TBC_GRADE:
                     continue
-                comp = touched_comps_by_id.get(cid)
-                if comp is None:
+                player = touched_players_by_id.get(pid)
+                if player is None:
                     continue
                 lsig = (
-                    ladder_by_lp.get(comp.ladder_player_id, {})
-                    if comp.ladder_player_id and not comp.is_anonymized
+                    ladder_by_pid.get(player.id, {})
+                    if not player.is_anonymized
                     else {}
                 )
-                prior_info = prior_single.get((cid, cat))
+                prior_info = prior_single.get((pid, cat))
                 sugg = suggest_individual_rating(
                     category=cat,
-                    team_tier=comp.club_team_tier,
+                    team_tier=player.club_team_tier,
                     ladder_div=lsig.get("ladder_division"),
                     ladder_matches_recent=lsig.get("ladder_matches_recent", 0),
                     ladder_win_rate=lsig.get("ladder_win_rate"),
@@ -1461,8 +1329,8 @@ def commit_csv_entries(
                     prior_brookside_grade=prior_info[1] if prior_info else None,
                     prior_brookside_year=prior_info[0] if prior_info else None,
                     target_year=edition.year,
-                    prior_brookside_finish=brookside_finishes.get(cid),
-                    prior_champs_finish=champs_finishes.get(cid),
+                    prior_brookside_finish=brookside_finishes.get(pid),
+                    prior_champs_finish=champs_finishes.get(pid),
                 )
                 if (
                     prior_info is not None or sugg.confidence in {"high", "medium"}
@@ -1475,8 +1343,8 @@ def commit_csv_entries(
                     ratings_auto_assigned += 1
 
         if uses_hc:
-            touched_comp_ids = set(touched_comps_by_id.keys())
-            sync_draw_entrant_grades_for_edition(edition, competitor_ids=touched_comp_ids)
+            touched_player_ids = set(touched_players_by_id.keys())
+            sync_draw_entrant_grades_for_edition(edition, player_ids=touched_player_ids)
             for pair in touched_mixed_pairs:
                 sync_draw_entrant_grades_for_edition(edition, mixed_pair=pair)
 
@@ -1485,43 +1353,34 @@ def commit_csv_entries(
             "draws_touched": draws_touched,
             "entrants_created": entrants_created,
             "entrants_skipped_duplicate": entrants_skipped_duplicate,
-            "competitors_created": competitors_created,
+            "players_created": players_created,
             "ratings_created": ratings_created,
             "ratings_auto_assigned": ratings_auto_assigned,
         }
 
 
 def search_organiser_people(query: str, limit: int = 15) -> list[dict]:
-    """Search both Competitor and unlinked ladder.Player records for organiser entry flows."""
+    """Search unified Player records (including aliases) for organiser entry flows."""
     terms = clean_display_name(query).split()
     if len("".join(terms)) < 2:
         return []
 
-    comp_qs = Competitor.objects.filter(is_anonymized=False).select_related("ladder_player")
+    qs = Player.objects.filter(is_anonymized=False)
     for term in terms:
-        comp_qs = comp_qs.filter(
-            Q(first_name__icontains=term) | Q(last_name__icontains=term)
+        qs = qs.filter(
+            Q(first_name__icontains=term)
+            | Q(last_name__icontains=term)
+            | Q(aliases__raw_name__icontains=term)
         )
-    comps = [
-        c
-        for c in comp_qs.order_by("first_name", "last_name", "id")[:limit]
-        if not is_tbc_competitor(c)
+    players = [
+        p
+        for p in qs.distinct().order_by("first_name", "last_name", "id")[:limit]
+        if not is_tbc_player(p)
     ]
 
-    linked_lp_ids = {c.ladder_player_id for c in comps if c.ladder_player_id is not None}
-    lp_qs = LadderPlayer.objects.filter(
-        is_anonymized=False,
-        competitor__isnull=True,
-    )
-    for term in terms:
-        lp_qs = lp_qs.filter(
-            Q(first_name__icontains=term) | Q(last_name__icontains=term)
-        )
-    lps = list(lp_qs.order_by("first_name", "last_name", "id")[:limit])
-
-    all_lp_ids = list(linked_lp_ids | {lp.id for lp in lps})
-    latest_div_by_lp: dict[int, int] = {}
-    if all_lp_ids:
+    all_pids = [p.id for p in players]
+    latest_div_by_pid: dict[int, int] = {}
+    if all_pids:
         latest_season = (
             Season.objects.filter(is_draft=False)
             .order_by("-start_date", "-season_round")
@@ -1529,43 +1388,21 @@ def search_organiser_people(query: str, limit: int = 15) -> list[dict]:
         )
         if latest_season is not None:
             for lg in League.objects.filter(
-                player_id__in=all_lp_ids,
+                player_id__in=all_pids,
                 ladder__season=latest_season,
             ).select_related("ladder"):
-                latest_div_by_lp[lg.player_id] = lg.ladder.division
+                latest_div_by_pid[lg.player_id] = lg.ladder.division
 
-    options: list[dict] = []
-    for c in comps:
-        options.append(
-            {
-                "kind": "competitor",
-                "competitor_id": c.id,
-                "ladder_player_id": c.ladder_player_id,
-                "display_name": c.full_display_name,
-                "club_team_tier": c.club_team_tier,
-                "gender": c.gender or "",
-                "latest_ladder_div": (
-                    latest_div_by_lp.get(c.ladder_player_id)
-                    if c.ladder_player_id
-                    else None
-                ),
-            }
-        )
-    for lp in lps:
-        options.append(
-            {
-                "kind": "ladder_player",
-                "competitor_id": None,
-                "ladder_player_id": lp.id,
-                "display_name": lp.full_name(authenticated=True),
-                "club_team_tier": None,
-                "gender": "",
-                "latest_ladder_div": latest_div_by_lp.get(lp.id),
-            }
-        )
-
-    options.sort(key=lambda o: (0 if o["competitor_id"] else 1, o["display_name"].lower()))
-    return options[:limit]
+    return [
+        {
+            "player_id": p.id,
+            "display_name": p.full_display_name,
+            "club_team_tier": p.club_team_tier,
+            "gender": p.gender or "",
+            "latest_ladder_div": latest_div_by_pid.get(p.id),
+        }
+        for p in players
+    ]
 
 
 def _clear_downstream_from_source(

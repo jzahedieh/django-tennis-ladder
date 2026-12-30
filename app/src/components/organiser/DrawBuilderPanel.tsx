@@ -393,16 +393,16 @@ export function DrawBuilderPanel({
 
   const updateGenderMutation = useMutation({
     mutationFn: async ({
-      competitorId,
+      playerId,
       gender,
     }: {
-      competitorId: number;
+      playerId: number;
       gender: "men" | "women";
     }) => {
       const { data, error } = await apiClient.PATCH(
-        "/v1/competitions/organiser/competitors/{competitor_id}/",
+        "/v1/competitions/organiser/players/{player_id}/",
         {
-          params: { path: { competitor_id: competitorId } },
+          params: { path: { player_id: playerId } },
           body: { gender } as never,
         }
       );
@@ -772,14 +772,14 @@ export function DrawBuilderPanel({
                                   <Text style={styles.poolCardName}>
                                     {ent.display_label}
                                   </Text>
-                                  {m?.competitor_id ? (
+                                  {m?.player_id ? (
                                     <View style={styles.genderRow}>
                                       {(["men", "women"] as const).map((gOpt) => (
                                         <Pressable
                                           key={gOpt}
                                           onPress={() =>
                                             updateGenderMutation.mutate({
-                                              competitorId: m.competitor_id!,
+                                              playerId: m.player_id!,
                                               gender: gOpt,
                                             })
                                           }

@@ -5,13 +5,11 @@ from ninja import Schema
 from pydantic import Field
 
 
-class CompetitorRefOut(Schema):
+class PlayerRefOut(Schema):
     id: int
     slug: str = ""
     display_name: str
     is_anonymized: bool
-    ladder_player_id: int | None = None
-    ladder_player_slug: str | None = None
 
 
 class EditionRulesConfigSchema(Schema):
@@ -62,12 +60,10 @@ class CompetitionsListOut(Schema):
 
 class EntrantMemberOut(Schema):
     slot: int
-    competitor_id: int | None = None
-    competitor_slug: str | None = None
+    player_id: int | None = None
+    player_slug: str | None = None
     display_name: str
     is_anonymized: bool
-    ladder_player_id: int | None = None
-    ladder_player_slug: str | None = None
 
 
 class EntrantBriefOut(Schema):
@@ -220,9 +216,9 @@ class RatingEntryOut(Schema):
     id: int
     category: str
     grade: str
-    competitor: CompetitorRefOut | None = None
-    competitor_a: CompetitorRefOut | None = None
-    competitor_b: CompetitorRefOut | None = None
+    player: PlayerRefOut | None = None
+    player_a: PlayerRefOut | None = None
+    player_b: PlayerRefOut | None = None
     display_label: str
     notes: str = ""
 
@@ -260,19 +256,7 @@ class HandicapCalcOut(Schema):
     reason: str | None = None
 
 
-class CompetitorSearchOptionOut(Schema):
-    id: int
-    slug: str = ""
-    display_name: str
-    ladder_player_id: int | None = None
-    ladder_player_slug: str | None = None
-
-
-class CompetitorSearchOut(Schema):
-    options: list[CompetitorSearchOptionOut]
-
-
-class CompetitorStatsOut(Schema):
+class PlayerCompetitionStatsOut(Schema):
     draws_entered: int
     matches_played: int
     wins: int
@@ -281,7 +265,7 @@ class CompetitorStatsOut(Schema):
     finals: int
 
 
-class CompetitorHonourOut(Schema):
+class PlayerCompetitionHonourOut(Schema):
     competition_slug: str
     competition_name: str
     year: int
@@ -291,22 +275,22 @@ class CompetitorHonourOut(Schema):
     is_doubles: bool
     is_plate: bool
     result: str  # "champion" | "runner_up"
-    partner: CompetitorRefOut | None = None
+    partner: PlayerRefOut | None = None
 
 
-class CompetitorRatingHistoryOut(Schema):
+class PlayerRatingHistoryOut(Schema):
     competition_slug: str
     competition_name: str
     year: int
     category: str
     grade: str
-    partner: CompetitorRefOut | None = None
+    partner: PlayerRefOut | None = None
     notes: str = ""
 
 
 class DoublesPartnershipOut(Schema):
     pair_key: str
-    partner: CompetitorRefOut
+    partner: PlayerRefOut
     draws_together: int
     matches_played: int
     wins: int
@@ -315,7 +299,7 @@ class DoublesPartnershipOut(Schema):
     finals: int
 
 
-class CompetitorDrawHistoryOut(Schema):
+class PlayerDrawHistoryOut(Schema):
     competition_slug: str
     competition_name: str
     year: int
@@ -326,7 +310,7 @@ class CompetitorDrawHistoryOut(Schema):
     is_doubles: bool
     is_plate: bool
     effective_grade: str = ""
-    partner: CompetitorRefOut | None = None
+    partner: PlayerRefOut | None = None
     matches_played: int
     wins: int
     losses: int
@@ -335,27 +319,24 @@ class CompetitorDrawHistoryOut(Schema):
     is_runner_up: bool
 
 
-class CompetitorProfileOut(Schema):
-    competitor: CompetitorRefOut
+class PlayerCompetitionProfileOut(Schema):
+    player: PlayerRefOut
     is_authenticated_view: bool
-    stats: CompetitorStatsOut
-    titles: list[CompetitorHonourOut]
-    finals: list[CompetitorHonourOut]
-    ratings_history: list[CompetitorRatingHistoryOut]
+    stats: PlayerCompetitionStatsOut
+    titles: list[PlayerCompetitionHonourOut]
+    finals: list[PlayerCompetitionHonourOut]
+    ratings_history: list[PlayerRatingHistoryOut]
     doubles_partnerships: list[DoublesPartnershipOut]
-    tournament_history: list[CompetitorDrawHistoryOut]
+    tournament_history: list[PlayerDrawHistoryOut]
 
 
 class AdminSchemaOut(Schema):
     edition_schema: dict[str, Any]
     draw_schema: dict[str, Any]
     identities_schema: dict[str, Any]
-    competitor_merge_schema: dict[str, Any]
-    competitor_merge_batch_schema: dict[str, Any]
-    competitor_update_schema: dict[str, Any]
-    ladder_player_merge_schema: dict[str, Any]
-    ladder_player_merge_batch_schema: dict[str, Any]
-    ladder_player_update_schema: dict[str, Any]
+    player_merge_schema: dict[str, Any]
+    player_merge_batch_schema: dict[str, Any]
+    player_update_schema: dict[str, Any]
     example_draw: dict[str, Any]
 
 
@@ -385,13 +366,10 @@ class AdminEditionUpdateIn(Schema):
 
 
 MergeLinkChoice = Literal["auto", "keep_target", "take_source"]
-MergeLadderPlayerChoice = Literal[
-    "auto", "keep_target", "take_source", "merge_into_target", "merge_into_source"
-]
 MergeRatingConflictStrategy = Literal["block", "keep_target", "take_source"]
 
 
-class AdminCompetitorAliasOut(Schema):
+class AdminPlayerAliasOut(Schema):
     id: int
     raw_name: str
     normalized_name: str
@@ -399,7 +377,7 @@ class AdminCompetitorAliasOut(Schema):
     external_id: str | None = None
 
 
-class AdminCompetitorSummaryOut(Schema):
+class AdminPlayerSummaryOut(Schema):
     id: int
     slug: str
     first_name: str
@@ -411,12 +389,11 @@ class AdminCompetitorSummaryOut(Schema):
     club_team_tier: int | None = None
     coach_notes: str = ""
     merge_history: str = ""
-    ladder_player_id: int | None = None
-    ladder_player_name: str | None = None
-    ladder_player_slug: str | None = None
-    ladder_player_user_id: int | None = None
     user_id: int | None = None
-    aliases: list[AdminCompetitorAliasOut] = Field(default_factory=list)
+    aliases: list[AdminPlayerAliasOut] = Field(default_factory=list)
+    leagues_count: int = 0
+    results_count: int = 0
+    seasons_active: list[int] = Field(default_factory=list)
     draws_count: int = 0
     ratings_count: int = 0
     years_active: list[int] = Field(default_factory=list)
@@ -425,15 +402,26 @@ class AdminCompetitorSummaryOut(Schema):
     partners: list[str] = Field(default_factory=list)
 
 
-class AdminCompetitorsListOut(Schema):
+class AdminPlayersListOut(Schema):
     total: int
     offset: int
     limit: int
     has_more: bool
-    items: list[AdminCompetitorSummaryOut]
+    items: list[AdminPlayerSummaryOut]
 
 
-class AdminCompetitorDrawAppearanceOut(Schema):
+class AdminPlayerLeagueAppearanceOut(Schema):
+    league_id: int
+    ladder_id: int
+    season_id: int
+    season_name: str
+    season_year: int
+    season_round: int
+    division: int
+    is_draft: bool
+
+
+class AdminPlayerDrawAppearanceOut(Schema):
     draw_id: int
     edition_year: int
     competition_slug: str
@@ -446,30 +434,30 @@ class AdminCompetitorDrawAppearanceOut(Schema):
     raw_label: str = ""
     member_raw_name: str = ""
     effective_grade: str = ""
-    partner_competitor_id: int | None = None
+    partner_player_id: int | None = None
     partner_name: str | None = None
 
 
-class AdminCompetitorRatingOut(Schema):
+class AdminPlayerRatingOut(Schema):
     id: int
     edition_year: int
     competition_slug: str
     category: str
     grade: str
-    partner_competitor_id: int | None = None
+    partner_player_id: int | None = None
     partner_name: str | None = None
     notes: str = ""
 
 
-class AdminCompetitorDetailOut(AdminCompetitorSummaryOut):
-    draw_appearances: list[AdminCompetitorDrawAppearanceOut] = Field(
-        default_factory=list
-    )
-    ratings: list[AdminCompetitorRatingOut] = Field(default_factory=list)
+class AdminPlayerDetailOut(AdminPlayerSummaryOut):
+    draft_removals_count: int = 0
+    leagues: list[AdminPlayerLeagueAppearanceOut] = Field(default_factory=list)
+    draw_appearances: list[AdminPlayerDrawAppearanceOut] = Field(default_factory=list)
+    ratings: list[AdminPlayerRatingOut] = Field(default_factory=list)
     resolved_identities_count: int = 0
 
 
-class AdminCompetitorUpdateIn(Schema):
+class AdminPlayerUpdateIn(Schema):
     first_name: str | None = None
     last_name: str | None = None
     preserve_previous_name_as_alias: bool = True
@@ -477,8 +465,6 @@ class AdminCompetitorUpdateIn(Schema):
     club_team_tier: int | None = None
     clear_club_team_tier: bool = False
     coach_notes: str | None = None
-    ladder_player_id: int | None = None
-    unlink_ladder_player: bool = False
     add_aliases: list[str] = Field(default_factory=list)
     remove_alias_ids: list[int] = Field(default_factory=list)
 
@@ -490,7 +476,7 @@ class MergeConflictOut(Schema):
     details: dict[str, Any] = Field(default_factory=dict)
 
 
-class AdminCompetitorMergeSnapshotOut(Schema):
+class AdminPlayerMergeSnapshotOut(Schema):
     id: int
     slug: str
     first_name: str
@@ -501,13 +487,22 @@ class AdminCompetitorMergeSnapshotOut(Schema):
     club_team_tier: int | None = None
     coach_notes: str = ""
     merge_history: str = ""
-    ladder_player_id: int | None = None
-    ladder_player_name: str | None = None
     user_id: int | None = None
-    aliases: list[AdminCompetitorAliasOut] = Field(default_factory=list)
+    aliases: list[AdminPlayerAliasOut] = Field(default_factory=list)
+    leagues_count: int = 0
+    results_count: int = 0
+    draws_count: int = 0
+    ratings_count: int = 0
+    seasons_active: list[int] = Field(default_factory=list)
+    years_active: list[int] = Field(default_factory=list)
 
 
-class AdminCompetitorMergeStatsOut(Schema):
+class AdminPlayerMergeStatsOut(Schema):
+    leagues_moved: int
+    leagues_deduplicated: int
+    results_as_player_repointed: int
+    results_as_opponent_repointed: int
+    draft_removals_repointed: int
     entrant_members_repointed: int
     entrants_pair_keys_updated: int
     entrants_grades_updated: int
@@ -518,17 +513,11 @@ class AdminCompetitorMergeStatsOut(Schema):
     aliases_deduplicated: int
     aliases_created: int
     unresolved_identities_repointed: int
-    ladder_players_merged: int = 0
-    ladder_leagues_moved: int = 0
-    ladder_leagues_deduplicated: int = 0
-    ladder_results_repointed: int = 0
-    ladder_draft_removals_repointed: int = 0
 
 
-class AdminCompetitorMergeIn(Schema):
-    source_competitor_id: int
-    target_competitor_id: int
-    ladder_player_choice: MergeLadderPlayerChoice = "auto"
+class AdminPlayerMergeIn(Schema):
+    source_player_id: int
+    target_player_id: int
     user_choice: MergeLinkChoice = "auto"
     rating_conflict_strategy: MergeRatingConflictStrategy = "block"
     allow_same_draw: bool = False
@@ -538,138 +527,30 @@ class AdminCompetitorMergeIn(Schema):
     canonical_last_name: str | None = None
 
 
-class AdminCompetitorMergeOut(Schema):
+class AdminPlayerMergeOut(Schema):
     dry_run: bool
     can_merge: bool
     applied: bool
-    source: AdminCompetitorMergeSnapshotOut | None = None
-    target_before: AdminCompetitorMergeSnapshotOut | None = None
-    target_after: AdminCompetitorMergeSnapshotOut | None = None
+    source: AdminPlayerMergeSnapshotOut | None = None
+    target_before: AdminPlayerMergeSnapshotOut | None = None
+    target_after: AdminPlayerMergeSnapshotOut | None = None
     blockers: list[MergeConflictOut] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
-    stats: AdminCompetitorMergeStatsOut
+    stats: AdminPlayerMergeStatsOut
 
 
-class AdminCompetitorMergeBatchIn(Schema):
-    merges: list[AdminCompetitorMergeIn] = Field(..., min_length=1, max_length=200)
+class AdminPlayerMergeBatchIn(Schema):
+    merges: list[AdminPlayerMergeIn] = Field(..., min_length=1, max_length=200)
 
 
-class AdminCompetitorMergeBatchOut(Schema):
+class AdminPlayerMergeBatchOut(Schema):
     dry_run: bool
     applied: bool
     all_can_merge: bool
     total: int
     succeeded_count: int
     blocked_count: int
-    results: list[AdminCompetitorMergeOut]
-
-
-class AdminLadderPlayerSummaryOut(Schema):
-    id: int
-    slug: str
-    first_name: str
-    last_name: str
-    display_name: str
-    normalized_name: str
-    user_id: int | None = None
-    is_anonymized: bool
-    merge_history: str = ""
-    linked_competitor_id: int | None = None
-    linked_competitor_name: str | None = None
-    leagues_count: int = 0
-    results_count: int = 0
-    seasons_active: list[int] = Field(default_factory=list)
-
-
-class AdminLadderPlayersListOut(Schema):
-    total: int
-    offset: int
-    limit: int
-    has_more: bool
-    items: list[AdminLadderPlayerSummaryOut]
-
-
-class AdminLadderLeagueAppearanceOut(Schema):
-    league_id: int
-    ladder_id: int
-    season_id: int
-    season_name: str
-    season_year: int
-    season_round: int
-    division: int
-    is_draft: bool
-
-
-class AdminLadderPlayerDetailOut(AdminLadderPlayerSummaryOut):
-    linked_competitor_slug: str | None = None
-    draft_removals_count: int = 0
-    leagues: list[AdminLadderLeagueAppearanceOut] = Field(default_factory=list)
-
-
-class AdminLadderPlayerUpdateIn(Schema):
-    first_name: str | None = None
-    last_name: str | None = None
-
-
-class AdminLadderPlayerMergeSnapshotOut(Schema):
-    id: int
-    slug: str
-    first_name: str
-    last_name: str
-    display_name: str
-    is_anonymized: bool
-    user_id: int | None = None
-    merge_history: str = ""
-    linked_competitor_id: int | None = None
-    linked_competitor_name: str | None = None
-    leagues_count: int = 0
-    results_count: int = 0
-    seasons_active: list[int] = Field(default_factory=list)
-
-
-class AdminLadderPlayerMergeStatsOut(Schema):
-    leagues_moved: int
-    leagues_deduplicated: int
-    results_as_player_repointed: int
-    results_as_opponent_repointed: int
-    draft_removals_repointed: int
-    competitor_relinked: bool
-
-
-class AdminLadderPlayerMergeIn(Schema):
-    source_player_id: int
-    target_player_id: int
-    user_choice: MergeLinkChoice = "auto"
-    competitor_choice: MergeLinkChoice = "auto"
-    allow_same_season: bool = False
-    canonical_first_name: str | None = None
-    canonical_last_name: str | None = None
-
-
-class AdminLadderPlayerMergeOut(Schema):
-    dry_run: bool
-    can_merge: bool
-    applied: bool
-    source: AdminLadderPlayerMergeSnapshotOut | None = None
-    target_before: AdminLadderPlayerMergeSnapshotOut | None = None
-    target_after: AdminLadderPlayerMergeSnapshotOut | None = None
-    blockers: list[MergeConflictOut] = Field(default_factory=list)
-    warnings: list[str] = Field(default_factory=list)
-    stats: AdminLadderPlayerMergeStatsOut
-
-
-class AdminLadderPlayerMergeBatchIn(Schema):
-    merges: list[AdminLadderPlayerMergeIn] = Field(..., min_length=1, max_length=200)
-
-
-class AdminLadderPlayerMergeBatchOut(Schema):
-    dry_run: bool
-    applied: bool
-    all_can_merge: bool
-    total: int
-    succeeded_count: int
-    blocked_count: int
-    results: list[AdminLadderPlayerMergeOut]
+    results: list[AdminPlayerMergeOut]
 
 
 class AdminUnresolvedIdentityOut(Schema):
@@ -680,7 +561,7 @@ class AdminUnresolvedIdentityOut(Schema):
     import_run_id: int
     edition_year: int | None = None
     competition_slug: str | None = None
-    resolved_competitor_id: int | None = None
+    resolved_player_id: int | None = None
     suggested_candidates: list[dict[str, Any]] = Field(default_factory=list)
 
 
@@ -751,9 +632,9 @@ class CompetitionTitleBadgeOut(Schema):
 
 
 class CompetitionTitleStatOut(Schema):
-    competitor_id: int
-    competitor_slug: str
-    competitor_name: str
+    player_id: int
+    player_slug: str
+    player_name: str
     is_anonymized: bool
     titles: int
     main_titles: int
@@ -769,9 +650,9 @@ class CompetitionTitleStatOut(Schema):
 
 
 class CompetitionMatchStatOut(Schema):
-    competitor_id: int
-    competitor_slug: str
-    competitor_name: str
+    player_id: int
+    player_slug: str
+    player_name: str
     is_anonymized: bool
     played: int
     won: int
@@ -783,9 +664,9 @@ class CompetitionMatchStatOut(Schema):
 
 
 class CompetitionAppearanceStatOut(Schema):
-    competitor_id: int
-    competitor_slug: str
-    competitor_name: str
+    player_id: int
+    player_slug: str
+    player_name: str
     is_anonymized: bool
     editions_entered: int
     draws_entered: int
@@ -818,16 +699,16 @@ class CompetitionPartnershipStatOut(Schema):
 
 
 class CompetitionRivalryStatOut(Schema):
-    competitor_a_id: int
-    competitor_a_slug: str
-    competitor_a_name: str
-    competitor_a_anonymized: bool
-    competitor_a_wins: int
-    competitor_b_id: int
-    competitor_b_slug: str
-    competitor_b_name: str
-    competitor_b_anonymized: bool
-    competitor_b_wins: int
+    player_a_id: int
+    player_a_slug: str
+    player_a_name: str
+    player_a_anonymized: bool
+    player_a_wins: int
+    player_b_id: int
+    player_b_slug: str
+    player_b_name: str
+    player_b_anonymized: bool
+    player_b_wins: int
     matches_played: int
     last_year: int
     finals_met: int
@@ -970,14 +851,13 @@ class OrganiserEditionUpdateIn(Schema):
     rules_config: EditionRulesConfigSchema | None = None
 
 
-class OrganiserCompetitorOut(Schema):
+class OrganiserPlayerOut(Schema):
     id: int
     slug: str = ""
     display_name: str
     first_name: str
     last_name: str = ""
     is_anonymized: bool
-    ladder_player_id: int | None = None
     club_team_tier: int | None = None
     gender: str = ""
     coach_notes: str = ""
@@ -1014,16 +894,16 @@ class OrganiserRatingRowOut(Schema):
     notes: str = ""
     overridden_by: str | None = None
     overridden_at: datetime.datetime | None = None
-    competitor: OrganiserCompetitorOut | None = None
-    competitor_a: OrganiserCompetitorOut | None = None
-    competitor_b: OrganiserCompetitorOut | None = None
+    player: OrganiserPlayerOut | None = None
+    player_a: OrganiserPlayerOut | None = None
+    player_b: OrganiserPlayerOut | None = None
     display_label: str
     signals: RatingSignalsOut
 
 
 class OrganiserEntrantMemberOut(Schema):
     slot: int
-    competitor_id: int | None = None
+    player_id: int | None = None
     raw_name: str = ""
     display_name: str = ""
     is_tbc_placeholder: bool = False
@@ -1077,8 +957,8 @@ class OrganiserMatchQueueItemOut(Schema):
     awaiting_feeder: bool = False
 
 
-class OrganiserCompetitorTeamItemOut(Schema):
-    competitor: OrganiserCompetitorOut
+class OrganiserPlayerTeamItemOut(Schema):
+    player: OrganiserPlayerOut
     ladder_division: int | None = None
     ladder_season_name: str | None = None
     current_rating: str | None = None
@@ -1116,15 +996,15 @@ class OrganiserWorkspaceOut(Schema):
     ratings_review: list[OrganiserRatingRowOut]
     tbc_entrants: list[OrganiserEntrantQueueItemOut]
     matches_queue: list[OrganiserMatchQueueItemOut]
-    missing_team_competitors: list[OrganiserCompetitorTeamItemOut]
+    missing_team_players: list[OrganiserPlayerTeamItemOut]
     draws: list[OrganiserDrawMetaOut]
 
 
 class OrganiserRatingUpsertIn(Schema):
     category: str
-    competitor_id: int | None = None
-    competitor_a_id: int | None = None
-    competitor_b_id: int | None = None
+    player_id: int | None = None
+    player_a_id: int | None = None
+    player_b_id: int | None = None
     grade: str
     suggested_grade: str = ""
     override_reason: str = ""
@@ -1180,8 +1060,7 @@ class OrganiserCsvPreviewIn(Schema):
 
 class OrganiserCsvCandidateOut(Schema):
     kind: str
-    competitor_id: int | None = None
-    ladder_player_id: int | None = None
+    player_id: int | None = None
     display_name: str
     score: float
     reasons: list[str]
@@ -1192,8 +1071,7 @@ class OrganiserCsvMemberPreviewOut(Schema):
     email: str = ""
     status: str
     match_method: str | None = None
-    competitor_id: int | None = None
-    ladder_player_id: int | None = None
+    player_id: int | None = None
     matched_display_name: str | None = None
     candidates: list[OrganiserCsvCandidateOut]
 
@@ -1263,8 +1141,7 @@ class OrganiserCsvPreviewOut(Schema):
 
 
 class OrganiserCsvMemberCommitIn(Schema):
-    competitor_id: int | None = None
-    ladder_player_id: int | None = None
+    player_id: int | None = None
     raw_name: str = ""
     gender: str = ""
 
@@ -1290,7 +1167,7 @@ class OrganiserCsvCommitOut(Schema):
     draws_touched: list[str] = []
     entrants_created: int
     entrants_skipped_duplicate: int
-    competitors_created: int
+    players_created: int
     ratings_created: int
     ratings_auto_assigned: int = 0
 
@@ -1307,8 +1184,7 @@ class OrganiserManualEntryIn(Schema):
     is_doubles: bool = False
     draw_slug: str | None = None
     add_to_draw: bool = True
-    competitor_ids: list[int] = []
-    ladder_player_ids: list[int] = []
+    player_ids: list[int] = []
     new_players: list[OrganiserNewPersonIn] = []
     grade: str = "TBC"
     override_reason: str = ""
@@ -1319,15 +1195,13 @@ class OrganiserManualEntryOut(Schema):
     rating_id: int | None = None
     entrant_id: int | None = None
     draw_slug: str | None = None
-    competitor_ids: list[int]
+    player_ids: list[int]
     display_label: str
     grade: str
 
 
 class OrganiserPeopleSearchOptionOut(Schema):
-    kind: str
-    competitor_id: int | None = None
-    ladder_player_id: int | None = None
+    player_id: int
     display_name: str
     club_team_tier: int | None = None
     gender: str = ""
@@ -1338,7 +1212,7 @@ class OrganiserPeopleSearchOut(Schema):
     options: list[OrganiserPeopleSearchOptionOut]
 
 
-class OrganiserCompetitorCreateIn(Schema):
+class OrganiserPlayerCreateIn(Schema):
     first_name: str
     last_name: str = ""
     gender: str = ""
@@ -1346,7 +1220,7 @@ class OrganiserCompetitorCreateIn(Schema):
     coach_notes: str = ""
 
 
-class OrganiserCompetitorUpdateIn(Schema):
+class OrganiserPlayerUpdateIn(Schema):
     club_team_tier: int | None = None
     clear_club_team_tier: bool = False
     gender: str | None = None
@@ -1355,8 +1229,7 @@ class OrganiserCompetitorUpdateIn(Schema):
 
 class OrganiserEntrantMemberSlotIn(Schema):
     slot: int
-    competitor_id: int | None = None
-    ladder_player_id: int | None = None
+    player_id: int | None = None
     raw_name: str = ""
 
 
@@ -1609,9 +1482,9 @@ class CompetitionResultEntryOut(Schema):
     is_open: bool
     closed_reason: str | None = None
     edition: CompetitionEditionSummaryOut | None = None
-    has_competitor_profile: bool
-    competitor_id: int | None = None
-    competitor_slug: str | None = None
+    has_player_profile: bool
+    player_id: int | None = None
+    player_slug: str | None = None
     playable_matches: list[CompetitionPlayableMatchOut]
     draw_statuses: list[CompetitionDrawStatusOut]
     entered_matches: list[CompetitionEnteredMatchOut]

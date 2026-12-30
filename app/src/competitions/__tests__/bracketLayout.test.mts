@@ -131,7 +131,7 @@ describe("bracketLayout", () => {
     assert.ok(r2b.y >= r2a.y + BRACKET_CARD_H + BRACKET_MIN_GAP);
   });
 
-  it("finds user deepest match by ladder_player_id", () => {
+  it("finds user deepest match by player_id", () => {
     const entrants = new Map<number, DrawEntrantOut>([
       [
         10,
@@ -142,7 +142,7 @@ describe("bracketLayout", () => {
           is_bye: false,
           display_label: "Jonathan Z.",
           pair_key: "",
-          members: [{ slot: 1, competitor_id: 5, display_name: "Jonathan Z.", is_anonymized: false, ladder_player_id: 370 }],
+          members: [{ slot: 1, player_id: 370, player_slug: "jonathan-z", display_name: "Jonathan Z.", is_anonymized: false }],
         },
       ],
       [
@@ -154,7 +154,7 @@ describe("bracketLayout", () => {
           is_bye: false,
           display_label: "Alex B.",
           pair_key: "",
-          members: [{ slot: 1, competitor_id: 6, display_name: "Alex B.", is_anonymized: false, ladder_player_id: 771 }],
+          members: [{ slot: 1, player_id: 771, player_slug: "alex-b", display_name: "Alex B.", is_anonymized: false }],
         },
       ],
     ]);

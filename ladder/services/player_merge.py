@@ -7,46 +7,44 @@ from django.db.models import Q
 from pydantic import BaseModel, Field
 
 from ladder.models import DraftRemoval, League, Player, Result
+from tennis.names import clean_display_name, normalize_name
 
-LadderPlayerLinkChoice = Literal["auto", "keep_target", "take_source"]
+MergeLinkChoice = Literal["auto", "keep_target", "take_source"]
+MergeRatingConflictStrategy = Literal["block", "keep_target", "take_source"]
 
 
-class LadderPlayerMergeRequest(BaseModel):
+class PlayerMergeRequest(BaseModel):
     source_player_id: int
     target_player_id: int
-    user_choice: LadderPlayerLinkChoice = "auto"
-    competitor_choice: LadderPlayerLinkChoice = "auto"
-    allow_same_season: bool = False
+    user_choice: MergeLinkChoice = "auto"
+    rating_conflict_strategy: MergeRatingConflictStrategy = "block"
+    allow_same_draw: bool = False
+    allow_same_ladder_season: bool = False
+    preserve_source_name_as_alias: bool = True
     canonical_first_name: str | None = None
     canonical_last_name: str | None = None
 
 
-class LadderPlayerMergeBatchRequest(BaseModel):
-    merges: list[LadderPlayerMergeRequest] = Field(..., min_length=1, max_length=200)
+class PlayerMergeBatchRequest(BaseModel):
+    merges: list[PlayerMergeRequest] = Field(..., min_length=1, max_length=200)
 
 
-class LadderPlayerMergeNotFoundError(Exception):
-    """Raised when source or target ladder.Player does not exist."""
+class PlayerMergeNotFoundError(Exception):
+    """Raised when source or target Player does not exist."""
 
 
-class LadderPlayerMergeValidationError(Exception):
-    """Raised when ladder player merge parameters are invalid."""
+class PlayerMergeValidationError(Exception):
+    """Raised when player merge parameters are invalid."""
 
 
-class LadderPlayerMergeConflictError(Exception):
-    """Raised when a live ladder player merge is blocked by guardrails/conflicts."""
+class PlayerMergeConflictError(Exception):
+    """Raised when a live player merge is blocked by guardrails/conflicts."""
 
     def __init__(self, result: dict[str, Any]):
         self.result = result
         blockers = result.get("blockers") or []
-        summary = blockers[0]["message"] if blockers else "Ladder player merge blocked."
+        summary = blockers[0]["message"] if blockers else "Player merge blocked."
         super().__init__(summary)
-
-
-def _clean_name(value: str | None) -> str:
-    if not value:
-        return ""
-    return " ".join(str(value).split()).strip()
 
 
 def _merge_distinct_text(existing: str | None, incoming: str | None) -> str:
@@ -61,21 +59,46 @@ def _merge_distinct_text(existing: str | None, incoming: str | None) -> str:
     return f"{base}\n{extra}"
 
 
-def _zero_stats() -> dict[str, Any]:
+def _zero_stats() -> dict[str, int]:
     return {
         "leagues_moved": 0,
         "leagues_deduplicated": 0,
         "results_as_player_repointed": 0,
         "results_as_opponent_repointed": 0,
         "draft_removals_repointed": 0,
-        "competitor_relinked": False,
+        "entrant_members_repointed": 0,
+        "entrants_pair_keys_updated": 0,
+        "entrants_grades_updated": 0,
+        "ratings_moved": 0,
+        "ratings_merged": 0,
+        "ratings_deleted": 0,
+        "aliases_moved": 0,
+        "aliases_deduplicated": 0,
+        "aliases_created": 0,
+        "unresolved_identities_repointed": 0,
     }
 
 
-def _player_snapshot(player: Player) -> dict[str, Any]:
-    from competitions.models import Competitor
+def _serialize_aliases(player_id: int) -> list[dict[str, Any]]:
+    from competitions.models import PlayerAlias
 
-    comp = Competitor.objects.filter(ladder_player_id=player.id).first()
+    return [
+        {
+            "id": a.id,
+            "raw_name": a.raw_name,
+            "normalized_name": a.normalized_name,
+            "source": a.source,
+            "external_id": a.external_id,
+        }
+        for a in PlayerAlias.objects.filter(player_id=player_id).order_by(
+            "normalized_name", "source", "id"
+        )
+    ]
+
+
+def _player_snapshot(player: Player) -> dict[str, Any]:
+    from competitions.models import DrawEntrantMember, EditionRating
+
     league_rows = list(
         League.objects.filter(player_id=player.id).values_list(
             "ladder__season__start_date", flat=True
@@ -83,74 +106,400 @@ def _player_snapshot(player: Player) -> dict[str, Any]:
     )
     seasons_active = sorted({int(d.year) for d in league_rows if d is not None})
     results_count = Result.objects.filter(player_id=player.id).count()
-    display = _clean_name(f"{player.first_name} {player.last_name}")
+
+    member_rows = list(
+        DrawEntrantMember.objects.filter(player_id=player.id).values_list(
+            "entrant__draw_id", "entrant__draw__edition__year"
+        )
+    )
+    draw_ids = {row[0] for row in member_rows}
+    comp_years = {int(row[1]) for row in member_rows if row[1] is not None}
+
+    rating_rows = list(
+        EditionRating.objects.filter(
+            Q(player_id=player.id) | Q(player_a_id=player.id) | Q(player_b_id=player.id)
+        ).values_list("id", "edition__year")
+    )
+    rating_ids = {row[0] for row in rating_rows}
+    comp_years.update(int(row[1]) for row in rating_rows if row[1] is not None)
+
     return {
         "id": player.id,
         "slug": player.slug or str(player.id),
         "first_name": player.first_name,
         "last_name": player.last_name,
-        "display_name": display,
+        "display_name": player.full_display_name,
         "is_anonymized": bool(player.is_anonymized),
-        "user_id": player.user_id,
+        "gender": player.gender or "",
+        "club_team_tier": player.club_team_tier,
+        "coach_notes": player.coach_notes or "",
         "merge_history": player.merge_history or "",
-        "linked_competitor_id": comp.id if comp is not None else None,
-        "linked_competitor_name": comp.full_display_name if comp is not None else None,
+        "user_id": player.user_id,
+        "aliases": _serialize_aliases(player.id),
         "leagues_count": len(league_rows),
         "results_count": results_count,
+        "draws_count": len(draw_ids),
+        "ratings_count": len(rating_ids),
         "seasons_active": seasons_active,
+        "years_active": sorted(set(seasons_active) | comp_years),
     }
 
 
-def _assert_no_remaining_references(
-    source: Player, *, ignore_competitor_conflict: bool
+def _rating_plan_entry(
+    *,
+    action: str,
+    source_rating: Any,
+    target_rating: Any | None,
+    edition_id: int,
+    new_mixed_pair: tuple[int, int] | None = None,
+) -> dict[str, Any]:
+    return {
+        "action": action,
+        "source_rating": source_rating,
+        "target_rating": target_rating,
+        "edition_id": edition_id,
+        "new_mixed_pair": new_mixed_pair,
+    }
+
+
+def _classify_rating_pair(
+    *,
+    source_rating: Any,
+    target_rating: Any | None,
+    edition_id: int,
+    category: str,
+    partner_player_id: int | None,
+    strategy: MergeRatingConflictStrategy,
+    new_mixed_pair: tuple[int, int] | None,
+    blockers: list[dict[str, Any]],
+    warnings: list[str],
+    plans: list[dict[str, Any]],
 ) -> None:
-    from competitions.models import Competitor
+    from competitions.services.brookside_2026_tables import TBC_GRADE
+    from competitions.services.handicap_engine import normalize_historical_grade
+
+    if target_rating is None:
+        plans.append(
+            _rating_plan_entry(
+                action="move",
+                source_rating=source_rating,
+                target_rating=None,
+                edition_id=edition_id,
+                new_mixed_pair=new_mixed_pair,
+            )
+        )
+        return
+
+    src_grade = normalize_historical_grade(source_rating.grade)
+    tgt_grade = normalize_historical_grade(target_rating.grade)
+    ed = source_rating.edition
+
+    if src_grade == tgt_grade:
+        plans.append(
+            _rating_plan_entry(
+                action="dedupe_keep_target",
+                source_rating=source_rating,
+                target_rating=target_rating,
+                edition_id=edition_id,
+                new_mixed_pair=new_mixed_pair,
+            )
+        )
+        return
+
+    if tgt_grade == TBC_GRADE and src_grade != TBC_GRADE:
+        plans.append(
+            _rating_plan_entry(
+                action="upgrade_target",
+                source_rating=source_rating,
+                target_rating=target_rating,
+                edition_id=edition_id,
+                new_mixed_pair=new_mixed_pair,
+            )
+        )
+        return
+
+    if src_grade == TBC_GRADE and tgt_grade != TBC_GRADE:
+        plans.append(
+            _rating_plan_entry(
+                action="dedupe_keep_target",
+                source_rating=source_rating,
+                target_rating=target_rating,
+                edition_id=edition_id,
+                new_mixed_pair=new_mixed_pair,
+            )
+        )
+        return
+
+    pair_desc = (
+        f" (partner #{partner_player_id})"
+        if partner_player_id is not None
+        else ""
+    )
+    if strategy == "block":
+        blockers.append(
+            {
+                "code": "conflicting_edition_rating",
+                "message": (
+                    f"Conflicting {category} ratings in {ed.competition.slug} {ed.year}{pair_desc}: "
+                    f"source={src_grade} vs target={tgt_grade}."
+                ),
+                "overridable": True,
+                "details": {
+                    "edition_id": edition_id,
+                    "edition_year": ed.year,
+                    "competition_slug": ed.competition.slug,
+                    "category": category,
+                    "source_rating_id": source_rating.id,
+                    "source_grade": src_grade,
+                    "target_rating_id": target_rating.id,
+                    "target_grade": tgt_grade,
+                    "partner_player_id": partner_player_id,
+                },
+            }
+        )
+    elif strategy == "keep_target":
+        warnings.append(
+            f"Resolved {category} rating conflict in {ed.competition.slug} {ed.year}{pair_desc} "
+            f"using keep_target ({tgt_grade}, dropped source {src_grade})."
+        )
+        plans.append(
+            _rating_plan_entry(
+                action="dedupe_keep_target",
+                source_rating=source_rating,
+                target_rating=target_rating,
+                edition_id=edition_id,
+                new_mixed_pair=new_mixed_pair,
+            )
+        )
+    else:
+        warnings.append(
+            f"Resolved {category} rating conflict in {ed.competition.slug} {ed.year}{pair_desc} "
+            f"using take_source ({src_grade}, replaced target {tgt_grade})."
+        )
+        plans.append(
+            _rating_plan_entry(
+                action="take_source",
+                source_rating=source_rating,
+                target_rating=target_rating,
+                edition_id=edition_id,
+                new_mixed_pair=new_mixed_pair,
+            )
+        )
+
+
+def _hydrate_target_entrant_grades(
+    *,
+    target: Player,
+    hydrate_edition_ids: set[int],
+    concrete_rating_changed_editions: set[int],
+) -> int:
+    """
+    Refresh DrawEntrant.effective_grade for entrants containing `target` in affected
+    handicap editions WITHOUT ever downgrading a concrete historic grade to TBC.
+    Clears handicap_snapshot_json only on unplayed matches whose entrant grade changed.
+    """
+    from competitions.models import (
+        CompetitionEdition,
+        Draw,
+        DrawEntrant,
+        EditionRating,
+        TournamentMatch,
+    )
+    from competitions.services.brookside_2026_tables import TBC_GRADE
+    from competitions.services.handicap_engine import (
+        normalize_historical_grade,
+        suggest_doubles_grade,
+    )
+
+    if not hydrate_edition_ids:
+        return 0
+
+    editions = list(
+        CompetitionEdition.objects.filter(
+            id__in=hydrate_edition_ids, handicap_ruleset__isnull=False
+        ).select_related("handicap_ruleset")
+    )
+    updated_count = 0
+
+    for edition in editions:
+        single_grades: dict[tuple[str, int], str] = {}
+        mixed_grades: dict[tuple[int, int], str] = {}
+        for r in EditionRating.objects.filter(edition=edition):
+            norm = normalize_historical_grade(r.grade)
+            if r.category == EditionRating.Category.MIXED:
+                if r.player_a_id and r.player_b_id:
+                    pair = (
+                        min(r.player_a_id, r.player_b_id),
+                        max(r.player_a_id, r.player_b_id),
+                    )
+                    mixed_grades[pair] = norm
+            elif r.player_id:
+                single_grades[(r.category, r.player_id)] = norm
+
+        entrants = (
+            DrawEntrant.objects.filter(
+                draw__edition=edition,
+                is_bye=False,
+                members__player=target,
+            )
+            .select_related("draw")
+            .prefetch_related("members")
+            .distinct()
+        )
+        for ent in entrants:
+            members_list = list(ent.members.all())
+            if ent.feeder_match_id is not None and not members_list:
+                continue
+            draw = ent.draw
+            if draw.gender_category not in {
+                Draw.GenderCategory.MEN,
+                Draw.GenderCategory.WOMEN,
+                Draw.GenderCategory.MIXED,
+            }:
+                continue
+            pids = [
+                m.player_id
+                for m in sorted(members_list, key=lambda x: x.slot)
+                if m.player_id is not None
+            ]
+            if draw.gender_category == Draw.GenderCategory.MIXED:
+                if len(pids) == 2:
+                    pair = (min(pids[0], pids[1]), max(pids[0], pids[1]))
+                    new_grade = mixed_grades.get(pair, TBC_GRADE)
+                else:
+                    new_grade = TBC_GRADE
+            elif draw.is_doubles:
+                if len(pids) == 2:
+                    g1 = single_grades.get((draw.gender_category, pids[0]), TBC_GRADE)
+                    g2 = single_grades.get((draw.gender_category, pids[1]), TBC_GRADE)
+                    new_grade = suggest_doubles_grade(g1, g2, edition.handicap_ruleset)
+                else:
+                    new_grade = TBC_GRADE
+            else:
+                new_grade = (
+                    single_grades.get((draw.gender_category, pids[0]), TBC_GRADE)
+                    if pids
+                    else TBC_GRADE
+                )
+
+            if new_grade == TBC_GRADE:
+                continue
+
+            current_grade = normalize_historical_grade(ent.effective_grade)
+            should_update = (
+                not ent.effective_grade
+                or current_grade == TBC_GRADE
+                or edition.id in concrete_rating_changed_editions
+            )
+            if should_update and ent.effective_grade != new_grade:
+                ent.effective_grade = new_grade
+                ent.save(update_fields=["effective_grade"])
+                TournamentMatch.objects.filter(
+                    draw=draw,
+                    winner__isnull=True,
+                    outcome_type=TournamentMatch.OutcomeType.UNPLAYED,
+                    handicap_snapshot_json__isnull=False,
+                ).filter(Q(entrant_a=ent) | Q(entrant_b=ent)).update(
+                    handicap_snapshot_json=None
+                )
+                updated_count += 1
+
+    return updated_count
+
+
+def _rewrite_unresolved_candidate_refs(source_id: int, target_id: int) -> None:
+    """Update UnresolvedIdentity.suggested_candidates_json references from source -> target."""
+    from competitions.models import UnresolvedIdentity
+
+    updated = []
+    for item in UnresolvedIdentity.objects.exclude(suggested_candidates_json=[]):
+        raw = item.suggested_candidates_json
+        if not isinstance(raw, list):
+            continue
+        changed = False
+        new_list = []
+        for cand in raw:
+            if isinstance(cand, dict) and cand.get("player_id") == source_id:
+                copied = dict(cand)
+                copied["player_id"] = target_id
+                new_list.append(copied)
+                changed = True
+            else:
+                new_list.append(cand)
+        if changed:
+            item.suggested_candidates_json = new_list
+            updated.append(item)
+    if updated:
+        UnresolvedIdentity.objects.bulk_update(
+            updated, ["suggested_candidates_json"], batch_size=500
+        )
+
+
+def _assert_no_remaining_references(source: Player) -> None:
+    from competitions.models import (
+        DrawEntrantMember,
+        EditionRating,
+        PlayerAlias,
+        UnresolvedIdentity,
+    )
 
     counts = {
         "leagues": League.objects.filter(player=source).count(),
         "results_as_player": Result.objects.filter(player=source).count(),
         "results_as_opponent": Result.objects.filter(opponent=source).count(),
         "draft_removals": DraftRemoval.objects.filter(player=source).count(),
+        "entrant_memberships": DrawEntrantMember.objects.filter(player=source).count(),
+        "edition_ratings": EditionRating.objects.filter(player=source).count(),
+        "mixed_ratings_as_a": EditionRating.objects.filter(player_a=source).count(),
+        "mixed_ratings_as_b": EditionRating.objects.filter(player_b=source).count(),
+        "aliases": PlayerAlias.objects.filter(player=source).count(),
+        "resolved_identities": UnresolvedIdentity.objects.filter(
+            resolved_player=source
+        ).count(),
     }
-    if not ignore_competitor_conflict:
-        counts["competitor"] = Competitor.objects.filter(ladder_player=source).count()
     leftover = {k: v for k, v in counts.items() if v}
     if leftover:
         raise RuntimeError(
-            f"Refusing to delete ladder.Player #{source.id}; remaining references: {leftover}"
+            f"Refusing to delete Player #{source.id}; remaining references: {leftover}"
         )
 
 
-def merge_ladder_players(
-    req: LadderPlayerMergeRequest,
-    *,
-    dry_run: bool = False,
-    ignore_competitor_conflict: bool = False,
+def merge_players(
+    req: PlayerMergeRequest, *, dry_run: bool = False
 ) -> dict[str, Any]:
     """
     Transactionally merge `source_player_id` into `target_player_id`.
 
-    Moves League (season/division memberships), Result (player & opponent), and
-    DraftRemoval rows, preserves audit provenance in Player.merge_history, and
-    hard-deletes the source Player once zero references remain.
+    Moves ALL ladder references (League, Result player/opponent, DraftRemoval)
+    and ALL competition references (DrawEntrantMember + pair_key, EditionRating
+    single/mixed + grade hydration, PlayerAlias, UnresolvedIdentity), preserves
+    audit provenance in Player.merge_history, and hard-deletes the source Player
+    once zero references remain.
     """
-    from competitions.models import Competitor
+    from competitions.models import (
+        DrawEntrant,
+        DrawEntrantMember,
+        EditionRating,
+        PlayerAlias,
+        TournamentMatch,
+        UnresolvedIdentity,
+    )
 
     if req.source_player_id == req.target_player_id:
-        raise LadderPlayerMergeValidationError(
+        raise PlayerMergeValidationError(
             "source_player_id and target_player_id must be different."
         )
 
     cleaned_first: str | None = None
     cleaned_last: str | None = None
     if req.canonical_first_name is not None:
-        cleaned_first = _clean_name(req.canonical_first_name)
+        cleaned_first = clean_display_name(req.canonical_first_name)
         if not cleaned_first:
-            raise LadderPlayerMergeValidationError(
+            raise PlayerMergeValidationError(
                 "canonical_first_name cannot be blank when provided."
             )
     if req.canonical_last_name is not None:
-        cleaned_last = _clean_name(req.canonical_last_name)
+        cleaned_last = clean_display_name(req.canonical_last_name)
 
     with transaction.atomic():
         # Lock only Player rows without nullable select_related for MySQL 8.4 + SQLite safety
@@ -163,12 +512,12 @@ def merge_ladder_players(
         source = by_id.get(req.source_player_id)
         target = by_id.get(req.target_player_id)
         if source is None:
-            raise LadderPlayerMergeNotFoundError(
-                f"Source ladder.Player #{req.source_player_id} not found."
+            raise PlayerMergeNotFoundError(
+                f"Source Player #{req.source_player_id} not found."
             )
         if target is None:
-            raise LadderPlayerMergeNotFoundError(
-                f"Target ladder.Player #{req.target_player_id} not found."
+            raise PlayerMergeNotFoundError(
+                f"Target Player #{req.target_player_id} not found."
             )
 
         source_snap = _player_snapshot(source)
@@ -182,7 +531,7 @@ def merge_ladder_players(
             blockers.append(
                 {
                     "code": "anonymized_player",
-                    "message": "Cannot merge anonymized ladder players.",
+                    "message": "Cannot merge anonymized players.",
                     "overridable": False,
                     "details": {
                         "source_is_anonymized": bool(source.is_anonymized),
@@ -191,7 +540,7 @@ def merge_ladder_players(
                 }
             )
 
-        # 2. Direct head-to-head results between source and target (non-overridable)
+        # 2. Ladder direct head-to-head results (non-overridable)
         direct_results = list(
             Result.objects.filter(
                 Q(player=source, opponent=target) | Q(player=target, opponent=source)
@@ -224,7 +573,7 @@ def merge_ladder_players(
                     }
                 )
 
-        # 3. Conflicting results against the same third opponent in the same ladder (non-overridable)
+        # 3. Conflicting ladder results vs same third opponent in same ladder (non-overridable)
         src_opps_by_ladder: dict[int, set[int]] = defaultdict(set)
         tgt_opps_by_ladder: dict[int, set[int]] = defaultdict(set)
         ladder_meta: dict[int, Any] = {}
@@ -271,7 +620,7 @@ def merge_ladder_players(
                     }
                 )
 
-        # 4. Same division / same season League overlap
+        # 4. Same ladder division / season overlap
         source_leagues = list(
             League.objects.filter(player=source)
             .select_related("ladder__season")
@@ -291,7 +640,7 @@ def merge_ladder_players(
             sea = lad.season
             src_rc = Result.objects.filter(ladder_id=lad_id, player=source).count()
             tgt_rc = Result.objects.filter(ladder_id=lad_id, player=target).count()
-            if not req.allow_same_season:
+            if not req.allow_same_ladder_season:
                 blockers.append(
                     {
                         "code": "same_division",
@@ -331,7 +680,7 @@ def merge_ladder_players(
             sea = src_by_season[sea_id][0].ladder.season
             src_divs = sorted({lg.ladder.division for lg in src_by_season[sea_id]})
             tgt_divs = sorted({lg.ladder.division for lg in tgt_by_season[sea_id]})
-            if not req.allow_same_season:
+            if not req.allow_same_ladder_season:
                 blockers.append(
                     {
                         "code": "same_season",
@@ -356,7 +705,194 @@ def merge_ladder_players(
                     f"(source divisions={src_divs}, target divisions={tgt_divs})."
                 )
 
-        # 5. User resolution
+        # 5. Competition entrant memberships & same-draw guardrails
+        source_members = list(
+            DrawEntrantMember.objects.filter(player=source).select_related(
+                "entrant__draw__edition__competition"
+            )
+        )
+        target_members = list(
+            DrawEntrantMember.objects.filter(player=target).select_related(
+                "entrant__draw__edition__competition"
+            )
+        )
+
+        src_by_entrant: dict[int, Any] = {m.entrant_id: m for m in source_members}
+        tgt_by_entrant: dict[int, Any] = {m.entrant_id: m for m in target_members}
+        shared_entrant_ids = sorted(set(src_by_entrant) & set(tgt_by_entrant))
+        for ent_id in shared_entrant_ids:
+            ent = src_by_entrant[ent_id].entrant
+            draw = ent.draw
+            ed = draw.edition
+            blockers.append(
+                {
+                    "code": "same_doubles_partner",
+                    "message": (
+                        f"Source and target are partners in the same doubles entrant "
+                        f"(#{ent.id} '{ent.raw_label}') in {ed.competition.slug} {ed.year} {draw.name}."
+                    ),
+                    "overridable": False,
+                    "details": {
+                        "draw_id": draw.id,
+                        "edition_year": ed.year,
+                        "competition_slug": ed.competition.slug,
+                        "draw_name": draw.name,
+                        "entrant_id": ent.id,
+                        "raw_label": ent.raw_label,
+                    },
+                }
+            )
+
+        src_by_draw: dict[int, list[Any]] = defaultdict(list)
+        for m in source_members:
+            if m.entrant_id not in shared_entrant_ids:
+                src_by_draw[m.entrant.draw_id].append(m)
+        tgt_by_draw: dict[int, list[Any]] = defaultdict(list)
+        for m in target_members:
+            if m.entrant_id not in shared_entrant_ids:
+                tgt_by_draw[m.entrant.draw_id].append(m)
+
+        shared_draw_ids = sorted(set(src_by_draw) & set(tgt_by_draw))
+        for draw_id in shared_draw_ids:
+            s_mems = src_by_draw[draw_id]
+            t_mems = tgt_by_draw[draw_id]
+            s_ent_ids = [m.entrant_id for m in s_mems]
+            t_ent_ids = [m.entrant_id for m in t_mems]
+            draw = s_mems[0].entrant.draw
+            ed = draw.edition
+            played_each_other = TournamentMatch.objects.filter(draw_id=draw_id).filter(
+                (Q(entrant_a_id__in=s_ent_ids) & Q(entrant_b_id__in=t_ent_ids))
+                | (Q(entrant_a_id__in=t_ent_ids) & Q(entrant_b_id__in=s_ent_ids))
+            ).exists()
+            if played_each_other:
+                blockers.append(
+                    {
+                        "code": "played_each_other_in_draw",
+                        "message": (
+                            f"Source and target played each other in "
+                            f"{ed.competition.slug} {ed.year} {draw.name}."
+                        ),
+                        "overridable": False,
+                        "details": {
+                            "draw_id": draw.id,
+                            "edition_year": ed.year,
+                            "competition_slug": ed.competition.slug,
+                            "draw_name": draw.name,
+                            "source_entrant_ids": sorted(set(s_ent_ids)),
+                            "target_entrant_ids": sorted(set(t_ent_ids)),
+                        },
+                    }
+                )
+            elif not req.allow_same_draw:
+                blockers.append(
+                    {
+                        "code": "same_draw",
+                        "message": (
+                            f"Both players appear in {ed.competition.slug} {ed.year} {draw.name}."
+                        ),
+                        "overridable": True,
+                        "details": {
+                            "draw_id": draw.id,
+                            "edition_year": ed.year,
+                            "competition_slug": ed.competition.slug,
+                            "draw_name": draw.name,
+                            "source_entrant_ids": sorted(set(s_ent_ids)),
+                            "target_entrant_ids": sorted(set(t_ent_ids)),
+                        },
+                    }
+                )
+            else:
+                warnings.append(
+                    f"Overrode same_draw in {ed.competition.slug} {ed.year} {draw.name}."
+                )
+
+        # 6. Competition EditionRating & mixed pair guardrails
+        source_ratings = list(
+            EditionRating.objects.filter(
+                Q(player=source) | Q(player_a=source) | Q(player_b=source)
+            )
+            .select_related("edition__competition")
+            .order_by("id")
+        )
+        target_ratings = list(
+            EditionRating.objects.filter(
+                Q(player=target) | Q(player_a=target) | Q(player_b=target)
+            )
+            .select_related("edition__competition")
+            .order_by("id")
+        )
+
+        tgt_single_by_key: dict[tuple[int, str], Any] = {}
+        tgt_mixed_by_key: dict[tuple[int, int, int], Any] = {}
+        for r in target_ratings:
+            if r.category == EditionRating.Category.MIXED:
+                if r.player_a_id is not None and r.player_b_id is not None:
+                    low_id = min(r.player_a_id, r.player_b_id)
+                    high_id = max(r.player_a_id, r.player_b_id)
+                    tgt_mixed_by_key[(r.edition_id, low_id, high_id)] = r
+            else:
+                tgt_single_by_key[(r.edition_id, r.category)] = r
+
+        rating_plans: list[dict[str, Any]] = []
+        for r in source_ratings:
+            if r.category == EditionRating.Category.MIXED:
+                partner_id = (
+                    r.player_b_id if r.player_a_id == source.id else r.player_a_id
+                )
+                if partner_id == target.id:
+                    ed = r.edition
+                    blockers.append(
+                        {
+                            "code": "mixed_rating_self_pair",
+                            "message": (
+                                f"Source and target are rated together as a Mixed pair "
+                                f"(rating #{r.id}, grade {r.grade}) in {ed.competition.slug} {ed.year}."
+                            ),
+                            "overridable": False,
+                            "details": {
+                                "rating_id": r.id,
+                                "edition_id": r.edition_id,
+                                "edition_year": ed.year,
+                                "competition_slug": ed.competition.slug,
+                                "grade": r.grade,
+                            },
+                        }
+                    )
+                    continue
+                if partner_id is None:
+                    continue
+                new_pair = (min(target.id, partner_id), max(target.id, partner_id))
+                existing_tgt = tgt_mixed_by_key.get(
+                    (r.edition_id, new_pair[0], new_pair[1])
+                )
+                _classify_rating_pair(
+                    source_rating=r,
+                    target_rating=existing_tgt,
+                    edition_id=r.edition_id,
+                    category=r.category,
+                    partner_player_id=partner_id,
+                    strategy=req.rating_conflict_strategy,
+                    new_mixed_pair=new_pair,
+                    blockers=blockers,
+                    warnings=warnings,
+                    plans=rating_plans,
+                )
+            else:
+                existing_tgt = tgt_single_by_key.get((r.edition_id, r.category))
+                _classify_rating_pair(
+                    source_rating=r,
+                    target_rating=existing_tgt,
+                    edition_id=r.edition_id,
+                    category=r.category,
+                    partner_player_id=None,
+                    strategy=req.rating_conflict_strategy,
+                    new_mixed_pair=None,
+                    blockers=blockers,
+                    warnings=warnings,
+                    plans=rating_plans,
+                )
+
+        # 7. User resolution
         src_uid = source.user_id
         tgt_uid = target.user_id
         resolved_uid: int | None = None
@@ -366,8 +902,8 @@ def merge_ladder_players(
                     {
                         "code": "conflicting_users",
                         "message": (
-                            f"Source ladder.Player (#{source.id}) is linked to user #{src_uid} "
-                            f"and target ladder.Player (#{target.id}) is linked to user #{tgt_uid}."
+                            f"Source Player (#{source.id}) is linked to user #{src_uid} "
+                            f"and target Player (#{target.id}) is linked to user #{tgt_uid}."
                         ),
                         "overridable": True,
                         "details": {
@@ -405,63 +941,19 @@ def merge_ladder_players(
             else:
                 resolved_uid = tgt_uid
 
-        # 6. Linked Competitor resolution (skipped when orchestrated by merge_competitors)
-        src_comp = None
-        tgt_comp = None
-        keep_comp = None
-        detach_comp = None
-        if not ignore_competitor_conflict:
-            src_comp = Competitor.objects.filter(ladder_player=source).first()
-            tgt_comp = Competitor.objects.filter(ladder_player=target).first()
-            if src_comp is not None and tgt_comp is not None and src_comp.id != tgt_comp.id:
-                if req.competitor_choice == "auto":
-                    blockers.append(
-                        {
-                            "code": "conflicting_competitors",
-                            "message": (
-                                f"Source ladder.Player (#{source.id}) is linked to Competitor #{src_comp.id} "
-                                f"({src_comp.full_display_name}) and target (#{target.id}) is linked to "
-                                f"Competitor #{tgt_comp.id} ({tgt_comp.full_display_name})."
-                            ),
-                            "overridable": True,
-                            "details": {
-                                "source_competitor_id": src_comp.id,
-                                "source_competitor_name": src_comp.full_display_name,
-                                "target_competitor_id": tgt_comp.id,
-                                "target_competitor_name": tgt_comp.full_display_name,
-                            },
-                        }
-                    )
-                elif req.competitor_choice == "keep_target":
-                    keep_comp = tgt_comp
-                    detach_comp = src_comp
-                    warnings.append(
-                        f"Detached source Competitor #{src_comp.id} ({src_comp.full_display_name!r}); "
-                        f"kept target Competitor #{tgt_comp.id}."
-                    )
-                else:
-                    keep_comp = src_comp
-                    detach_comp = tgt_comp
-                    warnings.append(
-                        f"Detached target Competitor #{tgt_comp.id} ({tgt_comp.full_display_name!r}); "
-                        f"took source Competitor #{src_comp.id}."
-                    )
-            elif src_comp is not None and tgt_comp is None:
-                if req.competitor_choice == "keep_target":
-                    detach_comp = src_comp
-                    warnings.append(
-                        f"Detached source Competitor #{src_comp.id} due to competitor_choice='keep_target'."
-                    )
-                else:
-                    keep_comp = src_comp
-            elif tgt_comp is not None and src_comp is None:
-                if req.competitor_choice == "take_source":
-                    detach_comp = tgt_comp
-                    warnings.append(
-                        f"Detached target Competitor #{tgt_comp.id} due to competitor_choice='take_source'."
-                    )
-                else:
-                    keep_comp = tgt_comp
+        # 8. Soft metadata conflict warnings
+        if source.gender and target.gender and source.gender != target.gender:
+            warnings.append(
+                f"Gender mismatch: source={source.gender!r} vs target={target.gender!r}; kept target."
+            )
+        if (
+            source.club_team_tier is not None
+            and target.club_team_tier is not None
+            and source.club_team_tier != target.club_team_tier
+        ):
+            warnings.append(
+                f"Club team tier mismatch: source={source.club_team_tier} vs target={target.club_team_tier}; kept target."
+            )
 
         stats = _zero_stats()
         if blockers:
@@ -479,16 +971,47 @@ def merge_ladder_players(
             if dry_run:
                 transaction.set_rollback(True)
                 return result
-            raise LadderPlayerMergeConflictError(result)
+            raise PlayerMergeConflictError(result)
 
         # --- Execution phase ---
-        # 1. Update target user and optional canonical name
+        # 1. Update target user, metadata, and optional canonical name
         target.user_id = resolved_uid
+        if not target.gender and source.gender:
+            target.gender = source.gender
+        if target.club_team_tier is None and source.club_team_tier is not None:
+            target.club_team_tier = source.club_team_tier
+
+        if source.coach_notes.strip():
+            merged_notes = _merge_distinct_text(target.coach_notes, source.coach_notes)
+            if merged_notes != (target.coach_notes or "").strip():
+                warnings.append("Merged non-empty coach_notes from source into target.")
+            target.coach_notes = merged_notes
+
+        prev_target_display = clean_display_name(
+            f"{target.first_name} {target.last_name}"
+        )
+        prev_target_norm = normalize_name(prev_target_display)
         if cleaned_first is not None:
             target.first_name = cleaned_first
         if cleaned_last is not None:
             target.last_name = cleaned_last
+        new_target_norm = normalize_name(f"{target.first_name} {target.last_name}")
         target.save()
+
+        if (
+            prev_target_norm
+            and prev_target_norm != new_target_norm
+            and not PlayerAlias.objects.filter(
+                player=target, normalized_name=prev_target_norm
+            ).exists()
+        ):
+            PlayerAlias.objects.create(
+                player=target,
+                raw_name=prev_target_display[:150],
+                normalized_name=prev_target_norm[:150],
+                source=PlayerAlias.Source.MANUAL,
+            )
+            stats["aliases_created"] += 1
 
         # 2. Move / deduplicate League rows
         target_ladder_ids = set(
@@ -503,57 +1026,185 @@ def merge_ladder_players(
             player=target
         )
 
-        # 3. Re-point Result rows (both player & opponent FKs)
+        # 3. Re-point Result & DraftRemoval rows
         stats["results_as_player_repointed"] = Result.objects.filter(
             player=source
         ).update(player=target)
         stats["results_as_opponent_repointed"] = Result.objects.filter(
             opponent=source
         ).update(opponent=target)
-
-        # 4. Re-point DraftRemoval rows
         stats["draft_removals_repointed"] = DraftRemoval.objects.filter(
             player=source
         ).update(player=target)
 
-        # 5. Update linked Competitor safely (detach before attaching on OneToOneField)
-        if not ignore_competitor_conflict:
-            if detach_comp is not None:
-                detach_comp.ladder_player = None
-                detach_comp.save(update_fields=["ladder_player", "updated_at"])
-            if keep_comp is not None and keep_comp.ladder_player_id != target.id:
-                keep_comp.ladder_player = target
-                update_fields = ["ladder_player", "updated_at"]
-                if keep_comp.user_id is None and resolved_uid is not None:
-                    keep_comp.user_id = resolved_uid
-                    update_fields.append("user")
-                keep_comp.save(update_fields=update_fields)
-                stats["competitor_relinked"] = True
+        # 4. Re-point DrawEntrantMember rows & recompute pair_key on affected entrants
+        affected_entrant_ids = {m.entrant_id for m in source_members}
+        affected_edition_ids = {m.entrant.draw.edition_id for m in source_members}
+        if affected_entrant_ids:
+            stats["entrant_members_repointed"] = DrawEntrantMember.objects.filter(
+                player=source
+            ).update(player=target)
+            for entrant in DrawEntrant.objects.filter(
+                id__in=affected_entrant_ids
+            ).prefetch_related("members"):
+                old_key = entrant.pair_key
+                new_key = entrant.recompute_pair_key(save=True)
+                if new_key != old_key:
+                    stats["entrants_pair_keys_updated"] += 1
 
-        # 6. Append timestamped audit entry (preserving any prior source.merge_history)
+        # 5. Apply EditionRating moves / dedupes / updates
+        hydrate_edition_ids: set[int] = set(affected_edition_ids)
+        concrete_rating_changed_editions: set[int] = set()
+        for plan in rating_plans:
+            action = plan["action"]
+            s_r = plan["source_rating"]
+            t_r = plan["target_rating"]
+            ed_id = plan["edition_id"]
+            new_mixed_pair = plan["new_mixed_pair"]
+
+            if action == "move":
+                if s_r.category == EditionRating.Category.MIXED and new_mixed_pair:
+                    s_r.player_a_id, s_r.player_b_id = new_mixed_pair
+                else:
+                    s_r.player = target
+                s_r.save()
+                stats["ratings_moved"] += 1
+                hydrate_edition_ids.add(ed_id)
+            elif action == "dedupe_keep_target":
+                assert t_r is not None
+                merged_r_notes = _merge_distinct_text(t_r.notes, s_r.notes)
+                merged_override = _merge_distinct_text(
+                    t_r.override_reason, s_r.override_reason
+                )
+                r_updates: list[str] = []
+                if merged_r_notes != (t_r.notes or "").strip():
+                    t_r.notes = merged_r_notes
+                    r_updates.append("notes")
+                if merged_override != (t_r.override_reason or "").strip():
+                    t_r.override_reason = merged_override
+                    r_updates.append("override_reason")
+                if not t_r.suggested_grade and s_r.suggested_grade:
+                    t_r.suggested_grade = s_r.suggested_grade
+                    r_updates.append("suggested_grade")
+                if r_updates:
+                    t_r.save(update_fields=[*r_updates, "updated_at"])
+                s_r.delete()
+                stats["ratings_merged"] += 1
+                stats["ratings_deleted"] += 1
+            elif action in {"upgrade_target", "take_source"}:
+                assert t_r is not None
+                t_r.grade = s_r.grade
+                t_r.notes = _merge_distinct_text(t_r.notes, s_r.notes)
+                t_r.override_reason = _merge_distinct_text(
+                    t_r.override_reason, s_r.override_reason
+                )
+                if not t_r.suggested_grade and s_r.suggested_grade:
+                    t_r.suggested_grade = s_r.suggested_grade
+                if s_r.overridden_by_id is not None:
+                    t_r.overridden_by_id = s_r.overridden_by_id
+                    t_r.overridden_at = s_r.overridden_at
+                t_r.save()
+                s_r.delete()
+                stats["ratings_merged"] += 1
+                stats["ratings_deleted"] += 1
+                hydrate_edition_ids.add(ed_id)
+                concrete_rating_changed_editions.add(ed_id)
+
+        if hydrate_edition_ids:
+            stats["entrants_grades_updated"] = _hydrate_target_entrant_grades(
+                target=target,
+                hydrate_edition_ids=hydrate_edition_ids,
+                concrete_rating_changed_editions=concrete_rating_changed_editions,
+            )
+
+        # 6. Move / deduplicate PlayerAlias rows + preserve source display name
+        target_aliases_by_key: dict[tuple[str, str], list[Any]] = defaultdict(list)
+        for ta in PlayerAlias.objects.filter(player=target).order_by("id"):
+            target_aliases_by_key[(ta.normalized_name, ta.source)].append(ta)
+
+        for sa in list(PlayerAlias.objects.filter(player=source).order_by("id")):
+            key = (sa.normalized_name, sa.source)
+            existing_list = target_aliases_by_key.get(key, [])
+            exact_match = next(
+                (ea for ea in existing_list if ea.external_id == sa.external_id), None
+            )
+            if exact_match is not None:
+                sa.delete()
+                stats["aliases_deduplicated"] += 1
+                continue
+
+            if sa.external_id is not None:
+                null_ext_match = next(
+                    (ea for ea in existing_list if ea.external_id is None), None
+                )
+                if null_ext_match is not None:
+                    null_ext_match.external_id = sa.external_id
+                    null_ext_match.save(update_fields=["external_id"])
+                    sa.delete()
+                    stats["aliases_deduplicated"] += 1
+                    continue
+            else:
+                if existing_list:
+                    sa.delete()
+                    stats["aliases_deduplicated"] += 1
+                    continue
+
+            sa.player = target
+            sa.save(update_fields=["player"])
+            target_aliases_by_key[key].append(sa)
+            stats["aliases_moved"] += 1
+
+        src_clean = clean_display_name(f"{source.first_name} {source.last_name}")
+        src_norm = normalize_name(src_clean)
+        if (
+            req.preserve_source_name_as_alias
+            and src_norm
+            and src_norm != target.normalized_full_name
+            and not PlayerAlias.objects.filter(
+                player=target, normalized_name=src_norm
+            ).exists()
+        ):
+            PlayerAlias.objects.create(
+                player=target,
+                raw_name=src_clean[:150],
+                normalized_name=src_norm[:150],
+                source=PlayerAlias.Source.MANUAL,
+            )
+            stats["aliases_created"] += 1
+
+        # 7. Re-point UnresolvedIdentity audit links and candidate JSON refs
+        stats["unresolved_identities_repointed"] = UnresolvedIdentity.objects.filter(
+            resolved_player=source
+        ).update(resolved_player=target)
+        _rewrite_unresolved_candidate_refs(source.id, target.id)
+
+        # 8. Append timestamped audit entry (preserving any prior source.merge_history)
         today_str = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
         src_display = source_snap["display_name"]
         src_slug = source.slug or str(source.id)
         audit_line = (
-            f"{today_str}: Merged ladder.Player #{source.id} ({src_display!r}, "
+            f"{today_str}: Merged Player #{source.id} ({src_display!r}, "
             f"slug={src_slug}) into #{target.id} "
             f"(leagues_moved={stats['leagues_moved']}, "
             f"leagues_deduplicated={stats['leagues_deduplicated']}, "
             f"results_player={stats['results_as_player_repointed']}, "
             f"results_opponent={stats['results_as_opponent_repointed']}, "
-            f"draft_removals={stats['draft_removals_repointed']})"
+            f"draft_removals={stats['draft_removals_repointed']}, "
+            f"members={stats['entrant_members_repointed']}, "
+            f"ratings_moved={stats['ratings_moved']}, "
+            f"ratings_merged={stats['ratings_merged']}, "
+            f"aliases_moved={stats['aliases_moved']}, "
+            f"aliases_created={stats['aliases_created']})"
         )
         history = _merge_distinct_text(target.merge_history, source.merge_history)
         target.merge_history = _merge_distinct_text(history, audit_line)
         target.save(update_fields=["merge_history"])
 
-        # 7. Hard-delete source only after verifying zero remaining references
-        _assert_no_remaining_references(
-            source, ignore_competitor_conflict=ignore_competitor_conflict
-        )
+        # 9. Hard-delete source only after verifying zero remaining references
+        _assert_no_remaining_references(source)
         source.delete()
 
-        # 8. Snapshot target_after and roll back cleanly on dry_run
+        # 10. Snapshot target_after and roll back cleanly on dry_run
         target.refresh_from_db()
         target_after_snap = _player_snapshot(target)
 
@@ -577,7 +1228,7 @@ def _blocked_error_item(
     *,
     code: str,
     message: str,
-    item: LadderPlayerMergeRequest,
+    item: PlayerMergeRequest,
     dry_run: bool,
 ) -> dict[str, Any]:
     return {
@@ -603,23 +1254,23 @@ def _blocked_error_item(
     }
 
 
-def merge_ladder_players_batch(
-    req: LadderPlayerMergeBatchRequest, *, dry_run: bool = False
+def merge_players_batch(
+    req: PlayerMergeBatchRequest, *, dry_run: bool = False
 ) -> tuple[dict[str, Any], bool]:
     """
-    Execute a sequence of ladder.Player merges cumulatively inside an outer
-    transaction with per-item savepoints.
+    Execute a sequence of Player merges cumulatively inside an outer transaction
+    with per-item savepoints.
     """
     results: list[dict[str, Any]] = []
     with transaction.atomic():
         for item in req.merges:
             try:
                 with transaction.atomic():
-                    res = merge_ladder_players(item, dry_run=False)
+                    res = merge_players(item, dry_run=False)
                 results.append(res)
-            except LadderPlayerMergeConflictError as exc:
+            except PlayerMergeConflictError as exc:
                 results.append(exc.result)
-            except LadderPlayerMergeNotFoundError as exc:
+            except PlayerMergeNotFoundError as exc:
                 results.append(
                     _blocked_error_item(
                         code="not_found",
@@ -628,7 +1279,7 @@ def merge_ladder_players_batch(
                         dry_run=dry_run,
                     )
                 )
-            except LadderPlayerMergeValidationError as exc:
+            except PlayerMergeValidationError as exc:
                 results.append(
                     _blocked_error_item(
                         code="validation_error",

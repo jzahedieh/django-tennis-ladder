@@ -1,10 +1,9 @@
 from django.contrib.auth.models import Group
-from django.db.models import Case, Exists, IntegerField, Q, QuerySet, Value, When
+from django.db.models import Exists, Q, QuerySet
 
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     DrawEntrant,
     DrawEntrantMember,
 )
@@ -19,6 +18,7 @@ from competitions.permissions import (
     CHAMPIONSHIP_ORGANISER_GROUP,
     get_request_user,
 )
+from ladder.models import Player
 
 
 def can_view_non_public_editions(request) -> bool:
@@ -79,7 +79,6 @@ def mask_person_name(first_name: str, last_name: str, authenticated: bool) -> st
         return first
     if authenticated:
         return f"{first} {last}".strip()
-    # Use the first alphanumeric character of the surname for the initial.
     initial = ""
     for ch in last:
         if ch.isalpha():
@@ -109,13 +108,13 @@ def format_person_name_for_mode(
     return mask_person_name(first_name, last_name, authenticated=False)
 
 
-def format_competitor_name_for_mode(
-    competitor: Competitor, *, privacy_mode: str = "initial"
+def format_player_name_for_mode(
+    player: Player, *, privacy_mode: str = "initial"
 ) -> str:
-    if competitor.is_anonymized:
-        return competitor.anonymized_label or "Former Member"
+    if player.is_anonymized:
+        return player.anonymized_label or "Former Member"
     return format_person_name_for_mode(
-        competitor.first_name, competitor.last_name, privacy_mode=privacy_mode
+        player.first_name, player.last_name, privacy_mode=privacy_mode
     )
 
 
@@ -136,10 +135,8 @@ def format_unlinked_name_for_mode(
 def format_member_name_for_mode(
     member: DrawEntrantMember, *, privacy_mode: str = "initial"
 ) -> str:
-    if member.competitor is not None:
-        return format_competitor_name_for_mode(
-            member.competitor, privacy_mode=privacy_mode
-        )
+    if member.player is not None:
+        return format_player_name_for_mode(member.player, privacy_mode=privacy_mode)
     return format_unlinked_name_for_mode(member.raw_name, privacy_mode=privacy_mode)
 
 
@@ -149,7 +146,7 @@ def format_entrant_label_for_mode(
     """
     Privacy-mode variant of format_entrant_label.
     Never exposes DrawEntrant.raw_label verbatim unless privacy_mode='full',
-    and always masks anonymized competitors across all modes.
+    and always masks anonymized players across all modes.
     """
     if entrant is None:
         return ""
@@ -201,11 +198,11 @@ def format_entrant_label_for_mode(
     )
 
 
-def format_competitor_name(competitor: Competitor, authenticated: bool) -> str:
-    if competitor.is_anonymized:
-        return competitor.anonymized_label or "Former Member"
+def format_player_name(player: Player, authenticated: bool) -> str:
+    if player.is_anonymized:
+        return player.anonymized_label or "Former Member"
     return mask_person_name(
-        competitor.first_name, competitor.last_name, authenticated=authenticated
+        player.first_name, player.last_name, authenticated=authenticated
     )
 
 
@@ -222,8 +219,8 @@ def format_unlinked_name(raw_name: str | None, authenticated: bool) -> str:
 
 
 def format_member_name(member: DrawEntrantMember, authenticated: bool) -> str:
-    if member.competitor is not None:
-        return format_competitor_name(member.competitor, authenticated=authenticated)
+    if member.player is not None:
+        return format_player_name(member.player, authenticated=authenticated)
     return format_unlinked_name(member.raw_name, authenticated=authenticated)
 
 
@@ -268,7 +265,6 @@ def format_entrant_label(entrant: DrawEntrant | None, authenticated: bool) -> st
         if formatted:
             return " & ".join(formatted)
 
-    # Pending Plate feeder slot populated once a Main draw match finishes
     if getattr(entrant, "feeder_match_id", None) is not None:
         fm = getattr(entrant, "feeder_match", None)
         elig = (
@@ -292,7 +288,6 @@ def format_entrant_label(entrant: DrawEntrant | None, authenticated: bool) -> st
         )
         return f"{a_lbl} or {b_lbl}"
 
-    # Fallback if an entrant was manually created with only raw_label
     parts = split_doubles_label(entrant.raw_label)
     if not parts:
         return ""
@@ -301,32 +296,13 @@ def format_entrant_label(entrant: DrawEntrant | None, authenticated: bool) -> st
     )
 
 
-def serialize_competitor_ref(
-    competitor: Competitor, authenticated: bool
-) -> dict:
-    """
-    Centralized competitor summary dict — never includes last_name or raw_label,
-    and suppresses ladder_player_id when is_anonymized=True.
-    """
-    lp_is_anon = bool(
-        competitor.is_anonymized
-        or (competitor.ladder_player is not None and competitor.ladder_player.is_anonymized)
-    )
+def serialize_player_ref(player: Player, authenticated: bool) -> dict:
+    """Centralized player summary dict — never includes last_name or raw_label."""
     return {
-        "id": competitor.id,
-        "slug": competitor.slug or str(competitor.id),
-        "display_name": format_competitor_name(
-            competitor, authenticated=authenticated
-        ),
-        "is_anonymized": bool(competitor.is_anonymized),
-        "ladder_player_id": (
-            None if lp_is_anon else competitor.ladder_player_id
-        ),
-        "ladder_player_slug": (
-            None
-            if (lp_is_anon or competitor.ladder_player is None)
-            else (competitor.ladder_player.slug or str(competitor.ladder_player_id))
-        ),
+        "id": player.id,
+        "slug": player.slug or str(player.id),
+        "display_name": format_player_name(player, authenticated=authenticated),
+        "is_anonymized": bool(player.is_anonymized),
     }
 
 
@@ -336,86 +312,19 @@ def serialize_entrant_members(
     members = sorted(entrant.members.all(), key=lambda m: (m.slot, m.id or 0))
     out = []
     for member in members:
-        comp = member.competitor
-        is_anon = bool(comp and comp.is_anonymized)
-        lp_is_anon = bool(
-            comp is None
-            or is_anon
-            or (comp.ladder_player is not None and comp.ladder_player.is_anonymized)
-        )
+        player = member.player
+        is_anon = bool(player and player.is_anonymized)
         out.append(
             {
                 "slot": member.slot,
-                "competitor_id": comp.id if comp is not None else None,
-                "competitor_slug": (
-                    (comp.slug or str(comp.id)) if comp is not None else None
+                "player_id": player.id if player is not None else None,
+                "player_slug": (
+                    (player.slug or str(player.id)) if player is not None else None
                 ),
                 "display_name": format_member_name(
                     member, authenticated=authenticated
                 ),
                 "is_anonymized": is_anon,
-                "ladder_player_id": (
-                    None if lp_is_anon else comp.ladder_player_id
-                ),
-                "ladder_player_slug": (
-                    None
-                    if (lp_is_anon or comp.ladder_player is None)
-                    else (comp.ladder_player.slug or str(comp.ladder_player_id))
-                ),
             }
         )
     return out
-
-
-def search_competitors(
-    query: str, authenticated: bool, limit: int = 10
-) -> list[Competitor]:
-    """
-    Privacy-safe competitor search:
-    - Excludes is_anonymized=True competitors so they can never be enumerated
-      or matched by their stored real name.
-    - When unauthenticated, mirrors ladder's surname-enumeration protection:
-      1 token searches first_name only; 2+ tokens only allow a 1-char surname
-      initial (e.g. 'Jonathan Z' or 'Jonathan Z.'), never multi-char surnames.
-    """
-    terms = clean_display_name(query).split()
-    if not terms:
-        return []
-
-    qs = Competitor.objects.filter(is_anonymized=False)
-
-    if authenticated:
-        for term in terms:
-            qs = qs.filter(
-                Q(first_name__icontains=term) | Q(last_name__icontains=term)
-            )
-    else:
-        if len(terms) == 1:
-            qs = qs.filter(first_name__icontains=terms[0])
-        else:
-            first = terms[0]
-            last_token = terms[-1].rstrip(".")
-            if len(last_token) == 1 and last_token.isalpha():
-                qs = qs.filter(
-                    first_name__icontains=first,
-                    last_name__istartswith=last_token,
-                )
-            else:
-                # Reject multi-char surname probing for unauthenticated callers
-                return []
-
-    first_term = terms[0]
-    qs = qs.annotate(
-        match_priority=Case(
-            When(first_name__istartswith=first_term, then=Value(0)),
-            When(
-                last_name__istartswith=first_term,
-                then=Value(1 if authenticated else 3),
-            ),
-            When(first_name__icontains=first_term, then=Value(2)),
-            default=Value(3),
-            output_field=IntegerField(),
-        )
-    ).order_by("match_priority", "first_name", "last_name", "id")
-
-    return list(qs[:limit])

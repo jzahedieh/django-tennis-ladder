@@ -244,6 +244,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/players/{player_id}/competitions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Player Competitions Profile */
+        get: operations["api_routers_players_player_competitions_profile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/players/{player_id}/vs/{opponent_id}/": {
         parameters: {
             query?: never;
@@ -425,57 +442,6 @@ export interface paths {
         };
         /** List Competitions */
         get: operations["competitions_api_list_competitions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/competitions/competitors/search/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Search Competitors Endpoint */
-        get: operations["competitions_api_search_competitors_endpoint"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/competitions/competitors/{competitor_id}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Competitor Profile */
-        get: operations["competitions_api_competitor_profile"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/competitions/by-ladder-player/{player_id}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Competitor By Ladder Player */
-        get: operations["competitions_api_competitor_by_ladder_player"];
         put?: never;
         post?: never;
         delete?: never;
@@ -707,15 +673,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/competitions/admin/competitors/": {
+    "/v1/competitions/admin/players/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Admin List Competitors */
-        get: operations["competitions_admin_api_admin_list_competitors"];
+        /** Admin List Players */
+        get: operations["competitions_admin_api_admin_list_players"];
         put?: never;
         post?: never;
         delete?: never;
@@ -724,7 +690,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/competitions/admin/competitors/merge/": {
+    "/v1/competitions/admin/players/merge/": {
         parameters: {
             query?: never;
             header?: never;
@@ -733,15 +699,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin Merge Competitors */
-        post: operations["competitions_admin_api_admin_merge_competitors"];
+        /** Admin Merge Players */
+        post: operations["competitions_admin_api_admin_merge_players"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/competitions/admin/competitors/merge/batch/": {
+    "/v1/competitions/admin/players/merge/batch/": {
         parameters: {
             query?: never;
             header?: never;
@@ -750,99 +716,30 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin Merge Competitors Batch */
-        post: operations["competitions_admin_api_admin_merge_competitors_batch"];
+        /** Admin Merge Players Batch */
+        post: operations["competitions_admin_api_admin_merge_players_batch"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/competitions/admin/competitors/{competitor_id}/": {
+    "/v1/competitions/admin/players/{player_id}/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Admin Competitor Detail */
-        get: operations["competitions_admin_api_admin_competitor_detail"];
+        /** Admin Player Detail */
+        get: operations["competitions_admin_api_admin_player_detail"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Admin Update Competitor */
-        patch: operations["competitions_admin_api_admin_update_competitor"];
-        trace?: never;
-    };
-    "/v1/competitions/admin/ladder-players/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Admin List Ladder Players */
-        get: operations["competitions_admin_api_admin_list_ladder_players"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/competitions/admin/ladder-players/merge/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Admin Merge Ladder Players */
-        post: operations["competitions_admin_api_admin_merge_ladder_players"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/competitions/admin/ladder-players/merge/batch/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Admin Merge Ladder Players Batch */
-        post: operations["competitions_admin_api_admin_merge_ladder_players_batch"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/competitions/admin/ladder-players/{player_id}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Admin Ladder Player Detail */
-        get: operations["competitions_admin_api_admin_ladder_player_detail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Admin Update Ladder Player */
-        patch: operations["competitions_admin_api_admin_update_ladder_player"];
+        /** Admin Update Player */
+        patch: operations["competitions_admin_api_admin_update_player"];
         trace?: never;
     };
     "/v1/competitions/admin/unresolved-identities/": {
@@ -1204,7 +1101,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/competitions/organiser/competitors/": {
+    "/v1/competitions/organiser/players/": {
         parameters: {
             query?: never;
             header?: never;
@@ -1213,15 +1110,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create Organiser Competitor */
-        post: operations["competitions_organiser_api_create_organiser_competitor"];
+        /** Create Organiser Player */
+        post: operations["competitions_organiser_api_create_organiser_player"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/competitions/organiser/competitors/{competitor_id}/": {
+    "/v1/competitions/organiser/players/{player_id}/": {
         parameters: {
             query?: never;
             header?: never;
@@ -1234,8 +1131,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update Organiser Competitor */
-        patch: operations["competitions_organiser_api_update_organiser_competitor"];
+        /** Update Organiser Player */
+        patch: operations["competitions_organiser_api_update_organiser_player"];
         trace?: never;
     };
     "/v1/competitions/organiser/entrants/{entrant_id}/": {
@@ -1998,8 +1895,23 @@ export interface components {
             player_slug: string;
             /** Player Name */
             player_name: string;
+            /**
+             * Is Anonymized
+             * @default false
+             */
+            is_anonymized: boolean;
             /** Is Authenticated View */
             is_authenticated_view: boolean;
+            /**
+             * Has Ladder History
+             * @default false
+             */
+            has_ladder_history: boolean;
+            /**
+             * Has Competition History
+             * @default false
+             */
+            has_competition_history: boolean;
             stats: components["schemas"]["PlayerCareerStatsOut"];
             insights: components["schemas"]["PlayerInsightsOut"];
             /** Centile Chart Data */
@@ -2082,6 +1994,150 @@ export interface components {
             rank: number | null;
             /** Total Players */
             total_players: number | null;
+        };
+        /** DoublesPartnershipOut */
+        DoublesPartnershipOut: {
+            /** Pair Key */
+            pair_key: string;
+            partner: components["schemas"]["PlayerRefOut"];
+            /** Draws Together */
+            draws_together: number;
+            /** Matches Played */
+            matches_played: number;
+            /** Wins */
+            wins: number;
+            /** Losses */
+            losses: number;
+            /** Titles */
+            titles: number;
+            /** Finals */
+            finals: number;
+        };
+        /** PlayerCompetitionHonourOut */
+        PlayerCompetitionHonourOut: {
+            /** Competition Slug */
+            competition_slug: string;
+            /** Competition Name */
+            competition_name: string;
+            /** Year */
+            year: number;
+            /** Draw Slug */
+            draw_slug: string;
+            /** Draw Name */
+            draw_name: string;
+            /** Gender Category */
+            gender_category: string;
+            /** Is Doubles */
+            is_doubles: boolean;
+            /** Is Plate */
+            is_plate: boolean;
+            /** Result */
+            result: string;
+            partner?: components["schemas"]["PlayerRefOut"] | null;
+        };
+        /** PlayerCompetitionProfileOut */
+        PlayerCompetitionProfileOut: {
+            player: components["schemas"]["PlayerRefOut"];
+            /** Is Authenticated View */
+            is_authenticated_view: boolean;
+            stats: components["schemas"]["PlayerCompetitionStatsOut"];
+            /** Titles */
+            titles: components["schemas"]["PlayerCompetitionHonourOut"][];
+            /** Finals */
+            finals: components["schemas"]["PlayerCompetitionHonourOut"][];
+            /** Ratings History */
+            ratings_history: components["schemas"]["PlayerRatingHistoryOut"][];
+            /** Doubles Partnerships */
+            doubles_partnerships: components["schemas"]["DoublesPartnershipOut"][];
+            /** Tournament History */
+            tournament_history: components["schemas"]["PlayerDrawHistoryOut"][];
+        };
+        /** PlayerCompetitionStatsOut */
+        PlayerCompetitionStatsOut: {
+            /** Draws Entered */
+            draws_entered: number;
+            /** Matches Played */
+            matches_played: number;
+            /** Wins */
+            wins: number;
+            /** Losses */
+            losses: number;
+            /** Titles */
+            titles: number;
+            /** Finals */
+            finals: number;
+        };
+        /** PlayerDrawHistoryOut */
+        PlayerDrawHistoryOut: {
+            /** Competition Slug */
+            competition_slug: string;
+            /** Competition Name */
+            competition_name: string;
+            /** Year */
+            year: number;
+            /** Draw Id */
+            draw_id: number;
+            /** Draw Slug */
+            draw_slug: string;
+            /** Draw Name */
+            draw_name: string;
+            /** Gender Category */
+            gender_category: string;
+            /** Is Doubles */
+            is_doubles: boolean;
+            /** Is Plate */
+            is_plate: boolean;
+            /**
+             * Effective Grade
+             * @default
+             */
+            effective_grade: string;
+            partner?: components["schemas"]["PlayerRefOut"] | null;
+            /** Matches Played */
+            matches_played: number;
+            /** Wins */
+            wins: number;
+            /** Losses */
+            losses: number;
+            /** Best Round */
+            best_round?: string | null;
+            /** Is Champion */
+            is_champion: boolean;
+            /** Is Runner Up */
+            is_runner_up: boolean;
+        };
+        /** PlayerRatingHistoryOut */
+        PlayerRatingHistoryOut: {
+            /** Competition Slug */
+            competition_slug: string;
+            /** Competition Name */
+            competition_name: string;
+            /** Year */
+            year: number;
+            /** Category */
+            category: string;
+            /** Grade */
+            grade: string;
+            partner?: components["schemas"]["PlayerRefOut"] | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /** PlayerRefOut */
+        PlayerRefOut: {
+            /** Id */
+            id: number;
+            /**
+             * Slug
+             * @default
+             */
+            slug: string;
+            /** Display Name */
+            display_name: string;
+            /** Is Anonymized */
+            is_anonymized: boolean;
         };
         /** H2HMatchOut */
         H2HMatchOut: {
@@ -3031,175 +3087,6 @@ export interface components {
              */
             match_guidance: string;
         };
-        /** CompetitorSearchOptionOut */
-        CompetitorSearchOptionOut: {
-            /** Id */
-            id: number;
-            /**
-             * Slug
-             * @default
-             */
-            slug: string;
-            /** Display Name */
-            display_name: string;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
-            /** Ladder Player Slug */
-            ladder_player_slug?: string | null;
-        };
-        /** CompetitorSearchOut */
-        CompetitorSearchOut: {
-            /** Options */
-            options: components["schemas"]["CompetitorSearchOptionOut"][];
-        };
-        /** CompetitorDrawHistoryOut */
-        CompetitorDrawHistoryOut: {
-            /** Competition Slug */
-            competition_slug: string;
-            /** Competition Name */
-            competition_name: string;
-            /** Year */
-            year: number;
-            /** Draw Id */
-            draw_id: number;
-            /** Draw Slug */
-            draw_slug: string;
-            /** Draw Name */
-            draw_name: string;
-            /** Gender Category */
-            gender_category: string;
-            /** Is Doubles */
-            is_doubles: boolean;
-            /** Is Plate */
-            is_plate: boolean;
-            /**
-             * Effective Grade
-             * @default
-             */
-            effective_grade: string;
-            partner?: components["schemas"]["CompetitorRefOut"] | null;
-            /** Matches Played */
-            matches_played: number;
-            /** Wins */
-            wins: number;
-            /** Losses */
-            losses: number;
-            /** Best Round */
-            best_round?: string | null;
-            /** Is Champion */
-            is_champion: boolean;
-            /** Is Runner Up */
-            is_runner_up: boolean;
-        };
-        /** CompetitorHonourOut */
-        CompetitorHonourOut: {
-            /** Competition Slug */
-            competition_slug: string;
-            /** Competition Name */
-            competition_name: string;
-            /** Year */
-            year: number;
-            /** Draw Slug */
-            draw_slug: string;
-            /** Draw Name */
-            draw_name: string;
-            /** Gender Category */
-            gender_category: string;
-            /** Is Doubles */
-            is_doubles: boolean;
-            /** Is Plate */
-            is_plate: boolean;
-            /** Result */
-            result: string;
-            partner?: components["schemas"]["CompetitorRefOut"] | null;
-        };
-        /** CompetitorProfileOut */
-        CompetitorProfileOut: {
-            competitor: components["schemas"]["CompetitorRefOut"];
-            /** Is Authenticated View */
-            is_authenticated_view: boolean;
-            stats: components["schemas"]["CompetitorStatsOut"];
-            /** Titles */
-            titles: components["schemas"]["CompetitorHonourOut"][];
-            /** Finals */
-            finals: components["schemas"]["CompetitorHonourOut"][];
-            /** Ratings History */
-            ratings_history: components["schemas"]["CompetitorRatingHistoryOut"][];
-            /** Doubles Partnerships */
-            doubles_partnerships: components["schemas"]["DoublesPartnershipOut"][];
-            /** Tournament History */
-            tournament_history: components["schemas"]["CompetitorDrawHistoryOut"][];
-        };
-        /** CompetitorRatingHistoryOut */
-        CompetitorRatingHistoryOut: {
-            /** Competition Slug */
-            competition_slug: string;
-            /** Competition Name */
-            competition_name: string;
-            /** Year */
-            year: number;
-            /** Category */
-            category: string;
-            /** Grade */
-            grade: string;
-            partner?: components["schemas"]["CompetitorRefOut"] | null;
-            /**
-             * Notes
-             * @default
-             */
-            notes: string;
-        };
-        /** CompetitorRefOut */
-        CompetitorRefOut: {
-            /** Id */
-            id: number;
-            /**
-             * Slug
-             * @default
-             */
-            slug: string;
-            /** Display Name */
-            display_name: string;
-            /** Is Anonymized */
-            is_anonymized: boolean;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
-            /** Ladder Player Slug */
-            ladder_player_slug?: string | null;
-        };
-        /** CompetitorStatsOut */
-        CompetitorStatsOut: {
-            /** Draws Entered */
-            draws_entered: number;
-            /** Matches Played */
-            matches_played: number;
-            /** Wins */
-            wins: number;
-            /** Losses */
-            losses: number;
-            /** Titles */
-            titles: number;
-            /** Finals */
-            finals: number;
-        };
-        /** DoublesPartnershipOut */
-        DoublesPartnershipOut: {
-            /** Pair Key */
-            pair_key: string;
-            partner: components["schemas"]["CompetitorRefOut"];
-            /** Draws Together */
-            draws_together: number;
-            /** Matches Played */
-            matches_played: number;
-            /** Wins */
-            wins: number;
-            /** Losses */
-            losses: number;
-            /** Titles */
-            titles: number;
-            /** Finals */
-            finals: number;
-        };
         /** AdminSchemaOut */
         AdminSchemaOut: {
             /** Edition Schema */
@@ -3214,28 +3101,16 @@ export interface components {
             identities_schema: {
                 [key: string]: unknown;
             };
-            /** Competitor Merge Schema */
-            competitor_merge_schema: {
+            /** Player Merge Schema */
+            player_merge_schema: {
                 [key: string]: unknown;
             };
-            /** Competitor Merge Batch Schema */
-            competitor_merge_batch_schema: {
+            /** Player Merge Batch Schema */
+            player_merge_batch_schema: {
                 [key: string]: unknown;
             };
-            /** Competitor Update Schema */
-            competitor_update_schema: {
-                [key: string]: unknown;
-            };
-            /** Ladder Player Merge Schema */
-            ladder_player_merge_schema: {
-                [key: string]: unknown;
-            };
-            /** Ladder Player Merge Batch Schema */
-            ladder_player_merge_batch_schema: {
-                [key: string]: unknown;
-            };
-            /** Ladder Player Update Schema */
-            ladder_player_update_schema: {
+            /** Player Update Schema */
+            player_update_schema: {
                 [key: string]: unknown;
             };
             /** Example Draw */
@@ -3292,12 +3167,12 @@ export interface components {
         };
         /** CompetitionAppearanceStatOut */
         CompetitionAppearanceStatOut: {
-            /** Competitor Id */
-            competitor_id: number;
-            /** Competitor Slug */
-            competitor_slug: string;
-            /** Competitor Name */
-            competitor_name: string;
+            /** Player Id */
+            player_id: number;
+            /** Player Slug */
+            player_slug: string;
+            /** Player Name */
+            player_name: string;
             /** Is Anonymized */
             is_anonymized: boolean;
             /** Editions Entered */
@@ -3391,12 +3266,12 @@ export interface components {
         };
         /** CompetitionMatchStatOut */
         CompetitionMatchStatOut: {
-            /** Competitor Id */
-            competitor_id: number;
-            /** Competitor Slug */
-            competitor_slug: string;
-            /** Competitor Name */
-            competitor_name: string;
+            /** Player Id */
+            player_id: number;
+            /** Player Slug */
+            player_slug: string;
+            /** Player Name */
+            player_name: string;
             /** Is Anonymized */
             is_anonymized: boolean;
             /** Played */
@@ -3478,26 +3353,26 @@ export interface components {
         };
         /** CompetitionRivalryStatOut */
         CompetitionRivalryStatOut: {
-            /** Competitor A Id */
-            competitor_a_id: number;
-            /** Competitor A Slug */
-            competitor_a_slug: string;
-            /** Competitor A Name */
-            competitor_a_name: string;
-            /** Competitor A Anonymized */
-            competitor_a_anonymized: boolean;
-            /** Competitor A Wins */
-            competitor_a_wins: number;
-            /** Competitor B Id */
-            competitor_b_id: number;
-            /** Competitor B Slug */
-            competitor_b_slug: string;
-            /** Competitor B Name */
-            competitor_b_name: string;
-            /** Competitor B Anonymized */
-            competitor_b_anonymized: boolean;
-            /** Competitor B Wins */
-            competitor_b_wins: number;
+            /** Player A Id */
+            player_a_id: number;
+            /** Player A Slug */
+            player_a_slug: string;
+            /** Player A Name */
+            player_a_name: string;
+            /** Player A Anonymized */
+            player_a_anonymized: boolean;
+            /** Player A Wins */
+            player_a_wins: number;
+            /** Player B Id */
+            player_b_id: number;
+            /** Player B Slug */
+            player_b_slug: string;
+            /** Player B Name */
+            player_b_name: string;
+            /** Player B Anonymized */
+            player_b_anonymized: boolean;
+            /** Player B Wins */
+            player_b_wins: number;
             /** Matches Played */
             matches_played: number;
             /** Last Year */
@@ -3605,12 +3480,12 @@ export interface components {
         };
         /** CompetitionTitleStatOut */
         CompetitionTitleStatOut: {
-            /** Competitor Id */
-            competitor_id: number;
-            /** Competitor Slug */
-            competitor_slug: string;
-            /** Competitor Name */
-            competitor_name: string;
+            /** Player Id */
+            player_id: number;
+            /** Player Slug */
+            player_slug: string;
+            /** Player Name */
+            player_name: string;
             /** Is Anonymized */
             is_anonymized: boolean;
             /** Titles */
@@ -3806,12 +3681,12 @@ export interface components {
             /** Closed Reason */
             closed_reason?: string | null;
             edition?: components["schemas"]["CompetitionEditionSummaryOut"] | null;
-            /** Has Competitor Profile */
-            has_competitor_profile: boolean;
-            /** Competitor Id */
-            competitor_id?: number | null;
-            /** Competitor Slug */
-            competitor_slug?: string | null;
+            /** Has Player Profile */
+            has_player_profile: boolean;
+            /** Player Id */
+            player_id?: number | null;
+            /** Player Slug */
+            player_slug?: string | null;
             /** Playable Matches */
             playable_matches: components["schemas"]["CompetitionPlayableMatchOut"][];
             /** Draw Statuses */
@@ -3823,18 +3698,14 @@ export interface components {
         EntrantMemberOut: {
             /** Slot */
             slot: number;
-            /** Competitor Id */
-            competitor_id?: number | null;
-            /** Competitor Slug */
-            competitor_slug?: string | null;
+            /** Player Id */
+            player_id?: number | null;
+            /** Player Slug */
+            player_slug?: string | null;
             /** Display Name */
             display_name: string;
             /** Is Anonymized */
             is_anonymized: boolean;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
-            /** Ladder Player Slug */
-            ladder_player_slug?: string | null;
         };
         /** HandicapCalcOut */
         HandicapCalcOut: {
@@ -4263,9 +4134,9 @@ export interface components {
             category: string;
             /** Grade */
             grade: string;
-            competitor?: components["schemas"]["CompetitorRefOut"] | null;
-            competitor_a?: components["schemas"]["CompetitorRefOut"] | null;
-            competitor_b?: components["schemas"]["CompetitorRefOut"] | null;
+            player?: components["schemas"]["PlayerRefOut"] | null;
+            player_a?: components["schemas"]["PlayerRefOut"] | null;
+            player_b?: components["schemas"]["PlayerRefOut"] | null;
             /** Display Label */
             display_label: string;
             /**
@@ -4410,8 +4281,8 @@ export interface components {
              */
             handicap_summary: string;
         };
-        /** AdminCompetitorAliasOut */
-        AdminCompetitorAliasOut: {
+        /** AdminPlayerAliasOut */
+        AdminPlayerAliasOut: {
             /** Id */
             id: number;
             /** Raw Name */
@@ -4423,8 +4294,8 @@ export interface components {
             /** External Id */
             external_id?: string | null;
         };
-        /** AdminCompetitorSummaryOut */
-        AdminCompetitorSummaryOut: {
+        /** AdminPlayerSummaryOut */
+        AdminPlayerSummaryOut: {
             /** Id */
             id: number;
             /** Slug */
@@ -4456,18 +4327,22 @@ export interface components {
              * @default
              */
             merge_history: string;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
-            /** Ladder Player Name */
-            ladder_player_name?: string | null;
-            /** Ladder Player Slug */
-            ladder_player_slug?: string | null;
-            /** Ladder Player User Id */
-            ladder_player_user_id?: number | null;
             /** User Id */
             user_id?: number | null;
             /** Aliases */
-            aliases?: components["schemas"]["AdminCompetitorAliasOut"][];
+            aliases?: components["schemas"]["AdminPlayerAliasOut"][];
+            /**
+             * Leagues Count
+             * @default 0
+             */
+            leagues_count: number;
+            /**
+             * Results Count
+             * @default 0
+             */
+            results_count: number;
+            /** Seasons Active */
+            seasons_active?: number[];
             /**
              * Draws Count
              * @default 0
@@ -4487,8 +4362,8 @@ export interface components {
             /** Partners */
             partners?: string[];
         };
-        /** AdminCompetitorsListOut */
-        AdminCompetitorsListOut: {
+        /** AdminPlayersListOut */
+        AdminPlayersListOut: {
             /** Total */
             total: number;
             /** Offset */
@@ -4498,27 +4373,27 @@ export interface components {
             /** Has More */
             has_more: boolean;
             /** Items */
-            items: components["schemas"]["AdminCompetitorSummaryOut"][];
+            items: components["schemas"]["AdminPlayerSummaryOut"][];
         };
-        /** AdminCompetitorMergeOut */
-        AdminCompetitorMergeOut: {
+        /** AdminPlayerMergeOut */
+        AdminPlayerMergeOut: {
             /** Dry Run */
             dry_run: boolean;
             /** Can Merge */
             can_merge: boolean;
             /** Applied */
             applied: boolean;
-            source?: components["schemas"]["AdminCompetitorMergeSnapshotOut"] | null;
-            target_before?: components["schemas"]["AdminCompetitorMergeSnapshotOut"] | null;
-            target_after?: components["schemas"]["AdminCompetitorMergeSnapshotOut"] | null;
+            source?: components["schemas"]["AdminPlayerMergeSnapshotOut"] | null;
+            target_before?: components["schemas"]["AdminPlayerMergeSnapshotOut"] | null;
+            target_after?: components["schemas"]["AdminPlayerMergeSnapshotOut"] | null;
             /** Blockers */
             blockers?: components["schemas"]["MergeConflictOut"][];
             /** Warnings */
             warnings?: string[];
-            stats: components["schemas"]["AdminCompetitorMergeStatsOut"];
+            stats: components["schemas"]["AdminPlayerMergeStatsOut"];
         };
-        /** AdminCompetitorMergeSnapshotOut */
-        AdminCompetitorMergeSnapshotOut: {
+        /** AdminPlayerMergeSnapshotOut */
+        AdminPlayerMergeSnapshotOut: {
             /** Id */
             id: number;
             /** Slug */
@@ -4548,17 +4423,47 @@ export interface components {
              * @default
              */
             merge_history: string;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
-            /** Ladder Player Name */
-            ladder_player_name?: string | null;
             /** User Id */
             user_id?: number | null;
             /** Aliases */
-            aliases?: components["schemas"]["AdminCompetitorAliasOut"][];
+            aliases?: components["schemas"]["AdminPlayerAliasOut"][];
+            /**
+             * Leagues Count
+             * @default 0
+             */
+            leagues_count: number;
+            /**
+             * Results Count
+             * @default 0
+             */
+            results_count: number;
+            /**
+             * Draws Count
+             * @default 0
+             */
+            draws_count: number;
+            /**
+             * Ratings Count
+             * @default 0
+             */
+            ratings_count: number;
+            /** Seasons Active */
+            seasons_active?: number[];
+            /** Years Active */
+            years_active?: number[];
         };
-        /** AdminCompetitorMergeStatsOut */
-        AdminCompetitorMergeStatsOut: {
+        /** AdminPlayerMergeStatsOut */
+        AdminPlayerMergeStatsOut: {
+            /** Leagues Moved */
+            leagues_moved: number;
+            /** Leagues Deduplicated */
+            leagues_deduplicated: number;
+            /** Results As Player Repointed */
+            results_as_player_repointed: number;
+            /** Results As Opponent Repointed */
+            results_as_opponent_repointed: number;
+            /** Draft Removals Repointed */
+            draft_removals_repointed: number;
             /** Entrant Members Repointed */
             entrant_members_repointed: number;
             /** Entrants Pair Keys Updated */
@@ -4579,31 +4484,6 @@ export interface components {
             aliases_created: number;
             /** Unresolved Identities Repointed */
             unresolved_identities_repointed: number;
-            /**
-             * Ladder Players Merged
-             * @default 0
-             */
-            ladder_players_merged: number;
-            /**
-             * Ladder Leagues Moved
-             * @default 0
-             */
-            ladder_leagues_moved: number;
-            /**
-             * Ladder Leagues Deduplicated
-             * @default 0
-             */
-            ladder_leagues_deduplicated: number;
-            /**
-             * Ladder Results Repointed
-             * @default 0
-             */
-            ladder_results_repointed: number;
-            /**
-             * Ladder Draft Removals Repointed
-             * @default 0
-             */
-            ladder_draft_removals_repointed: number;
         };
         /** MergeConflictOut */
         MergeConflictOut: {
@@ -4618,18 +4498,12 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** AdminCompetitorMergeIn */
-        AdminCompetitorMergeIn: {
-            /** Source Competitor Id */
-            source_competitor_id: number;
-            /** Target Competitor Id */
-            target_competitor_id: number;
-            /**
-             * Ladder Player Choice
-             * @default auto
-             * @enum {string}
-             */
-            ladder_player_choice: "auto" | "keep_target" | "take_source" | "merge_into_target" | "merge_into_source";
+        /** AdminPlayerMergeIn */
+        AdminPlayerMergeIn: {
+            /** Source Player Id */
+            source_player_id: number;
+            /** Target Player Id */
+            target_player_id: number;
             /**
              * User Choice
              * @default auto
@@ -4662,8 +4536,8 @@ export interface components {
             /** Canonical Last Name */
             canonical_last_name?: string | null;
         };
-        /** AdminCompetitorMergeBatchOut */
-        AdminCompetitorMergeBatchOut: {
+        /** AdminPlayerMergeBatchOut */
+        AdminPlayerMergeBatchOut: {
             /** Dry Run */
             dry_run: boolean;
             /** Applied */
@@ -4677,15 +4551,15 @@ export interface components {
             /** Blocked Count */
             blocked_count: number;
             /** Results */
-            results: components["schemas"]["AdminCompetitorMergeOut"][];
+            results: components["schemas"]["AdminPlayerMergeOut"][];
         };
-        /** AdminCompetitorMergeBatchIn */
-        AdminCompetitorMergeBatchIn: {
+        /** AdminPlayerMergeBatchIn */
+        AdminPlayerMergeBatchIn: {
             /** Merges */
-            merges: components["schemas"]["AdminCompetitorMergeIn"][];
+            merges: components["schemas"]["AdminPlayerMergeIn"][];
         };
-        /** AdminCompetitorDetailOut */
-        AdminCompetitorDetailOut: {
+        /** AdminPlayerDetailOut */
+        AdminPlayerDetailOut: {
             /** Id */
             id: number;
             /** Slug */
@@ -4717,18 +4591,22 @@ export interface components {
              * @default
              */
             merge_history: string;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
-            /** Ladder Player Name */
-            ladder_player_name?: string | null;
-            /** Ladder Player Slug */
-            ladder_player_slug?: string | null;
-            /** Ladder Player User Id */
-            ladder_player_user_id?: number | null;
             /** User Id */
             user_id?: number | null;
             /** Aliases */
-            aliases?: components["schemas"]["AdminCompetitorAliasOut"][];
+            aliases?: components["schemas"]["AdminPlayerAliasOut"][];
+            /**
+             * Leagues Count
+             * @default 0
+             */
+            leagues_count: number;
+            /**
+             * Results Count
+             * @default 0
+             */
+            results_count: number;
+            /** Seasons Active */
+            seasons_active?: number[];
             /**
              * Draws Count
              * @default 0
@@ -4747,18 +4625,25 @@ export interface components {
             categories_seen?: string[];
             /** Partners */
             partners?: string[];
+            /**
+             * Draft Removals Count
+             * @default 0
+             */
+            draft_removals_count: number;
+            /** Leagues */
+            leagues?: components["schemas"]["AdminPlayerLeagueAppearanceOut"][];
             /** Draw Appearances */
-            draw_appearances?: components["schemas"]["AdminCompetitorDrawAppearanceOut"][];
+            draw_appearances?: components["schemas"]["AdminPlayerDrawAppearanceOut"][];
             /** Ratings */
-            ratings?: components["schemas"]["AdminCompetitorRatingOut"][];
+            ratings?: components["schemas"]["AdminPlayerRatingOut"][];
             /**
              * Resolved Identities Count
              * @default 0
              */
             resolved_identities_count: number;
         };
-        /** AdminCompetitorDrawAppearanceOut */
-        AdminCompetitorDrawAppearanceOut: {
+        /** AdminPlayerDrawAppearanceOut */
+        AdminPlayerDrawAppearanceOut: {
             /** Draw Id */
             draw_id: number;
             /** Edition Year */
@@ -4792,13 +4677,32 @@ export interface components {
              * @default
              */
             effective_grade: string;
-            /** Partner Competitor Id */
-            partner_competitor_id?: number | null;
+            /** Partner Player Id */
+            partner_player_id?: number | null;
             /** Partner Name */
             partner_name?: string | null;
         };
-        /** AdminCompetitorRatingOut */
-        AdminCompetitorRatingOut: {
+        /** AdminPlayerLeagueAppearanceOut */
+        AdminPlayerLeagueAppearanceOut: {
+            /** League Id */
+            league_id: number;
+            /** Ladder Id */
+            ladder_id: number;
+            /** Season Id */
+            season_id: number;
+            /** Season Name */
+            season_name: string;
+            /** Season Year */
+            season_year: number;
+            /** Season Round */
+            season_round: number;
+            /** Division */
+            division: number;
+            /** Is Draft */
+            is_draft: boolean;
+        };
+        /** AdminPlayerRatingOut */
+        AdminPlayerRatingOut: {
             /** Id */
             id: number;
             /** Edition Year */
@@ -4809,8 +4713,8 @@ export interface components {
             category: string;
             /** Grade */
             grade: string;
-            /** Partner Competitor Id */
-            partner_competitor_id?: number | null;
+            /** Partner Player Id */
+            partner_player_id?: number | null;
             /** Partner Name */
             partner_name?: string | null;
             /**
@@ -4819,8 +4723,8 @@ export interface components {
              */
             notes: string;
         };
-        /** AdminCompetitorUpdateIn */
-        AdminCompetitorUpdateIn: {
+        /** AdminPlayerUpdateIn */
+        AdminPlayerUpdateIn: {
             /** First Name */
             first_name?: string | null;
             /** Last Name */
@@ -4841,265 +4745,10 @@ export interface components {
             clear_club_team_tier: boolean;
             /** Coach Notes */
             coach_notes?: string | null;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
-            /**
-             * Unlink Ladder Player
-             * @default false
-             */
-            unlink_ladder_player: boolean;
             /** Add Aliases */
             add_aliases?: string[];
             /** Remove Alias Ids */
             remove_alias_ids?: number[];
-        };
-        /** AdminLadderPlayerSummaryOut */
-        AdminLadderPlayerSummaryOut: {
-            /** Id */
-            id: number;
-            /** Slug */
-            slug: string;
-            /** First Name */
-            first_name: string;
-            /** Last Name */
-            last_name: string;
-            /** Display Name */
-            display_name: string;
-            /** Normalized Name */
-            normalized_name: string;
-            /** User Id */
-            user_id?: number | null;
-            /** Is Anonymized */
-            is_anonymized: boolean;
-            /**
-             * Merge History
-             * @default
-             */
-            merge_history: string;
-            /** Linked Competitor Id */
-            linked_competitor_id?: number | null;
-            /** Linked Competitor Name */
-            linked_competitor_name?: string | null;
-            /**
-             * Leagues Count
-             * @default 0
-             */
-            leagues_count: number;
-            /**
-             * Results Count
-             * @default 0
-             */
-            results_count: number;
-            /** Seasons Active */
-            seasons_active?: number[];
-        };
-        /** AdminLadderPlayersListOut */
-        AdminLadderPlayersListOut: {
-            /** Total */
-            total: number;
-            /** Offset */
-            offset: number;
-            /** Limit */
-            limit: number;
-            /** Has More */
-            has_more: boolean;
-            /** Items */
-            items: components["schemas"]["AdminLadderPlayerSummaryOut"][];
-        };
-        /** AdminLadderPlayerMergeOut */
-        AdminLadderPlayerMergeOut: {
-            /** Dry Run */
-            dry_run: boolean;
-            /** Can Merge */
-            can_merge: boolean;
-            /** Applied */
-            applied: boolean;
-            source?: components["schemas"]["AdminLadderPlayerMergeSnapshotOut"] | null;
-            target_before?: components["schemas"]["AdminLadderPlayerMergeSnapshotOut"] | null;
-            target_after?: components["schemas"]["AdminLadderPlayerMergeSnapshotOut"] | null;
-            /** Blockers */
-            blockers?: components["schemas"]["MergeConflictOut"][];
-            /** Warnings */
-            warnings?: string[];
-            stats: components["schemas"]["AdminLadderPlayerMergeStatsOut"];
-        };
-        /** AdminLadderPlayerMergeSnapshotOut */
-        AdminLadderPlayerMergeSnapshotOut: {
-            /** Id */
-            id: number;
-            /** Slug */
-            slug: string;
-            /** First Name */
-            first_name: string;
-            /** Last Name */
-            last_name: string;
-            /** Display Name */
-            display_name: string;
-            /** Is Anonymized */
-            is_anonymized: boolean;
-            /** User Id */
-            user_id?: number | null;
-            /**
-             * Merge History
-             * @default
-             */
-            merge_history: string;
-            /** Linked Competitor Id */
-            linked_competitor_id?: number | null;
-            /** Linked Competitor Name */
-            linked_competitor_name?: string | null;
-            /**
-             * Leagues Count
-             * @default 0
-             */
-            leagues_count: number;
-            /**
-             * Results Count
-             * @default 0
-             */
-            results_count: number;
-            /** Seasons Active */
-            seasons_active?: number[];
-        };
-        /** AdminLadderPlayerMergeStatsOut */
-        AdminLadderPlayerMergeStatsOut: {
-            /** Leagues Moved */
-            leagues_moved: number;
-            /** Leagues Deduplicated */
-            leagues_deduplicated: number;
-            /** Results As Player Repointed */
-            results_as_player_repointed: number;
-            /** Results As Opponent Repointed */
-            results_as_opponent_repointed: number;
-            /** Draft Removals Repointed */
-            draft_removals_repointed: number;
-            /** Competitor Relinked */
-            competitor_relinked: boolean;
-        };
-        /** AdminLadderPlayerMergeIn */
-        AdminLadderPlayerMergeIn: {
-            /** Source Player Id */
-            source_player_id: number;
-            /** Target Player Id */
-            target_player_id: number;
-            /**
-             * User Choice
-             * @default auto
-             * @enum {string}
-             */
-            user_choice: "auto" | "keep_target" | "take_source";
-            /**
-             * Competitor Choice
-             * @default auto
-             * @enum {string}
-             */
-            competitor_choice: "auto" | "keep_target" | "take_source";
-            /**
-             * Allow Same Season
-             * @default false
-             */
-            allow_same_season: boolean;
-            /** Canonical First Name */
-            canonical_first_name?: string | null;
-            /** Canonical Last Name */
-            canonical_last_name?: string | null;
-        };
-        /** AdminLadderPlayerMergeBatchOut */
-        AdminLadderPlayerMergeBatchOut: {
-            /** Dry Run */
-            dry_run: boolean;
-            /** Applied */
-            applied: boolean;
-            /** All Can Merge */
-            all_can_merge: boolean;
-            /** Total */
-            total: number;
-            /** Succeeded Count */
-            succeeded_count: number;
-            /** Blocked Count */
-            blocked_count: number;
-            /** Results */
-            results: components["schemas"]["AdminLadderPlayerMergeOut"][];
-        };
-        /** AdminLadderPlayerMergeBatchIn */
-        AdminLadderPlayerMergeBatchIn: {
-            /** Merges */
-            merges: components["schemas"]["AdminLadderPlayerMergeIn"][];
-        };
-        /** AdminLadderLeagueAppearanceOut */
-        AdminLadderLeagueAppearanceOut: {
-            /** League Id */
-            league_id: number;
-            /** Ladder Id */
-            ladder_id: number;
-            /** Season Id */
-            season_id: number;
-            /** Season Name */
-            season_name: string;
-            /** Season Year */
-            season_year: number;
-            /** Season Round */
-            season_round: number;
-            /** Division */
-            division: number;
-            /** Is Draft */
-            is_draft: boolean;
-        };
-        /** AdminLadderPlayerDetailOut */
-        AdminLadderPlayerDetailOut: {
-            /** Id */
-            id: number;
-            /** Slug */
-            slug: string;
-            /** First Name */
-            first_name: string;
-            /** Last Name */
-            last_name: string;
-            /** Display Name */
-            display_name: string;
-            /** Normalized Name */
-            normalized_name: string;
-            /** User Id */
-            user_id?: number | null;
-            /** Is Anonymized */
-            is_anonymized: boolean;
-            /**
-             * Merge History
-             * @default
-             */
-            merge_history: string;
-            /** Linked Competitor Id */
-            linked_competitor_id?: number | null;
-            /** Linked Competitor Name */
-            linked_competitor_name?: string | null;
-            /**
-             * Leagues Count
-             * @default 0
-             */
-            leagues_count: number;
-            /**
-             * Results Count
-             * @default 0
-             */
-            results_count: number;
-            /** Seasons Active */
-            seasons_active?: number[];
-            /** Linked Competitor Slug */
-            linked_competitor_slug?: string | null;
-            /**
-             * Draft Removals Count
-             * @default 0
-             */
-            draft_removals_count: number;
-            /** Leagues */
-            leagues?: components["schemas"]["AdminLadderLeagueAppearanceOut"][];
-        };
-        /** AdminLadderPlayerUpdateIn */
-        AdminLadderPlayerUpdateIn: {
-            /** First Name */
-            first_name?: string | null;
-            /** Last Name */
-            last_name?: string | null;
         };
         /** AdminUnresolvedIdentitiesListOut */
         AdminUnresolvedIdentitiesListOut: {
@@ -5130,8 +4779,8 @@ export interface components {
             edition_year?: number | null;
             /** Competition Slug */
             competition_slug?: string | null;
-            /** Resolved Competitor Id */
-            resolved_competitor_id?: number | null;
+            /** Resolved Player Id */
+            resolved_player_id?: number | null;
             /** Suggested Candidates */
             suggested_candidates?: {
                 [key: string]: unknown;
@@ -5300,51 +4949,6 @@ export interface components {
             notes?: string | null;
             rules_config?: components["schemas"]["EditionRulesConfigSchema"] | null;
         };
-        /** OrganiserCompetitorOut */
-        OrganiserCompetitorOut: {
-            /** Id */
-            id: number;
-            /**
-             * Slug
-             * @default
-             */
-            slug: string;
-            /** Display Name */
-            display_name: string;
-            /** First Name */
-            first_name: string;
-            /**
-             * Last Name
-             * @default
-             */
-            last_name: string;
-            /** Is Anonymized */
-            is_anonymized: boolean;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
-            /** Club Team Tier */
-            club_team_tier?: number | null;
-            /**
-             * Gender
-             * @default
-             */
-            gender: string;
-            /**
-             * Coach Notes
-             * @default
-             */
-            coach_notes: string;
-        };
-        /** OrganiserCompetitorTeamItemOut */
-        OrganiserCompetitorTeamItemOut: {
-            competitor: components["schemas"]["OrganiserCompetitorOut"];
-            /** Ladder Division */
-            ladder_division?: number | null;
-            /** Ladder Season Name */
-            ladder_season_name?: string | null;
-            /** Current Rating */
-            current_rating?: string | null;
-        };
         /** OrganiserDrawMetaOut */
         OrganiserDrawMetaOut: {
             /** Id */
@@ -5374,8 +4978,8 @@ export interface components {
         OrganiserEntrantMemberOut: {
             /** Slot */
             slot: number;
-            /** Competitor Id */
-            competitor_id?: number | null;
+            /** Player Id */
+            player_id?: number | null;
             /**
              * Raw Name
              * @default
@@ -5515,6 +5119,49 @@ export interface components {
              */
             awaiting_feeder: boolean;
         };
+        /** OrganiserPlayerOut */
+        OrganiserPlayerOut: {
+            /** Id */
+            id: number;
+            /**
+             * Slug
+             * @default
+             */
+            slug: string;
+            /** Display Name */
+            display_name: string;
+            /** First Name */
+            first_name: string;
+            /**
+             * Last Name
+             * @default
+             */
+            last_name: string;
+            /** Is Anonymized */
+            is_anonymized: boolean;
+            /** Club Team Tier */
+            club_team_tier?: number | null;
+            /**
+             * Gender
+             * @default
+             */
+            gender: string;
+            /**
+             * Coach Notes
+             * @default
+             */
+            coach_notes: string;
+        };
+        /** OrganiserPlayerTeamItemOut */
+        OrganiserPlayerTeamItemOut: {
+            player: components["schemas"]["OrganiserPlayerOut"];
+            /** Ladder Division */
+            ladder_division?: number | null;
+            /** Ladder Season Name */
+            ladder_season_name?: string | null;
+            /** Current Rating */
+            current_rating?: string | null;
+        };
         /** OrganiserRatingRowOut */
         OrganiserRatingRowOut: {
             /** Row Key */
@@ -5560,9 +5207,9 @@ export interface components {
             overridden_by?: string | null;
             /** Overridden At */
             overridden_at?: string | null;
-            competitor?: components["schemas"]["OrganiserCompetitorOut"] | null;
-            competitor_a?: components["schemas"]["OrganiserCompetitorOut"] | null;
-            competitor_b?: components["schemas"]["OrganiserCompetitorOut"] | null;
+            player?: components["schemas"]["OrganiserPlayerOut"] | null;
+            player_a?: components["schemas"]["OrganiserPlayerOut"] | null;
+            player_b?: components["schemas"]["OrganiserPlayerOut"] | null;
             /** Display Label */
             display_label: string;
             signals: components["schemas"]["RatingSignalsOut"];
@@ -5597,8 +5244,8 @@ export interface components {
             tbc_entrants: components["schemas"]["OrganiserEntrantQueueItemOut"][];
             /** Matches Queue */
             matches_queue: components["schemas"]["OrganiserMatchQueueItemOut"][];
-            /** Missing Team Competitors */
-            missing_team_competitors: components["schemas"]["OrganiserCompetitorTeamItemOut"][];
+            /** Missing Team Players */
+            missing_team_players: components["schemas"]["OrganiserPlayerTeamItemOut"][];
             /** Draws */
             draws: components["schemas"]["OrganiserDrawMetaOut"][];
         };
@@ -5665,12 +5312,12 @@ export interface components {
         OrganiserRatingUpsertIn: {
             /** Category */
             category: string;
-            /** Competitor Id */
-            competitor_id?: number | null;
-            /** Competitor A Id */
-            competitor_a_id?: number | null;
-            /** Competitor B Id */
-            competitor_b_id?: number | null;
+            /** Player Id */
+            player_id?: number | null;
+            /** Player A Id */
+            player_a_id?: number | null;
+            /** Player B Id */
+            player_b_id?: number | null;
             /** Grade */
             grade: string;
             /**
@@ -5724,10 +5371,8 @@ export interface components {
         OrganiserCsvCandidateOut: {
             /** Kind */
             kind: string;
-            /** Competitor Id */
-            competitor_id?: number | null;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
+            /** Player Id */
+            player_id?: number | null;
             /** Display Name */
             display_name: string;
             /** Score */
@@ -5759,10 +5404,8 @@ export interface components {
             status: string;
             /** Match Method */
             match_method?: string | null;
-            /** Competitor Id */
-            competitor_id?: number | null;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
+            /** Player Id */
+            player_id?: number | null;
             /** Matched Display Name */
             matched_display_name?: string | null;
             /** Candidates */
@@ -5990,8 +5633,8 @@ export interface components {
             entrants_created: number;
             /** Entrants Skipped Duplicate */
             entrants_skipped_duplicate: number;
-            /** Competitors Created */
-            competitors_created: number;
+            /** Players Created */
+            players_created: number;
             /** Ratings Created */
             ratings_created: number;
             /**
@@ -6022,10 +5665,8 @@ export interface components {
         };
         /** OrganiserCsvMemberCommitIn */
         OrganiserCsvMemberCommitIn: {
-            /** Competitor Id */
-            competitor_id?: number | null;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
+            /** Player Id */
+            player_id?: number | null;
             /**
              * Raw Name
              * @default
@@ -6072,8 +5713,8 @@ export interface components {
             entrant_id?: number | null;
             /** Draw Slug */
             draw_slug?: string | null;
-            /** Competitor Ids */
-            competitor_ids: number[];
+            /** Player Ids */
+            player_ids: number[];
             /** Display Label */
             display_label: string;
             /** Grade */
@@ -6096,15 +5737,10 @@ export interface components {
              */
             add_to_draw: boolean;
             /**
-             * Competitor Ids
+             * Player Ids
              * @default []
              */
-            competitor_ids: number[];
-            /**
-             * Ladder Player Ids
-             * @default []
-             */
-            ladder_player_ids: number[];
+            player_ids: number[];
             /**
              * New Players
              * @default []
@@ -6145,12 +5781,8 @@ export interface components {
         };
         /** OrganiserPeopleSearchOptionOut */
         OrganiserPeopleSearchOptionOut: {
-            /** Kind */
-            kind: string;
-            /** Competitor Id */
-            competitor_id?: number | null;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
+            /** Player Id */
+            player_id: number;
             /** Display Name */
             display_name: string;
             /** Club Team Tier */
@@ -6168,8 +5800,8 @@ export interface components {
             /** Options */
             options: components["schemas"]["OrganiserPeopleSearchOptionOut"][];
         };
-        /** OrganiserCompetitorCreateIn */
-        OrganiserCompetitorCreateIn: {
+        /** OrganiserPlayerCreateIn */
+        OrganiserPlayerCreateIn: {
             /** First Name */
             first_name: string;
             /**
@@ -6190,8 +5822,8 @@ export interface components {
              */
             coach_notes: string;
         };
-        /** OrganiserCompetitorUpdateIn */
-        OrganiserCompetitorUpdateIn: {
+        /** OrganiserPlayerUpdateIn */
+        OrganiserPlayerUpdateIn: {
             /** Club Team Tier */
             club_team_tier?: number | null;
             /**
@@ -6235,10 +5867,8 @@ export interface components {
         OrganiserEntrantMemberSlotIn: {
             /** Slot */
             slot: number;
-            /** Competitor Id */
-            competitor_id?: number | null;
-            /** Ladder Player Id */
-            ladder_player_id?: number | null;
+            /** Player Id */
+            player_id?: number | null;
             /**
              * Raw Name
              * @default
@@ -7154,6 +6784,28 @@ export interface operations {
             };
         };
     };
+    api_routers_players_player_competitions_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerCompetitionProfileOut"];
+                };
+            };
+        };
+    };
     api_routers_players_head_to_head: {
         parameters: {
             query?: never;
@@ -7448,73 +7100,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompetitionsListOut"];
-                };
-            };
-        };
-    };
-    competitions_api_search_competitors_endpoint: {
-        parameters: {
-            query?: {
-                q?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompetitorSearchOut"];
-                };
-            };
-        };
-    };
-    competitions_api_competitor_profile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                competitor_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompetitorProfileOut"];
-                };
-            };
-        };
-    };
-    competitions_api_competitor_by_ladder_player: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                player_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompetitorProfileOut"];
                 };
             };
         };
@@ -7853,8 +7438,8 @@ export interface operations {
                 is_doubles?: boolean;
                 side_a_grades?: string | null;
                 side_b_grades?: string | null;
-                side_a_competitors?: string | null;
-                side_b_competitors?: string | null;
+                side_a_players?: string | null;
+                side_b_players?: string | null;
             };
             header?: never;
             path: {
@@ -7899,12 +7484,13 @@ export interface operations {
             };
         };
     };
-    competitions_admin_api_admin_list_competitors: {
+    competitions_admin_api_admin_list_players: {
         parameters: {
             query?: {
                 q?: string;
                 include_anonymized?: boolean;
-                unlinked_only?: boolean;
+                has_competitions?: boolean | null;
+                has_ladder?: boolean | null;
                 competition_slug?: string | null;
                 year?: number | null;
                 limit?: number;
@@ -7922,12 +7508,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminCompetitorsListOut"];
+                    "application/json": components["schemas"]["AdminPlayersListOut"];
                 };
             };
         };
     };
-    competitions_admin_api_admin_merge_competitors: {
+    competitions_admin_api_admin_merge_players: {
         parameters: {
             query?: {
                 dry_run?: boolean;
@@ -7938,7 +7524,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AdminCompetitorMergeIn"];
+                "application/json": components["schemas"]["AdminPlayerMergeIn"];
             };
         };
         responses: {
@@ -7948,7 +7534,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminCompetitorMergeOut"];
+                    "application/json": components["schemas"]["AdminPlayerMergeOut"];
                 };
             };
             /** @description Conflict */
@@ -7957,12 +7543,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminCompetitorMergeOut"];
+                    "application/json": components["schemas"]["AdminPlayerMergeOut"];
                 };
             };
         };
     };
-    competitions_admin_api_admin_merge_competitors_batch: {
+    competitions_admin_api_admin_merge_players_batch: {
         parameters: {
             query?: {
                 dry_run?: boolean;
@@ -7973,7 +7559,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AdminCompetitorMergeBatchIn"];
+                "application/json": components["schemas"]["AdminPlayerMergeBatchIn"];
             };
         };
         responses: {
@@ -7983,7 +7569,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminCompetitorMergeBatchOut"];
+                    "application/json": components["schemas"]["AdminPlayerMergeBatchOut"];
                 };
             };
             /** @description Conflict */
@@ -7992,156 +7578,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminCompetitorMergeBatchOut"];
+                    "application/json": components["schemas"]["AdminPlayerMergeBatchOut"];
                 };
             };
         };
     };
-    competitions_admin_api_admin_competitor_detail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                competitor_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminCompetitorDetailOut"];
-                };
-            };
-        };
-    };
-    competitions_admin_api_admin_update_competitor: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                competitor_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdminCompetitorUpdateIn"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminCompetitorDetailOut"];
-                };
-            };
-        };
-    };
-    competitions_admin_api_admin_list_ladder_players: {
-        parameters: {
-            query?: {
-                q?: string;
-                unlinked_only?: boolean;
-                include_anonymized?: boolean;
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminLadderPlayersListOut"];
-                };
-            };
-        };
-    };
-    competitions_admin_api_admin_merge_ladder_players: {
-        parameters: {
-            query?: {
-                dry_run?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdminLadderPlayerMergeIn"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminLadderPlayerMergeOut"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminLadderPlayerMergeOut"];
-                };
-            };
-        };
-    };
-    competitions_admin_api_admin_merge_ladder_players_batch: {
-        parameters: {
-            query?: {
-                dry_run?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdminLadderPlayerMergeBatchIn"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminLadderPlayerMergeBatchOut"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminLadderPlayerMergeBatchOut"];
-                };
-            };
-        };
-    };
-    competitions_admin_api_admin_ladder_player_detail: {
+    competitions_admin_api_admin_player_detail: {
         parameters: {
             query?: never;
             header?: never;
@@ -8158,12 +7600,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminLadderPlayerDetailOut"];
+                    "application/json": components["schemas"]["AdminPlayerDetailOut"];
                 };
             };
         };
     };
-    competitions_admin_api_admin_update_ladder_player: {
+    competitions_admin_api_admin_update_player: {
         parameters: {
             query?: never;
             header?: never;
@@ -8174,7 +7616,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AdminLadderPlayerUpdateIn"];
+                "application/json": components["schemas"]["AdminPlayerUpdateIn"];
             };
         };
         responses: {
@@ -8184,7 +7626,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminLadderPlayerDetailOut"];
+                    "application/json": components["schemas"]["AdminPlayerDetailOut"];
                 };
             };
         };
@@ -8789,7 +8231,7 @@ export interface operations {
             };
         };
     };
-    competitions_organiser_api_create_organiser_competitor: {
+    competitions_organiser_api_create_organiser_player: {
         parameters: {
             query?: never;
             header?: never;
@@ -8798,7 +8240,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OrganiserCompetitorCreateIn"];
+                "application/json": components["schemas"]["OrganiserPlayerCreateIn"];
             };
         };
         responses: {
@@ -8808,23 +8250,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrganiserCompetitorOut"];
+                    "application/json": components["schemas"]["OrganiserPlayerOut"];
                 };
             };
         };
     };
-    competitions_organiser_api_update_organiser_competitor: {
+    competitions_organiser_api_update_organiser_player: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                competitor_id: number;
+                player_id: number;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OrganiserCompetitorUpdateIn"];
+                "application/json": components["schemas"]["OrganiserPlayerUpdateIn"];
             };
         };
         responses: {
@@ -8834,7 +8276,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrganiserCompetitorOut"];
+                    "application/json": components["schemas"]["OrganiserPlayerOut"];
                 };
             };
         };

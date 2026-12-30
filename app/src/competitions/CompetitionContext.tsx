@@ -29,8 +29,6 @@ interface CompetitionContextValue {
   isLoading: boolean;
   currentCompetitionSlug: string | null;
   currentCompetition: CompetitionOut | null;
-  myCompetitorId: number | null;
-  myCompetitorSlug: string | null;
   activeTheme: CompetitionTheme;
   switcherOpen: boolean;
   openSwitcher: () => void;
@@ -73,26 +71,6 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
   const competitions = data?.competitions ?? [];
   const activeEditions = data?.active_editions ?? [];
   const hasActiveEdition = Boolean(data?.has_active_edition && activeEditions.length > 0);
-
-  const { data: myCompetitorProfile } = useQuery({
-    queryKey: ["competitor-by-ladder-player", user?.player_id ?? 0, user?.id ?? "anon"],
-    enabled: Boolean(user?.player_id),
-    staleTime: 60_000,
-    retry: false,
-    queryFn: async () => {
-      if (!user?.player_id) return null;
-      const { data, response } = await apiClient.GET(
-        "/v1/competitions/by-ladder-player/{player_id}/",
-        {
-          params: { path: { player_id: user.player_id } },
-        }
-      );
-      if (response.status === 404 || !data) return null;
-      return data;
-    },
-  });
-  const myCompetitorId = myCompetitorProfile?.competitor?.id ?? null;
-  const myCompetitorSlug = myCompetitorProfile?.competitor?.slug || null;
 
   const urlCompetitionSlug = useMemo(() => {
     const match = /^\/competitions\/([^/?#]+)/.exec(pathname);
@@ -173,8 +151,6 @@ export function CompetitionProvider({ children }: { children: React.ReactNode })
         isLoading,
         currentCompetitionSlug,
         currentCompetition,
-        myCompetitorId,
-        myCompetitorSlug,
         activeTheme,
         switcherOpen,
         openSwitcher,

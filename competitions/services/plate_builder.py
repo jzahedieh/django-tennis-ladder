@@ -19,7 +19,7 @@ from competitions.services.entries import propagate_match_winner
 from competitions.services.handicap import (
     HandicapCalculationError,
     calculate_handicap,
-    calculate_handicap_for_competitors,
+    calculate_handicap_for_players,
 )
 from competitions.services.handicap_engine import normalize_historical_grade
 from competitions.services.notifications import notify_draws_published
@@ -54,16 +54,16 @@ def compute_match_handicap_snapshot(match_obj: TournamentMatch) -> dict | None:
         return None
 
     try:
-        comp_ids_a = [m.competitor_id for m in members_a if m.competitor_id is not None]
-        comp_ids_b = [m.competitor_id for m in members_b if m.competitor_id is not None]
+        player_ids_a = [m.player_id for m in members_a if m.player_id is not None]
+        player_ids_b = [m.player_id for m in members_b if m.player_id is not None]
         expected = 2 if (draw.is_doubles or draw.gender_category == "mixed") else 1
-        if len(comp_ids_a) == expected and len(comp_ids_b) == expected:
-            hc = calculate_handicap_for_competitors(
+        if len(player_ids_a) == expected and len(player_ids_b) == expected:
+            hc = calculate_handicap_for_players(
                 edition=edition,
                 category=draw.gender_category,
                 is_doubles=bool(draw.is_doubles),
-                side_a_competitor_ids=comp_ids_a,
-                side_b_competitor_ids=comp_ids_b,
+                side_a_player_ids=player_ids_a,
+                side_b_player_ids=player_ids_b,
             )
         else:
             eff_a = normalize_historical_grade(match_obj.entrant_a.effective_grade)
@@ -129,9 +129,9 @@ def preview_plate_candidates(main_draw: Draw) -> dict:
             "winner",
         )
         .prefetch_related(
-            "entrant_a__members__competitor",
-            "entrant_b__members__competitor",
-            "winner__members__competitor",
+            "entrant_a__members__player",
+            "entrant_b__members__player",
+            "winner__members__player",
         )
         .order_by("round__round_number", "position_in_round")
     )
@@ -478,7 +478,7 @@ def generate_plate_draw(
 
         main_entrants_by_id = {
             e.id: e
-            for e in main_draw.entrants.prefetch_related("members__competitor")
+            for e in main_draw.entrants.prefetch_related("members__player")
         }
 
         confirmed_ents: list[DrawEntrant] = []
@@ -498,7 +498,7 @@ def generate_plate_draw(
                 for m in src_ent.members.order_by("slot", "id"):
                     DrawEntrantMember.objects.create(
                         entrant=p_ent,
-                        competitor_id=m.competitor_id,
+                        player_id=m.player_id,
                         slot=m.slot,
                         raw_name=m.raw_name[:150],
                     )
@@ -774,10 +774,10 @@ def resolve_plate_feeders_for_match(main_match: TournamentMatch) -> list[int]:
             "feeder_eligible_entrant",
         )
         .prefetch_related(
-            "members__competitor",
-            "feeder_match__entrant_a__members__competitor",
-            "feeder_match__entrant_b__members__competitor",
-            "feeder_eligible_entrant__members__competitor",
+            "members__player",
+            "feeder_match__entrant_a__members__player",
+            "feeder_match__entrant_b__members__player",
+            "feeder_eligible_entrant__members__player",
         )
     )
     if not plate_entrants:
@@ -790,7 +790,7 @@ def resolve_plate_feeders_for_match(main_match: TournamentMatch) -> list[int]:
             TournamentMatch.objects.filter(draw=plate_ent.draw)
             .filter(Q(entrant_a=plate_ent) | Q(entrant_b=plate_ent))
             .select_related("draw__edition__handicap_ruleset", "round", "entrant_a", "entrant_b")
-            .prefetch_related("entrant_a__members__competitor", "entrant_b__members__competitor")
+            .prefetch_related("entrant_a__members__player", "entrant_b__members__player")
             .order_by("round__round_number", "position_in_round")
             .first()
         )
@@ -837,7 +837,7 @@ def resolve_plate_feeders_for_match(main_match: TournamentMatch) -> list[int]:
                 for m in loser.members.order_by("slot", "id"):
                     DrawEntrantMember.objects.create(
                         entrant=plate_ent,
-                        competitor_id=m.competitor_id,
+                        player_id=m.player_id,
                         slot=m.slot,
                         raw_name=m.raw_name[:150],
                     )

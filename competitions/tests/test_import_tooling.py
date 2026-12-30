@@ -14,7 +14,6 @@ from competitions.importers.scores import parse_tennis_score
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
@@ -26,7 +25,7 @@ from competitions.services.identities import (
     IdentitiesManifestIn,
     apply_identities_manifest,
 )
-from ladder.models import Player as LadderPlayer
+from ladder.models import Player
 
 
 class ImportToolingAndAdminApiTests(TestCase):
@@ -45,16 +44,16 @@ class ImportToolingAndAdminApiTests(TestCase):
             password="Password123!",
             is_staff=True,
         )
-        cls.lp_maddie = LadderPlayer.objects.create(
+        cls.lp_maddie = Player.objects.create(
             first_name="Madeleine", last_name="Maine", user=cls.regular_user
         )
-        cls.lp_paul = LadderPlayer.objects.create(
+        cls.lp_paul = Player.objects.create(
             first_name="Paul", last_name="Guenault"
         )
-        cls.lp_antonio = LadderPlayer.objects.create(
+        cls.lp_antonio = Player.objects.create(
             first_name="Antonio", last_name="Agresta"
         )
-        cls.lp_sarah = LadderPlayer.objects.create(
+        cls.lp_sarah = Player.objects.create(
             first_name="Sarah", last_name="Burke"
         )
 
@@ -104,7 +103,7 @@ class ImportToolingAndAdminApiTests(TestCase):
                 self.assertEqual(parsed.sets, expected_sets)
 
     def test_pipeline_auto_hydrates_effective_grades_and_notes(self):
-        comp_non_ladder = Competitor.objects.create(first_name="Dee", last_name="Ryder")
+        comp_non_ladder = Player.objects.create(first_name="Dee", last_name="Ryder")
         payload = {
             "competition": {
                 "slug": "brookside-handicap",
@@ -229,16 +228,16 @@ class ImportToolingAndAdminApiTests(TestCase):
         canonical = CanonicalJSONProvider().load(draw_payload)
         run_import(canonical, provider_name="json", source_ref="test")
         self.assertEqual(
-            DrawEntrantMember.objects.filter(competitor__isnull=True).count(), 2
+            DrawEntrantMember.objects.filter(player__isnull=True).count(), 2
         )
 
         # Step B: apply_identities_manifest dry_run leaves members unlinked
         manifest = IdentitiesManifestIn.model_validate(
             {
-                "link_to_ladder": [
-                    {"ladder_name": "Madeleine Maine", "aliases": ["Maddie Maine"]}
+                "add_aliases": [
+                    {"player_name": "Madeleine Maine", "aliases": ["Maddie Maine"]}
                 ],
-                "create_competitors": [
+                "create_players": [
                     {"first_name": "Ursule", "last_name": "Taujanskaite"}
                 ],
             }
@@ -246,17 +245,16 @@ class ImportToolingAndAdminApiTests(TestCase):
         dry_res = apply_identities_manifest(manifest, dry_run=True)
         self.assertTrue(dry_res["dry_run"])
         self.assertEqual(
-            DrawEntrantMember.objects.filter(competitor__isnull=True).count(), 2
+            DrawEntrantMember.objects.filter(player__isnull=True).count(), 2
         )
 
         # Step C: live apply backfills existing DrawEntrantMember rows!
         live_res = apply_identities_manifest(manifest, dry_run=False)
         self.assertEqual(live_res["stats"]["members_backfilled"], 2)
         self.assertEqual(
-            DrawEntrantMember.objects.filter(competitor__isnull=True).count(), 0
+            DrawEntrantMember.objects.filter(player__isnull=True).count(), 0
         )
-        maddie_comp = Competitor.objects.get(ladder_player=self.lp_maddie)
-        self.assertIsNotNone(maddie_comp)
+        self.assertIsNotNone(Player.objects.get(pk=self.lp_maddie.pk))
 
         # Step D: bundle import with --dir, --dry-run, --unresolved-out
         with tempfile.TemporaryDirectory() as tmp:
@@ -352,13 +350,14 @@ class ImportToolingAndAdminApiTests(TestCase):
 
         # 4. POST /admin/identities/ (dry-run then live)
         manifest_body = {
-            "link_to_ladder": [
-                {"ladder_name": "Madeleine Maine", "aliases": ["Maddie Maine"]}
+            "add_aliases": [
+                {"player_name": "Madeleine Maine", "aliases": ["Maddie Maine"]}
             ],
-            "create_competitors": [
+            "create_players": [
                 {"first_name": "Dee", "last_name": "Ryder"}
             ],
         }
+        initial_player_count = Player.objects.count()
         id_dry = self.client.post(
             "/v1/competitions/admin/identities/?dry_run=true",
             data=json.dumps(manifest_body),
@@ -367,7 +366,7 @@ class ImportToolingAndAdminApiTests(TestCase):
         )
         self.assertEqual(id_dry.status_code, 200)
         self.assertTrue(id_dry.json()["dry_run"])
-        self.assertEqual(Competitor.objects.count(), 0)
+        self.assertEqual(Player.objects.count(), initial_player_count)
 
         id_live = self.client.post(
             "/v1/competitions/admin/identities/?dry_run=false",
@@ -376,7 +375,7 @@ class ImportToolingAndAdminApiTests(TestCase):
             HTTP_X_API_KEY="secret-test-key-123",
         )
         self.assertEqual(id_live.status_code, 200)
-        self.assertEqual(Competitor.objects.count(), 2)
+        self.assertEqual(Player.objects.count(), initial_player_count + 1)
 
         # 5. POST /admin/import/ (draft) then PATCH /admin/editions/ to publish
         edition_body = {
@@ -524,8 +523,8 @@ class ImportToolingAndAdminApiTests(TestCase):
         self.assertTrue(rs_2004.mixed_uses_women_table)
 
     def test_run_import_refreshes_stale_ruleset_and_hydrates_a_star(self):
-        Competitor.objects.create(first_name="Player", last_name="Alpha", gender="men")
-        Competitor.objects.create(first_name="Player", last_name="Beta", gender="men")
+        Player.objects.create(first_name="Player", last_name="Alpha", gender="men")
+        Player.objects.create(first_name="Player", last_name="Beta", gender="men")
         rs = HandicapRuleSet.objects.get(year=2026)
         stale_t1 = {k: v for k, v in rs.men_mixed_table_json.items() if not k.startswith("A*:")}
         stale_t2 = {k: v for k, v in rs.women_table_json.items() if not k.startswith("A*:")}

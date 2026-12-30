@@ -10,7 +10,6 @@ from openpyxl.utils import get_column_letter
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     EditionRating,
@@ -18,7 +17,8 @@ from competitions.models import (
     TournamentMatch,
     draw_sort_key,
 )
-from competitions.privacy import format_competitor_name, format_entrant_label
+from competitions.privacy import format_entrant_label, format_player_name
+from ladder.models import Player
 from competitions.services.brookside_2026_tables import (
     GRADE_RANK,
     GRADE_SCALE,
@@ -35,7 +35,7 @@ from competitions.services.handicap import (
     calculate_handicap,
 )
 from competitions.services.handicap_engine import (
-    _resolve_genders_for_competitors,
+    _resolve_genders_for_players,
     normalize_historical_grade,
 )
 from competitions.services.rules import (
@@ -485,7 +485,7 @@ def _resolve_entrant_grades_for_hc(
 ) -> list[str]:
     cat = (draw.gender_category or "").strip().lower()
     members = sorted(entrant.members.all(), key=lambda m: (m.slot, m.id or 0))
-    comp_ids = [m.competitor_id for m in members if m.competitor_id is not None]
+    comp_ids = [m.player_id for m in members if m.player_id is not None]
 
     if cat == "mixed":
         if len(comp_ids) == 2:
@@ -1823,15 +1823,15 @@ def _build_ratings_sheet(
         show_back_link=True,
     )
 
-    competitors_by_id: dict[int, Competitor] = {}
+    players_by_id: dict[int, Player] = {}
     for r in ratings:
-        if r.competitor is not None:
-            competitors_by_id[r.competitor_id] = r.competitor
-        if r.competitor_a is not None:
-            competitors_by_id[r.competitor_a_id] = r.competitor_a
-        if r.competitor_b is not None:
-            competitors_by_id[r.competitor_b_id] = r.competitor_b
-    genders = _resolve_genders_for_competitors(competitors_by_id, ratings, draws)
+        if r.player is not None:
+            players_by_id[r.player_id] = r.player
+        if r.player_a is not None:
+            players_by_id[r.player_a_id] = r.player_a
+        if r.player_b is not None:
+            players_by_id[r.player_b_id] = r.player_b
+    genders = _resolve_genders_for_players(players_by_id, ratings, draws)
 
     single_grade_map: dict[tuple[str, int], str] = {}
     men_rows: list[tuple[str, str, str, str]] = []
@@ -1842,35 +1842,35 @@ def _build_ratings_sheet(
         note_txt = " | ".join(
             p for p in [(r.override_reason or "").strip(), (r.notes or "").strip()] if p
         )
-        if r.category == EditionRating.Category.MEN and r.competitor is not None:
-            name = format_competitor_name(r.competitor, authenticated=True)
+        if r.category == EditionRating.Category.MEN and r.player is not None:
+            name = format_player_name(r.player, authenticated=True)
             g = (r.grade or TBC_GRADE).upper()
-            single_grade_map[("men", r.competitor_id)] = g
-            men_rows.append((name, g, _team_tier_label(r.competitor.club_team_tier), note_txt))
-        elif r.category == EditionRating.Category.WOMEN and r.competitor is not None:
-            name = format_competitor_name(r.competitor, authenticated=True)
+            single_grade_map[("men", r.player_id)] = g
+            men_rows.append((name, g, _team_tier_label(r.player.club_team_tier), note_txt))
+        elif r.category == EditionRating.Category.WOMEN and r.player is not None:
+            name = format_player_name(r.player, authenticated=True)
             g = (r.grade or TBC_GRADE).upper()
-            single_grade_map[("women", r.competitor_id)] = g
-            women_rows.append((name, g, _team_tier_label(r.competitor.club_team_tier), note_txt))
+            single_grade_map[("women", r.player_id)] = g
+            women_rows.append((name, g, _team_tier_label(r.player.club_team_tier), note_txt))
         elif r.category == EditionRating.Category.MIXED:
             mixed_raw.append(r)
 
     mixed_rows: list[tuple[str, str, str, str, str]] = []
     for r in mixed_raw:
-        ca, cb = r.competitor_a, r.competitor_b
-        if ca is None or cb is None:
+        pa, pb = r.player_a, r.player_b
+        if pa is None or pb is None:
             continue
-        ga_gen = genders.get(ca.id, "")
-        gb_gen = genders.get(cb.id, "")
+        ga_gen = genders.get(pa.id, "")
+        gb_gen = genders.get(pb.id, "")
         if ga_gen == "women" and gb_gen == "men":
-            man_c, woman_c = cb, ca
+            man_c, woman_c = pb, pa
         elif ga_gen == "men" and gb_gen == "women":
-            man_c, woman_c = ca, cb
+            man_c, woman_c = pa, pb
         else:
-            man_c, woman_c = ca, cb
+            man_c, woman_c = pa, pb
         label = (
-            f"{format_competitor_name(man_c, authenticated=True)} & "
-            f"{format_competitor_name(woman_c, authenticated=True)}"
+            f"{format_player_name(man_c, authenticated=True)} & "
+            f"{format_player_name(woman_c, authenticated=True)}"
         )
         man_g = single_grade_map.get(("men", man_c.id), "—")
         woman_g = single_grade_map.get(("women", woman_c.id), "—")
@@ -2658,8 +2658,8 @@ def build_edition_excel_workbook(edition: CompetitionEdition) -> Workbook:
             "parent_draw", "champion_entrant", "runner_up_entrant"
         ).prefetch_related(
             "rounds",
-            "champion_entrant__members__competitor",
-            "runner_up_entrant__members__competitor",
+            "champion_entrant__members__player",
+            "runner_up_entrant__members__player",
         ),
         key=draw_sort_key,
     )
@@ -2671,10 +2671,10 @@ def build_edition_excel_workbook(edition: CompetitionEdition) -> Workbook:
             DrawEntrant.objects.filter(draw_id__in=draw_ids)
             .select_related("feeder_match__round", "feeder_eligible_entrant")
             .prefetch_related(
-                "members__competitor",
-                "feeder_match__entrant_a__members__competitor",
-                "feeder_match__entrant_b__members__competitor",
-                "feeder_eligible_entrant__members__competitor",
+                "members__player",
+                "feeder_match__entrant_a__members__player",
+                "feeder_match__entrant_b__members__player",
+                "feeder_eligible_entrant__members__player",
             )
             .order_by("draw_id", "seed", "id")
         )
@@ -2710,15 +2710,15 @@ def build_edition_excel_workbook(edition: CompetitionEdition) -> Workbook:
         rounds_by_draw[d.id] = {r.round_number: r for r in d.rounds.all()}
 
     ratings = list(
-        edition.ratings.select_related("competitor", "competitor_a", "competitor_b")
+        edition.ratings.select_related("player", "player_a", "player_b")
     )
     single_ratings: dict[tuple[str, int], str] = {}
     mixed_ratings: dict[tuple[int, int], str] = {}
     for r in ratings:
-        if r.category in {EditionRating.Category.MEN, EditionRating.Category.WOMEN} and r.competitor_id:
-            single_ratings[(r.category, r.competitor_id)] = r.grade
-        elif r.category == EditionRating.Category.MIXED and r.competitor_a_id and r.competitor_b_id:
-            key = (min(r.competitor_a_id, r.competitor_b_id), max(r.competitor_a_id, r.competitor_b_id))
+        if r.category in {EditionRating.Category.MEN, EditionRating.Category.WOMEN} and r.player_id:
+            single_ratings[(r.category, r.player_id)] = r.grade
+        elif r.category == EditionRating.Category.MIXED and r.player_a_id and r.player_b_id:
+            key = (min(r.player_a_id, r.player_b_id), max(r.player_a_id, r.player_b_id))
             mixed_ratings[key] = r.grade
 
     handicaps_by_match_id: dict[int, dict | None] = {}

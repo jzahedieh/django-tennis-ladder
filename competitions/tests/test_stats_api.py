@@ -7,13 +7,13 @@ from api.auth import create_access_token
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     Draw,
     DrawEntrant,
     DrawEntrantMember,
     Round,
     TournamentMatch,
 )
+from ladder.models import Player
 
 
 class CompetitionStatsApiTests(TestCase):
@@ -31,12 +31,12 @@ class CompetitionStatsApiTests(TestCase):
             is_staff=True,
         )
 
-        # Competitors
-        cls.alice = Competitor.objects.create(first_name="Alice", last_name="Ace")
-        cls.bob = Competitor.objects.create(first_name="Bob", last_name="Baseline")
-        cls.clara = Competitor.objects.create(first_name="Clara", last_name="Cross")
-        cls.dan = Competitor.objects.create(first_name="Dan", last_name="Drop")
-        cls.eva = Competitor.objects.create(first_name="Eva", last_name="Edge")
+        # Players
+        cls.alice = Player.objects.create(first_name="Alice", last_name="Ace")
+        cls.bob = Player.objects.create(first_name="Bob", last_name="Baseline")
+        cls.clara = Player.objects.create(first_name="Clara", last_name="Cross")
+        cls.dan = Player.objects.create(first_name="Dan", last_name="Drop")
+        cls.eva = Player.objects.create(first_name="Eva", last_name="Edge")
 
         # 1. Brookside-style Handicap Competition (multiple editions, main+plate, grades, Roh-only draw)
         cls.brookside = Competition.objects.create(
@@ -372,7 +372,7 @@ class CompetitionStatsApiTests(TestCase):
         )
         DrawEntrantMember.objects.create(
             entrant=ent,
-            competitor=comp,
+            player=comp,
             slot=1,
             raw_name=f"{comp.first_name} {comp.last_name}",
         )
@@ -389,13 +389,13 @@ class CompetitionStatsApiTests(TestCase):
         )
         DrawEntrantMember.objects.create(
             entrant=ent,
-            competitor=comp_a,
+            player=comp_a,
             slot=1,
             raw_name=f"{comp_a.first_name} {comp_a.last_name}",
         )
         DrawEntrantMember.objects.create(
             entrant=ent,
-            competitor=comp_b,
+            player=comp_b,
             slot=2,
             raw_name=f"{comp_b.first_name} {comp_b.last_name}",
         )
@@ -464,14 +464,14 @@ class CompetitionStatsApiTests(TestCase):
         # Alice: 2024 XD (1), 2026 WS (1), 2026 XD (1) => 3 main titles
         # Dan: 2024 MSP (1) => 1 plate title
         most_titles = data["leaderboards"]["most_titles"]
-        self.assertEqual(most_titles[0]["competitor_name"], "Bob Baseline")
+        self.assertEqual(most_titles[0]["player_name"], "Bob Baseline")
         self.assertEqual(most_titles[0]["titles"], 4)
         self.assertEqual(most_titles[0]["main_titles"], 4)
         self.assertEqual(most_titles[0]["plate_titles"], 0)
         self.assertEqual(most_titles[0]["finals"], 5)
-        self.assertEqual(most_titles[1]["competitor_name"], "Alice Ace")
+        self.assertEqual(most_titles[1]["player_name"], "Alice Ace")
         self.assertEqual(most_titles[1]["titles"], 3)
-        self.assertEqual(most_titles[2]["competitor_name"], "Dan Drop")
+        self.assertEqual(most_titles[2]["player_name"], "Dan Drop")
         self.assertEqual(most_titles[2]["plate_titles"], 1)
 
         # Top partnerships: Alice & Bob won 2 matches & 2 titles over Clara & Dan

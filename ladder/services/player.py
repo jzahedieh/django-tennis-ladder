@@ -1,5 +1,6 @@
 from collections import defaultdict
 from django.db.models import Case, Count, F, IntegerField, Max, Min, Q, Value, When
+from django.db.models.functions import Coalesce, ExtractYear, Greatest
 
 from ladder.models import Player, Result
 from ladder.services.centile import PODIUM_MEDALS, CentileService
@@ -656,8 +657,10 @@ class PlayerStatsService:
     @classmethod
     def search_players(cls, query: str, authenticated: bool = False, limit: int = 25) -> list:
         """
-        Searches players by name with relevance ranking (prefix matches first,
-        then recently active players) and surname enumeration protection for anonymous users.
+        Searches ALL non-anonymized players across the entire platform (ladder and
+        competitions) with relevance ranking (prefix matches first, then most recent
+        activity across ladder or public competitions) and strict surname-enumeration
+        protection for anonymous users.
         """
         terms = (query or "").split()
         if not terms:
@@ -667,28 +670,38 @@ class PlayerStatsService:
 
         if authenticated:
             for term in terms:
-                qs = qs.filter(Q(first_name__icontains=term) | Q(last_name__icontains=term))
+                qs = qs.filter(
+                    Q(first_name__icontains=term)
+                    | Q(last_name__icontains=term)
+                    | Q(aliases__raw_name__icontains=term)
+                )
+            qs = qs.distinct()
         else:
             if len(terms) == 1:
                 qs = qs.filter(first_name__icontains=terms[0])
             else:
                 first = terms[0]
                 last_token = terms[-1].rstrip(".")
-                if len(last_token) == 1:
+                if len(last_token) == 1 and last_token.isalpha():
                     qs = qs.filter(
                         first_name__icontains=first,
                         last_name__istartswith=last_token,
                     )
                 else:
-                    qs = qs.filter(first_name__icontains=first)
+                    # Reject multi-char surname probing for unauthenticated callers
+                    return []
 
         first_term = terms[0]
         published_filter = Q(league__ladder__season__is_draft=False)
+        public_comp_filter = Q(entrant_memberships__entrant__draw__edition__is_public=True)
 
         qs = qs.annotate(
             match_priority=Case(
                 When(first_name__istartswith=first_term, then=Value(0)),
-                When(last_name__istartswith=first_term, then=Value(1)),
+                When(
+                    last_name__istartswith=first_term,
+                    then=Value(1 if authenticated else 3),
+                ),
                 When(first_name__icontains=first_term, then=Value(2)),
                 default=Value(3),
                 output_field=IntegerField(),
@@ -696,8 +709,25 @@ class PlayerStatsService:
             seasons_played=Count("league", filter=published_filter, distinct=True),
             first_season_date=Min("league__ladder__season__start_date", filter=published_filter),
             last_season_date=Max("league__ladder__season__start_date", filter=published_filter),
+            last_ladder_year=Max(
+                ExtractYear("league__ladder__season__start_date"),
+                filter=published_filter,
+                output_field=IntegerField(),
+            ),
+            last_comp_year=Max(
+                "entrant_memberships__entrant__draw__edition__year",
+                filter=public_comp_filter,
+                output_field=IntegerField(),
+            ),
+        ).annotate(
+            last_active_year=Greatest(
+                Coalesce("last_ladder_year", Value(0), output_field=IntegerField()),
+                Coalesce("last_comp_year", Value(0), output_field=IntegerField()),
+                output_field=IntegerField(),
+            )
         ).order_by(
             "match_priority",
+            "-last_active_year",
             F("last_season_date").desc(nulls_last=True),
             "-seasons_played",
             "first_name",
@@ -712,23 +742,63 @@ class PlayerStatsService:
     @classmethod
     def autocomplete_players(cls, query: str, authenticated: bool = False, limit: int = 10) -> list:
         """
-        Returns autocomplete option dicts [{'id': id, 'label': masked_name, 'subtext': ...}] for navbar search.
+        Returns autocomplete option dicts [{'id': id, 'slug': slug, 'label': masked_name, 'subtext': ...}]
+        covering both Singles Ladder rounds and public competition draws across the platform.
         """
+        from competitions.models import DrawEntrantMember, EditionRating
+
         players = cls.search_players(query=query, authenticated=authenticated, limit=limit)
+        player_ids = [p.id for p in players]
+
+        comp_draws_by_player: dict[int, set[int]] = defaultdict(set)
+        comp_years_by_player: dict[int, set[int]] = defaultdict(set)
+        if player_ids:
+            for pid, draw_id, year in DrawEntrantMember.objects.filter(
+                player_id__in=player_ids,
+                entrant__draw__edition__is_public=True,
+            ).values_list("player_id", "entrant__draw_id", "entrant__draw__edition__year"):
+                comp_draws_by_player[pid].add(draw_id)
+                if year is not None:
+                    comp_years_by_player[pid].add(int(year))
+
+            for pid, pa_id, pb_id, year in EditionRating.objects.filter(
+                Q(player_id__in=player_ids)
+                | Q(player_a_id__in=player_ids)
+                | Q(player_b_id__in=player_ids),
+                edition__is_public=True,
+            ).values_list("player_id", "player_a_id", "player_b_id", "edition__year"):
+                if year is None:
+                    continue
+                yr = int(year)
+                for candidate in (pid, pa_id, pb_id):
+                    if candidate is not None and candidate in player_ids:
+                        comp_years_by_player[candidate].add(yr)
+
         options = []
         for p in players:
             parts = []
             rounds = getattr(p, "seasons_played", 0) or 0
+            draws = len(comp_draws_by_player.get(p.id, set()))
             first_date = getattr(p, "first_season_date", None)
             last_date = getattr(p, "last_season_date", None)
 
             if rounds:
                 parts.append(f"{rounds} round{'s' if rounds != 1 else ''}")
-            if first_date and last_date:
-                if first_date.year == last_date.year:
-                    parts.append(f"active {last_date.year}")
+            if draws:
+                parts.append(f"{draws} draw{'s' if draws != 1 else ''}")
+
+            years = set(comp_years_by_player.get(p.id, set()))
+            if first_date:
+                years.add(int(first_date.year))
+            if last_date:
+                years.add(int(last_date.year))
+            if years:
+                min_yr = min(years)
+                max_yr = max(years)
+                if min_yr == max_yr:
+                    parts.append(f"active {max_yr}")
                 else:
-                    parts.append(f"active {first_date.year}–{last_date.year}")
+                    parts.append(f"active {min_yr}–{max_yr}")
 
             options.append({
                 "id": p.id,

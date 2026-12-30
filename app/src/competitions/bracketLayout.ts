@@ -612,14 +612,14 @@ export function computeZoomAroundCenterTransform(
 export function findUserDeepestMatch(
   nodes: readonly BracketNode[],
   entrantsById: ReadonlyMap<number, DrawEntrantOut>,
-  ladderPlayerId: number | null | undefined
+  playerId: number | null | undefined
 ): BracketNode | null {
-  if (!ladderPlayerId) return null;
+  if (!playerId) return null;
   const entrantHasPlayer = (entrantId: number | null | undefined): boolean => {
     if (!entrantId) return false;
     const ent = entrantsById.get(entrantId);
     if (!ent) return false;
-    return ent.members.some((mem) => mem.ladder_player_id === ladderPlayerId);
+    return ent.members.some((mem) => mem.player_id === playerId);
   };
 
   const sorted = [...nodes].sort(

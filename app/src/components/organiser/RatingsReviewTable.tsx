@@ -15,8 +15,8 @@ import {
 
 import { apiClient, extractApiError } from "../../api/client";
 import type {
-  OrganiserCompetitorOut,
-  OrganiserCompetitorTeamItemOut,
+  OrganiserPlayerOut,
+  OrganiserPlayerTeamItemOut,
   OrganiserEntrantQueueItemOut,
   OrganiserPeopleSearchOptionOut,
   OrganiserRatingRowOut,
@@ -137,7 +137,7 @@ function recStyle(conf: string, isTbc: boolean) {
 export function RatingsReviewTable({
   year,
   rows,
-  missingTeamCompetitors,
+  missingTeamPlayers,
   tbcEntrants,
   gradeScale,
   initialCategory,
@@ -147,7 +147,7 @@ export function RatingsReviewTable({
 }: {
   year: number;
   rows: OrganiserRatingRowOut[];
-  missingTeamCompetitors: OrganiserCompetitorTeamItemOut[];
+  missingTeamPlayers: OrganiserPlayerTeamItemOut[];
   tbcEntrants: OrganiserEntrantQueueItemOut[];
   gradeScale?: string[];
   initialCategory?: SheetCategory;
@@ -237,9 +237,9 @@ export function RatingsReviewTable({
   const indivByCompId = useMemo(() => {
     const map = new Map<number, { grade: string; suggested: string }>();
     for (const r of rows) {
-      if ((r.category === "men" || r.category === "women") && r.competitor?.id) {
+      if ((r.category === "men" || r.category === "women") && r.player?.id) {
         const g = optGrades[r.row_key] ?? r.final_grade;
-        map.set(r.competitor.id, {
+        map.set(r.player.id, {
           grade: g !== "TBC" ? g : r.suggested_grade || "TBC",
           suggested: r.suggested_grade,
         });
@@ -267,9 +267,9 @@ export function RatingsReviewTable({
     const list = sheetRows.filter((r) => {
       const curFinal = optGrades[r.row_key] ?? r.final_grade;
       const curTeam =
-        r.competitor && r.competitor.id in optTeams
-          ? optTeams[r.competitor.id]
-          : r.competitor?.club_team_tier ?? null;
+        r.player && r.player.id in optTeams
+          ? optTeams[r.player.id]
+          : r.player?.club_team_tier ?? null;
 
       if (filterTbc && curFinal !== "TBC") return false;
       if (filterLowNew && r.confidence !== "low" && !r.is_new_player) return false;
@@ -297,13 +297,13 @@ export function RatingsReviewTable({
       }
       if (sortCol === "team") {
         const at =
-          a.competitor && a.competitor.id in optTeams
-            ? optTeams[a.competitor.id]
-            : a.competitor?.club_team_tier ?? null;
+          a.player && a.player.id in optTeams
+            ? optTeams[a.player.id]
+            : a.player?.club_team_tier ?? null;
         const bt =
-          b.competitor && b.competitor.id in optTeams
-            ? optTeams[b.competitor.id]
-            : b.competitor?.club_team_tier ?? null;
+          b.player && b.player.id in optTeams
+            ? optTeams[b.player.id]
+            : b.player?.club_team_tier ?? null;
         const av = at === null ? 99 : at === 0 ? 50 : at;
         const bv = bt === null ? 99 : bt === 0 ? 50 : bt;
         if (av !== bv) return dir * (av - bv);
@@ -346,14 +346,14 @@ export function RatingsReviewTable({
 
   const unresolvedGenderItems = useMemo(
     () =>
-      missingTeamCompetitors.filter((item) => {
+      missingTeamPlayers.filter((item) => {
         const g =
-          item.competitor.id in optGenders
-            ? optGenders[item.competitor.id]
-            : item.competitor.gender;
+          item.player.id in optGenders
+            ? optGenders[item.player.id]
+            : item.player.gender;
         return !g;
       }),
-    [missingTeamCompetitors, optGenders]
+    [missingTeamPlayers, optGenders]
   );
 
   const placeholderEntrants = useMemo(
@@ -386,12 +386,12 @@ export function RatingsReviewTable({
           params: { path: { year } },
           body: {
             category: row.category,
-            competitor_id:
-              row.category === "mixed" ? null : row.competitor?.id ?? null,
-            competitor_a_id:
-              row.category === "mixed" ? row.competitor_a?.id ?? null : null,
-            competitor_b_id:
-              row.category === "mixed" ? row.competitor_b?.id ?? null : null,
+            player_id:
+              row.category === "mixed" ? null : row.player?.id ?? null,
+            player_a_id:
+              row.category === "mixed" ? row.player_a?.id ?? null : null,
+            player_b_id:
+              row.category === "mixed" ? row.player_b?.id ?? null : null,
             grade,
             suggested_grade: row.suggested_grade,
             override_reason: overrideReason,
@@ -448,14 +448,14 @@ export function RatingsReviewTable({
     },
   });
 
-  const updateCompetitorMetaMutation = useMutation({
+  const updatePlayerMetaMutation = useMutation({
     mutationFn: async ({
-      competitorId,
+      playerId,
       teamTier,
       clearTeam,
       gender,
     }: {
-      competitorId: number;
+      playerId: number;
       teamTier?: number | null;
       clearTeam?: boolean;
       gender?: string;
@@ -471,9 +471,9 @@ export function RatingsReviewTable({
         body.gender = gender;
       }
       const { data, error } = await apiClient.PATCH(
-        "/v1/competitions/organiser/competitors/{competitor_id}/",
+        "/v1/competitions/organiser/players/{player_id}/",
         {
-          params: { path: { competitor_id: competitorId } },
+          params: { path: { player_id: playerId } },
           body: body as never,
         }
       );
@@ -515,8 +515,7 @@ export function RatingsReviewTable({
       entrant: OrganiserEntrantQueueItemOut;
       slot: number;
       choice: {
-        competitor_id?: number | null;
-        ladder_player_id?: number | null;
+        player_id?: number | null;
         raw_name?: string;
       };
     }) => {
@@ -525,15 +524,12 @@ export function RatingsReviewTable({
         .filter((m) => m.slot !== slot)
         .map((m) => ({
           slot: m.slot,
-          competitor_id: m.competitor_id,
+          player_id: m.player_id,
           raw_name: m.raw_name,
         }));
       merged.push({
         slot,
-        competitor_id: choice.competitor_id ?? null,
-        ...(choice.ladder_player_id
-          ? { ladder_player_id: choice.ladder_player_id }
-          : {}),
+        player_id: choice.player_id ?? null,
         raw_name: choice.raw_name ?? "",
       });
       const { data, error } = await apiClient.PATCH(
@@ -584,8 +580,8 @@ export function RatingsReviewTable({
     const clearTeam = rawVal === "";
     const parsed = clearTeam ? null : Number(rawVal);
     setOptTeams((prev) => ({ ...prev, [compId]: parsed }));
-    updateCompetitorMetaMutation.mutate({
-      competitorId: compId,
+    updatePlayerMetaMutation.mutate({
+      playerId: compId,
       teamTier: parsed ?? undefined,
       clearTeam,
     });
@@ -593,10 +589,10 @@ export function RatingsReviewTable({
 
   const handleSetGender = (compId: number, g: string) => {
     setOptGenders((prev) => ({ ...prev, [compId]: g }));
-    updateCompetitorMetaMutation.mutate({ competitorId: compId, gender: g });
+    updatePlayerMetaMutation.mutate({ playerId: compId, gender: g });
   };
 
-  const renderMixedPartnerLabel = (partner: OrganiserCompetitorOut | null | undefined) => {
+  const renderMixedPartnerLabel = (partner: OrganiserPlayerOut | null | undefined) => {
     if (!partner) return "—";
     const info = indivByCompId.get(partner.id);
     const gStr = partner.id in optGenders ? optGenders[partner.id] : partner.gender;
@@ -605,12 +601,12 @@ export function RatingsReviewTable({
   };
 
   const resolveMixedPair = (row: OrganiserRatingRowOut) => {
-    const ca = row.competitor_a;
-    const cb = row.competitor_b;
+    const ca = row.player_a;
+    const cb = row.player_b;
     const ga = ca ? (ca.id in optGenders ? optGenders[ca.id] : ca.gender) : "";
     const gb = cb ? (cb.id in optGenders ? optGenders[cb.id] : cb.gender) : "";
-    let man: OrganiserCompetitorOut | null = null;
-    let woman: OrganiserCompetitorOut | null = null;
+    let man: OrganiserPlayerOut | null = null;
+    let woman: OrganiserPlayerOut | null = null;
     if (ga === "men" && gb === "women") {
       man = ca ?? null;
       woman = cb ?? null;
@@ -667,14 +663,14 @@ export function RatingsReviewTable({
           </Text>
           <View style={styles.genderChipsWrap}>
             {unresolvedGenderItems.slice(0, 14).map((item) => (
-              <View key={item.competitor.id} style={styles.genderChip}>
+              <View key={item.player.id} style={styles.genderChip}>
                 <Text style={styles.genderChipName}>
-                  {item.competitor.display_name}
+                  {item.player.display_name}
                 </Text>
                 {(["men", "women"] as const).map((g) => (
                   <Pressable
                     key={g}
-                    onPress={() => handleSetGender(item.competitor.id, g)}
+                    onPress={() => handleSetGender(item.player.id, g)}
                     style={styles.genderQuickBtn}
                   >
                     <Text style={styles.genderQuickBtnText}>
@@ -953,7 +949,7 @@ export function RatingsReviewTable({
                 </thead>
                 <tbody>
                   {filteredSortedRows.map((row, rowIdx) => {
-                    const comp = row.competitor;
+                    const comp = row.player;
                     const curFinal = optGrades[row.row_key] ?? row.final_grade;
                     const curTeam =
                       comp && comp.id in optTeams
@@ -1230,8 +1226,8 @@ export function RatingsReviewTable({
                     const rCol = recStyle(row.confidence, rec === "TBC");
                     const isEven = rowIdx % 2 === 1;
                     const { man, woman } = resolveMixedPair(row);
-                    const unresolvedPartners = [row.competitor_a, row.competitor_b].filter(
-                      (p): p is OrganiserCompetitorOut =>
+                    const unresolvedPartners = [row.player_a, row.player_b].filter(
+                      (p): p is OrganiserPlayerOut =>
                         Boolean(p && !(p.id in optGenders ? optGenders[p.id] : p.gender))
                     );
 
@@ -1483,7 +1479,7 @@ export function RatingsReviewTable({
             <TextInput
               value={linkQuery}
               onChangeText={setLinkQuery}
-              placeholder="Search competitor or ladder player…"
+              placeholder="Search players…"
               placeholderTextColor={colors.textMuted}
               style={styles.modalInput}
               autoFocus
@@ -1501,15 +1497,14 @@ export function RatingsReviewTable({
               ) : (
                 (linkSearchQuery.data ?? []).map((opt: OrganiserPeopleSearchOptionOut) => (
                   <Pressable
-                    key={`${opt.kind}-${opt.competitor_id ?? opt.ladder_player_id}`}
+                    key={`player-${opt.player_id}`}
                     onPress={() => {
                       if (!linkTarget) return;
                       linkEntrantMutation.mutate({
                         entrant: linkTarget.entrant,
                         slot: linkTarget.slot,
                         choice: {
-                          competitor_id: opt.competitor_id ?? null,
-                          ladder_player_id: opt.ladder_player_id ?? null,
+                          player_id: opt.player_id ?? null,
                           raw_name: opt.display_name,
                         },
                       });
@@ -1518,7 +1513,7 @@ export function RatingsReviewTable({
                   >
                     <Text style={styles.searchOptName}>{opt.display_name}</Text>
                     <Text style={styles.searchOptMeta}>
-                      {opt.competitor_id ? "Competitor" : "Ladder"}
+                      Player
                       {opt.latest_ladder_div ? ` · Div ${opt.latest_ladder_div}` : ""}
                     </Text>
                   </Pressable>
@@ -1573,10 +1568,10 @@ export function RatingsReviewTable({
                     if (!linkTarget) return;
                     const f = newFirst.trim();
                     const l = newLast.trim();
-                    let compId: number | undefined;
+                    let playerId: number | undefined;
                     if (newGender) {
                       const { data } = await apiClient.POST(
-                        "/v1/competitions/organiser/competitors/",
+                        "/v1/competitions/organiser/players/",
                         {
                           body: {
                             first_name: f,
@@ -1586,13 +1581,13 @@ export function RatingsReviewTable({
                           },
                         }
                       );
-                      if (data?.id) compId = data.id;
+                      if (data?.id) playerId = data.id;
                     }
                     linkEntrantMutation.mutate({
                       entrant: linkTarget.entrant,
                       slot: linkTarget.slot,
-                      choice: compId
-                        ? { competitor_id: compId, raw_name: `${f} ${l}`.trim() }
+                      choice: playerId
+                        ? { player_id: playerId, raw_name: `${f} ${l}`.trim() }
                         : { raw_name: `${f} ${l}`.trim() },
                     });
                   }}

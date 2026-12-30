@@ -3,6 +3,13 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
+from competitions.models import (
+    Competition,
+    CompetitionEdition,
+    Draw,
+    DrawEntrant,
+    DrawEntrantMember,
+)
 from ladder.models import Ladder, League, Player, Season
 from ladder.services.player import PlayerStatsService
 
@@ -75,3 +82,56 @@ class PlayerSearchTestCase(TestCase):
         self.assertEqual(auth_resp.status_code, 200)
         self.assertContains(auth_resp, "Adam MCCARTHY")
         self.assertContains(auth_resp, "Adam FRANTZIS")
+
+    def test_unified_search_includes_competition_only_players_and_combined_subtext(self):
+        comp = Competition.objects.create(
+            name="Club Champs",
+            slug="club-champs",
+            competition_type=Competition.CompetitionType.CHAMPIONSHIP,
+        )
+        edition = CompetitionEdition.objects.create(
+            competition=comp,
+            year=2025,
+            slug="2025",
+            name="Club Champs 2025",
+            is_public=True,
+        )
+        draw = Draw.objects.create(
+            edition=edition,
+            name="Men's Singles",
+            slug="mens-singles",
+            gender_category=Draw.GenderCategory.MEN,
+        )
+        # Competition-only player (no ladder rounds)
+        comp_only = Player.objects.create(first_name="Adele", last_name="Tournament")
+        ent1 = DrawEntrant.objects.create(draw=draw, raw_label="Adele Tournament")
+        DrawEntrantMember.objects.create(entrant=ent1, player=comp_only, slot=1)
+
+        # Give Adam (2022 ladder) a 2025 competition draw too -> combined subtext & higher active year
+        ent2 = DrawEntrant.objects.create(draw=draw, raw_label="Adam FRANTZIS")
+        DrawEntrantMember.objects.create(entrant=ent2, player=self.p_adam_old, slot=1)
+
+        api_anon = self.client.get("/v1/players/search/?q=ad")
+        self.assertEqual(api_anon.status_code, 200)
+        anon_opts = {o["id"]: o for o in api_anon.json()["options"]}
+        self.assertIn(comp_only.id, anon_opts)
+        self.assertEqual(anon_opts[comp_only.id]["label"], "Adele T.")
+        self.assertEqual(anon_opts[comp_only.id]["subtext"], "1 draw · active 2025")
+        self.assertEqual(
+            anon_opts[self.p_adam_old.id]["subtext"],
+            "1 round · 1 draw · active 2022–2025",
+        )
+
+        # Anonymous surname probing remains rejected for competition-only players
+        self.assertEqual(
+            self.client.get("/v1/players/search/?q=Tournament").json()["options"],
+            [],
+        )
+
+        # Authenticated can find competition-only player by full surname
+        self.client.force_login(self.user)
+        auth_opts = PlayerStatsService.autocomplete_players(
+            query="Adele Tournament", authenticated=True
+        )
+        self.assertEqual([o["id"] for o in auth_opts], [comp_only.id])
+        self.assertEqual(auth_opts[0]["label"], "Adele Tournament")

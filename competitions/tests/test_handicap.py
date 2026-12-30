@@ -8,7 +8,6 @@ from django.test import TestCase
 from competitions.models import (
     Competition,
     CompetitionEdition,
-    Competitor,
     EditionRating,
     HandicapRuleSet,
 )
@@ -16,9 +15,10 @@ from competitions.services.brookside_2026_tables import GRADE_SCALE
 from competitions.services.handicap import (
     HandicapCalculationError,
     calculate_handicap,
-    calculate_handicap_for_competitors,
+    calculate_handicap_for_players,
     combine_doubles_grade,
 )
+from ladder.models import Player
 
 
 class BrooksideHandicapTests(TestCase):
@@ -259,28 +259,28 @@ class BrooksideHandicapTests(TestCase):
             name="Brookside 2026",
             handicap_ruleset=self.ruleset,
         )
-        p1 = Competitor.objects.create(first_name="P1", last_name="One")
-        p2 = Competitor.objects.create(first_name="P2", last_name="Two")
-        p3 = Competitor.objects.create(first_name="P3", last_name="Three")
-        p4 = Competitor.objects.create(first_name="P4", last_name="Four")
+        p1 = Player.objects.create(first_name="P1", last_name="One")
+        p2 = Player.objects.create(first_name="P2", last_name="Two")
+        p3 = Player.objects.create(first_name="P3", last_name="Three")
+        p4 = Player.objects.create(first_name="P4", last_name="Four")
 
         # Give them Men/Women ratings that WOULD produce different Table 3 grades if misused
-        EditionRating.objects.create(edition=ed, category="men", grade="A", competitor=p1)
-        EditionRating.objects.create(edition=ed, category="women", grade="A", competitor=p2)
+        EditionRating.objects.create(edition=ed, category="men", grade="A", player=p1)
+        EditionRating.objects.create(edition=ed, category="women", grade="A", player=p2)
         # Standalone Mixed ratings: (p1, p2) -> D, (p3, p4) -> G (diff 3 -> -15/15, 0/15)
         EditionRating.objects.create(
-            edition=ed, category="mixed", grade="D", competitor_a=p2, competitor_b=p1
+            edition=ed, category="mixed", grade="D", player_a=p2, player_b=p1
         )
         EditionRating.objects.create(
-            edition=ed, category="mixed", grade="G", competitor_a=p3, competitor_b=p4
+            edition=ed, category="mixed", grade="G", player_a=p3, player_b=p4
         )
 
-        by_id = calculate_handicap_for_competitors(
+        by_id = calculate_handicap_for_players(
             edition=ed,
             category="mixed",
             is_doubles=True,
-            side_a_competitor_ids=[p1.id, p2.id],
-            side_b_competitor_ids=[p4.id, p3.id],
+            side_a_player_ids=[p1.id, p2.id],
+            side_b_player_ids=[p4.id, p3.id],
         )
         self.assertEqual(by_id.effective_grade_a, "D")
         self.assertEqual(by_id.effective_grade_b, "G")

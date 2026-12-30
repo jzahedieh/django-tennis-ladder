@@ -55,7 +55,7 @@ export function DrawRoundsList({
 
   const entrantInvolvesUser = (entrant: DrawEntrantOut | undefined): boolean => {
     if (!entrant || !currentLadderPlayerId) return false;
-    return entrant.members.some((m) => m.ladder_player_id === currentLadderPlayerId);
+    return entrant.members.some((m) => m.player_id === currentLadderPlayerId);
   };
 
   const visibleRounds = useMemo(() => {

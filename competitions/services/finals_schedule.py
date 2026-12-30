@@ -143,14 +143,14 @@ def sort_finals_matches(
 
 
 def _finals_match_queryset(edition: CompetitionEdition):
-    member_qs = DrawEntrantMember.objects.select_related(
-        "competitor__ladder_player"
-    ).order_by("slot", "id")
+    member_qs = DrawEntrantMember.objects.select_related("player").order_by(
+        "slot", "id"
+    )
     entrant_prefetch_fields = (
         Prefetch("members", queryset=member_qs),
-        "feeder_match__entrant_a__members__competitor",
-        "feeder_match__entrant_b__members__competitor",
-        "feeder_eligible_entrant__members__competitor",
+        "feeder_match__entrant_a__members__player",
+        "feeder_match__entrant_b__members__player",
+        "feeder_eligible_entrant__members__player",
     )
     return (
         TournamentMatch.objects.filter(draw__edition=edition)
@@ -313,30 +313,19 @@ def _serialize_entrant_members_for_mode(
     members = sorted(entrant.members.all(), key=lambda m: (m.slot, m.id or 0))
     out: list[dict] = []
     for member in members:
-        comp = member.competitor
-        is_anon = bool(comp and comp.is_anonymized)
-        lp_is_anon = bool(
-            comp is None
-            or is_anon
-            or (comp.ladder_player is not None and comp.ladder_player.is_anonymized)
-        )
+        player = member.player
+        is_anon = bool(player and player.is_anonymized)
         out.append(
             {
                 "slot": member.slot,
-                "competitor_id": comp.id if comp is not None else None,
-                "competitor_slug": (
-                    (comp.slug or str(comp.id)) if comp is not None else None
+                "player_id": player.id if player is not None else None,
+                "player_slug": (
+                    (player.slug or str(player.id)) if player is not None else None
                 ),
                 "display_name": format_member_name_for_mode(
                     member, privacy_mode=privacy_mode
                 ),
                 "is_anonymized": is_anon,
-                "ladder_player_id": None if lp_is_anon else comp.ladder_player_id,
-                "ladder_player_slug": (
-                    None
-                    if (lp_is_anon or comp.ladder_player is None)
-                    else (comp.ladder_player.slug or str(comp.ladder_player_id))
-                ),
             }
         )
     return out
