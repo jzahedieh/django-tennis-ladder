@@ -1,10 +1,41 @@
+import secrets
+
+from django.conf import settings
 from django.contrib.auth.models import Group
 from ninja.errors import HttpError
+from ninja.security import APIKeyHeader
 
+from api.auth import JWTAuth
 from competitions.models import Competition
 
 BROOKSIDE_ORGANISER_GROUP = "brookside_organiser"
 CHAMPIONSHIP_ORGANISER_GROUP = "championship_organiser"
+
+
+class ImportAPIKeyAuth(APIKeyHeader):
+    param_name = "X-API-Key"
+
+    def authenticate(self, request, key: str):
+        configured = getattr(settings, "COMPETITIONS_IMPORT_API_KEY", "").strip()
+        if not configured or not key:
+            return None
+        if secrets.compare_digest(key.strip(), configured):
+            return {"auth_type": "api_key"}
+        return None
+
+
+class StaffJWTAuth(JWTAuth):
+    def authenticate(self, request, token: str):
+        configured = getattr(settings, "COMPETITIONS_IMPORT_API_KEY", "").strip()
+        if configured and token and secrets.compare_digest(token.strip(), configured):
+            return {"auth_type": "api_key"}
+        user = super().authenticate(request, token)
+        if user is not None and (user.is_staff or user.is_superuser):
+            return user
+        return None
+
+
+ADMIN_IMPORT_AUTH = [ImportAPIKeyAuth(), StaffJWTAuth()]
 
 
 def get_request_user(request):

@@ -159,6 +159,11 @@ class Competitor(models.Model):
         db_index=True,
     )
     coach_notes = models.TextField(blank=True, default="")
+    merge_history = models.TextField(
+        blank=True,
+        default="",
+        help_text="Audit log of duplicate Competitor records merged into this competitor.",
+    )
     is_anonymized = models.BooleanField(default=False, db_index=True)
     anonymized_label = models.CharField(max_length=100, default="Former Member")
     created_at = models.DateTimeField(auto_now_add=True)

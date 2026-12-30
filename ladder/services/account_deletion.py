@@ -202,6 +202,7 @@ def process_account_deletion_request(
         comp.anonymized_label = "Former Member"
         comp.first_name = "Former"
         comp.last_name = "Member"
+        comp.merge_history = ""
         comp.user = None
         comp.slug = f"former-member-{comp.pk}"
         comp.save()

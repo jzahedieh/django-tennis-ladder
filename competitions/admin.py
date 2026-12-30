@@ -129,6 +129,7 @@ class CompetitorAdmin(admin.ModelAdmin):
     list_filter = ("is_anonymized", "gender", "club_team_tier")
     search_fields = ("first_name", "last_name", "aliases__raw_name", "aliases__normalized_name")
     raw_id_fields = ("ladder_player", "user")
+    readonly_fields = ("merge_history",)
     inlines = [CompetitorAliasInline]
     actions = ["link_to_ladder_player", "anonymize_selected_competitors"]
 

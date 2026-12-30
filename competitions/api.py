@@ -1,14 +1,11 @@
-import secrets
 from typing import Any, Literal
 from urllib.parse import urlencode
 
-from django.conf import settings
 from django.db.models import Count, Prefetch
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from ninja import Body, Router
 from ninja.errors import HttpError
-from ninja.security import APIKeyHeader
 from pydantic import ValidationError
 
 from api.auth import JWTAuth, OptionalJWTAuth, is_authenticated_request
@@ -30,7 +27,13 @@ from competitions.models import (
     TournamentMatch,
     draw_sort_key,
 )
+from competitions.admin_api import admin_router
 from competitions.organiser_api import organiser_router
+from competitions.permissions import (
+    ADMIN_IMPORT_AUTH as _ADMIN_IMPORT_AUTH,
+    ImportAPIKeyAuth,
+    StaffJWTAuth,
+)
 from competitions.privacy import (
     filter_visible_editions,
     format_competitor_name,
@@ -40,6 +43,7 @@ from competitions.privacy import (
     serialize_entrant_members,
 )
 from competitions.schemas import (
+    AdminCompetitorUpdateIn,
     AdminEditionUpdateIn,
     AdminIdentitiesResultOut,
     AdminImportResultOut,
@@ -61,6 +65,10 @@ from competitions.schemas import (
     HandicapCalcOut,
 )
 from competitions.services.brookside_2026_tables import GRADE_RANK, GRADE_SCALE
+from competitions.services.competitor_merge import (
+    CompetitorMergeBatchRequest,
+    CompetitorMergeRequest,
+)
 from competitions.services.finals_schedule import (
     build_public_finals_schedule,
     edition_finals_schedule_counts,
@@ -89,32 +97,6 @@ from competitions.services.rules import (
 from competitions.services.stats import CompetitionStatsService
 
 router = Router(auth=OptionalJWTAuth())
-
-
-class ImportAPIKeyAuth(APIKeyHeader):
-    param_name = "X-API-Key"
-
-    def authenticate(self, request, key: str):
-        configured = getattr(settings, "COMPETITIONS_IMPORT_API_KEY", "").strip()
-        if not configured or not key:
-            return None
-        if secrets.compare_digest(key.strip(), configured):
-            return {"auth_type": "api_key"}
-        return None
-
-
-class StaffJWTAuth(JWTAuth):
-    def authenticate(self, request, token: str):
-        configured = getattr(settings, "COMPETITIONS_IMPORT_API_KEY", "").strip()
-        if configured and token and secrets.compare_digest(token.strip(), configured):
-            return {"auth_type": "api_key"}
-        user = super().authenticate(request, token)
-        if user is not None and (user.is_staff or user.is_superuser):
-            return user
-        return None
-
-
-_ADMIN_IMPORT_AUTH = [ImportAPIKeyAuth(), StaffJWTAuth()]
 
 
 def _serialize_edition_summary(ed: CompetitionEdition) -> dict:
@@ -279,6 +261,9 @@ def admin_import_schema(request):
         "edition_schema": CanonicalEditionImport.model_json_schema(),
         "draw_schema": CanonicalDrawImport.model_json_schema(),
         "identities_schema": IdentitiesManifestIn.model_json_schema(),
+        "competitor_merge_schema": CompetitorMergeRequest.model_json_schema(),
+        "competitor_merge_batch_schema": CompetitorMergeBatchRequest.model_json_schema(),
+        "competitor_update_schema": AdminCompetitorUpdateIn.model_json_schema(),
         "example_draw": build_example_draw_import(),
     }
 
@@ -373,6 +358,7 @@ def admin_update_edition(
     return _serialize_edition_summary(edition)
 
 
+router.add_router("/admin", admin_router, tags=["Competition Admin"])
 router.add_router("/organiser", organiser_router, tags=["Competition Organiser"])
 
 
