@@ -7,12 +7,12 @@ from competitions.models import CompetitionEdition
 from ladder.models import Season
 
 PUBLIC_HISTORIC_CACHE_CONTROL = (
-    "public, max-age=300, s-maxage=86400, stale-while-revalidate=3600"
+    "public, max-age=86400, s-maxage=31536000, stale-while-revalidate=86400"
 )
 PUBLIC_SHORT_CACHE_CONTROL = (
     "public, max-age=60, s-maxage=300, stale-while-revalidate=300"
 )
-PRIVATE_HISTORIC_CACHE_CONTROL = "private, max-age=3600"
+PRIVATE_HISTORIC_CACHE_CONTROL = "private, max-age=86400"
 PRIVATE_NO_STORE_CACHE_CONTROL = "private, no-store"
 
 HISTORIC_SEASON_GRACE_DAYS = 2

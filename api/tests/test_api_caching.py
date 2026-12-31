@@ -186,6 +186,7 @@ class ApiCachingAndCorsTests(TestCase):
         self.assertIn("https://old.highgate-ladder.co.uk", settings.CSRF_TRUSTED_ORIGINS)
 
     def test_historic_season_anon_sets_public_cache_and_wildcard_cors(self):
+        self.assertIn("s-maxage=31536000", PUBLIC_HISTORIC_CACHE_CONTROL)
         url = (
             f"/v1/ladder/seasons/{self.closed_season.start_date.year}"
             f"/round/{self.closed_season.season_round}/"
