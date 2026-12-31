@@ -2,6 +2,7 @@ import createClient from "openapi-fetch";
 import { Platform } from "react-native";
 
 import { tokenStorage } from "../auth/tokenStorage";
+import { shouldSendAuthCredentials } from "./authScope";
 import { getApiBaseUrl } from "./config";
 import type { paths } from "./schema";
 import type { TokenOut, UserMeOut } from "./types";
@@ -46,7 +47,8 @@ function buildRequestWithAuth(
   token: string | null
 ): Request {
   const headers = new Headers(original.headers);
-  if (Platform.OS === "web") {
+  const sendCookie = shouldSendAuthCredentials(Platform.OS, original.url);
+  if (sendCookie) {
     headers.set("X-Client-Platform", "web");
   }
   if (token) {
@@ -59,7 +61,7 @@ function buildRequestWithAuth(
     method: original.method,
     headers,
     body: bodyText,
-    credentials: Platform.OS === "web" ? "include" : "omit",
+    credentials: sendCookie ? "include" : "omit",
   });
 }
 

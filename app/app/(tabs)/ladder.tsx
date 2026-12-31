@@ -134,6 +134,9 @@ export default function CurrentLadderScreen() {
             </Text>
           </View>
           <View style={styles.headerActions}>
+            {season.is_closed ? (
+              <Badge label="Closed" variant="amber" />
+            ) : null}
             {showExcelExport ? (
               <Button
                 label={exporting ? "Exporting..." : "Export Excel"}

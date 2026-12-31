@@ -164,7 +164,11 @@ export default function HomeScreen() {
         <Card style={styles.myDivCard}>
           <View style={styles.myDivRow}>
             <View style={{ flex: 1, minWidth: 200 }}>
-              <Text style={styles.myDivEyebrow}>YOUR ACTIVE DIVISION</Text>
+              <Text style={styles.myDivEyebrow}>
+                {my_division.is_closed
+                  ? "YOUR LAST DIVISION"
+                  : "YOUR ACTIVE DIVISION"}
+              </Text>
               <Text style={styles.myDivTitle}>
                 Division {my_division.division} · {season.name}
               </Text>

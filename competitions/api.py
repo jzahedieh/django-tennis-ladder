@@ -9,6 +9,7 @@ from ninja.errors import HttpError
 from pydantic import ValidationError
 
 from api.auth import JWTAuth, OptionalJWTAuth, is_authenticated_request
+from api.caching import apply_api_cache_headers, is_historic_completed_edition
 from competitions.importers.pipeline import run_import
 from competitions.importers.providers import CanonicalJSONProvider
 from competitions.importers.schemas import (
@@ -159,7 +160,14 @@ def _parse_csv_ints(value: str | None, param_name: str) -> list[int]:
 
 
 @router.get("/", response=CompetitionsListOut)
-def list_competitions(request):
+def list_competitions(request, response: HttpResponse):
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=True,
+        is_historic=False,
+        allow_private_client_cache=False,
+    )
     visible_editions_qs = filter_visible_editions(
         CompetitionEdition.objects.select_related("competition").order_by("-year"),
         request,
@@ -307,6 +315,7 @@ router.add_router("/organiser", organiser_router, tags=["Competition Organiser"]
 @router.get("/{slug}/stats/", response=CompetitionStatsOut)
 def competition_stats(
     request,
+    response: HttpResponse,
     slug: str,
     period: str = "all",
     year: int | None = None,
@@ -314,6 +323,23 @@ def competition_stats(
     event: str = "all",
 ):
     competition = get_object_or_404(Competition, slug=slug)
+    historic = False
+    if year is not None:
+        editions = list(
+            CompetitionEdition.objects.filter(
+                competition=competition, year=year, is_public=True
+            )
+        )
+        historic = bool(editions) and all(
+            ed.status == CompetitionEdition.Status.COMPLETED for ed in editions
+        )
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=True,
+        is_historic=historic,
+        allow_private_client_cache=historic,
+    )
     authenticated = is_authenticated_request(request)
     return CompetitionStatsService.get_competition_stats(
         competition,
@@ -404,8 +430,16 @@ def set_competition_plate_opt_out(
 
 
 @router.get("/{slug}/{int:year}/", response=EditionDetailOut)
-def edition_detail(request, slug: str, year: int):
+def edition_detail(request, response: HttpResponse, slug: str, year: int):
     edition = _get_visible_edition_or_404(request, slug, year)
+    historic = is_historic_completed_edition(edition)
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=bool(edition.is_public) and historic,
+        is_historic=historic,
+        allow_private_client_cache=True,
+    )
     authenticated = is_authenticated_request(request)
 
     draws = sorted(
@@ -490,8 +524,16 @@ def edition_detail(request, slug: str, year: int):
 
 
 @router.get("/{slug}/{int:year}/draws/{draw_slug}/", response=DrawGraphOut)
-def draw_graph(request, slug: str, year: int, draw_slug: str):
+def draw_graph(request, response: HttpResponse, slug: str, year: int, draw_slug: str):
     edition = _get_visible_edition_or_404(request, slug, year)
+    historic = is_historic_completed_edition(edition)
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=bool(edition.is_public) and historic,
+        is_historic=historic,
+        allow_private_client_cache=True,
+    )
     authenticated = is_authenticated_request(request)
 
     draw = get_object_or_404(
@@ -633,8 +675,16 @@ def draw_graph(request, slug: str, year: int, draw_slug: str):
 
 
 @router.get("/{slug}/{int:year}/ratings/", response=EditionRatingsOut)
-def edition_ratings(request, slug: str, year: int):
+def edition_ratings(request, response: HttpResponse, slug: str, year: int):
     edition = _get_visible_edition_or_404(request, slug, year)
+    historic = is_historic_completed_edition(edition)
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=bool(edition.is_public) and historic,
+        is_historic=historic,
+        allow_private_client_cache=True,
+    )
     authenticated = is_authenticated_request(request)
 
     ratings = list(
@@ -720,6 +770,7 @@ def edition_ratings(request, slug: str, year: int):
 @router.get("/{slug}/{int:year}/handicap-calc/", response=HandicapCalcOut)
 def handicap_calculator(
     request,
+    response: HttpResponse,
     slug: str,
     year: int,
     category: str = "men",
@@ -734,6 +785,15 @@ def handicap_calculator(
         raise HttpError(
             400, f"Edition '{edition.name}' does not have a handicap ruleset configured."
         )
+
+    historic = is_historic_completed_edition(edition)
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=bool(edition.is_public) and historic,
+        is_historic=historic,
+        allow_private_client_cache=True,
+    )
 
     authenticated = is_authenticated_request(request)
     use_players = bool(side_a_players or side_b_players)
@@ -797,8 +857,16 @@ def handicap_calculator(
 
 
 @router.get("/{slug}/{int:year}/finals/", response=FinalsOrderOfPlayOut)
-def edition_finals_order_of_play(request, slug: str, year: int):
+def edition_finals_order_of_play(request, response: HttpResponse, slug: str, year: int):
     edition = _get_visible_edition_or_404(request, slug, year)
+    historic = is_historic_completed_edition(edition)
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=bool(edition.is_public) and historic,
+        is_historic=historic,
+        allow_private_client_cache=True,
+    )
     authenticated = is_authenticated_request(request)
     return build_public_finals_schedule(edition, authenticated=authenticated)
 

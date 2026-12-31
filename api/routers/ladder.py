@@ -7,6 +7,7 @@ from ninja import Router
 from ninja.errors import HttpError
 
 from api.auth import JWTAuth, OptionalJWTAuth, is_authenticated_request
+from api.caching import apply_api_cache_headers, is_historic_closed_season
 from api.schemas.auth import ActiveDivisionRef
 from api.schemas.ladder import (
     AdminSubmitResultIn,
@@ -92,7 +93,7 @@ def _build_my_division_summary(user, current_season: Season) -> dict | None:
     response=CurrentSeasonOverviewOut,
     auth=OptionalJWTAuth(),
 )
-def current_season_overview(request):
+def current_season_overview(request, response: HttpResponse):
     current_season = (
         Season.objects.filter(is_draft=False)
         .order_by("-start_date", "-season_round")
@@ -100,6 +101,14 @@ def current_season_overview(request):
     )
     if current_season is None:
         raise Http404("No published seasons found.")
+
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=not current_season.is_draft,
+        is_historic=False,
+        allow_private_client_cache=False,
+    )
 
     authenticated = is_authenticated_request(request)
     user = request.auth
@@ -144,7 +153,14 @@ def current_season_overview(request):
 
 
 @router.get("/seasons/", response=SeasonListOut, auth=OptionalJWTAuth())
-def list_seasons(request):
+def list_seasons(request, response: HttpResponse):
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=True,
+        is_historic=False,
+        allow_private_client_cache=False,
+    )
     seasons = list(
         Season.objects.filter(is_draft=False).order_by("-start_date", "-season_round")
     )
@@ -244,12 +260,21 @@ def list_seasons(request):
     response=SeasonDetailOut,
     auth=OptionalJWTAuth(),
 )
-def season_detail(request, year: int, season_round: int):
+def season_detail(request, response: HttpResponse, year: int, season_round: int):
     season_obj = get_object_or_404(
         Season, start_date__year=year, season_round=season_round
     )
     if season_obj.is_draft and not getattr(request.auth, "is_superuser", False):
         raise Http404("Season not found.")
+
+    historic = is_historic_closed_season(season_obj)
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=not season_obj.is_draft and historic,
+        is_historic=historic,
+        allow_private_client_cache=True,
+    )
 
     ladders = (
         Ladder.objects.filter(season=season_obj)
@@ -305,7 +330,9 @@ def export_season_excel(request, year: int, season_round: int):
     response=DivisionDetailOut,
     auth=OptionalJWTAuth(),
 )
-def division_detail(request, year: int, season_round: int, division_id: int):
+def division_detail(
+    request, response: HttpResponse, year: int, season_round: int, division_id: int
+):
     qs = (
         Ladder.objects.select_related("season")
         .prefetch_related("league_set__player__user")
@@ -318,6 +345,15 @@ def division_detail(request, year: int, season_round: int, division_id: int):
         division=division_id,
         season__start_date__year=year,
         season__season_round=season_round,
+    )
+
+    historic = is_historic_closed_season(ladder_obj.season)
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=not ladder_obj.season.is_draft and historic,
+        is_historic=historic,
+        allow_private_client_cache=False,
     )
 
     authenticated = is_authenticated_request(request)
@@ -583,6 +619,7 @@ def admin_submit_result(
 @router.get("/stats/", response=ClubStatsOut, auth=OptionalJWTAuth())
 def club_stats(
     request,
+    response: HttpResponse,
     period: str = "all",
     year: int | None = None,
     season_id: int | None = None,
@@ -595,6 +632,27 @@ def club_stats(
     )
 
     flt = data["filter"]
+    historic = False
+    if flt["selected_season_id"] is not None:
+        selected_season = next(
+            (s for s in data["available_seasons"] if s.id == flt["selected_season_id"]),
+            None,
+        )
+        if selected_season is None:
+            selected_season = Season.objects.filter(
+                pk=flt["selected_season_id"]
+            ).first()
+        historic = bool(selected_season and is_historic_closed_season(selected_season))
+    elif flt["selected_year"] is not None and flt["selected_year"] < datetime.date.today().year:
+        historic = True
+
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=True,
+        is_historic=historic,
+        allow_private_client_cache=historic,
+    )
     return {
         "filter": {
             "filter_type": flt["filter_type"],

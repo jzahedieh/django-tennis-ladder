@@ -59,7 +59,7 @@ TEMPLATES = [
 # See https://docs.djangoproject.com/en/1.5/ref/settings/#allowed-hosts
 ALLOWED_HOSTS = os.environ.get(
     "DJANGO_ALLOWED_HOSTS",
-    "highgate-ladder.co.uk,www.highgate-ladder.co.uk,api.highgate-ladder.co.uk,beta.highgate-ladder.co.uk"
+    "highgate-ladder.co.uk,www.highgate-ladder.co.uk,api.highgate-ladder.co.uk,beta.highgate-ladder.co.uk,old.highgate-ladder.co.uk"
 ).split(",")
 
 PUBLIC_APP_URL = os.environ.get("PUBLIC_APP_URL", "https://highgate-ladder.co.uk").rstrip("/")
@@ -134,6 +134,7 @@ COMPETITIONS_IMPORT_API_KEY = os.environ.get("COMPETITIONS_IMPORT_API_KEY", "").
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'api.middleware.PublicCacheCorsMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -249,6 +250,7 @@ CSRF_TRUSTED_ORIGINS = [
     "https://www.highgate-ladder.co.uk",
     "https://beta.highgate-ladder.co.uk",
     "https://api.highgate-ladder.co.uk",
+    "https://old.highgate-ladder.co.uk",
 ]
 
 # Add additional domains from environment variable

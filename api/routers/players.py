@@ -1,9 +1,11 @@
 from django.contrib.auth.models import Group
 from django.db.models import Exists, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from ninja import Router
 
 from api.auth import OptionalJWTAuth, is_authenticated_request
+from api.caching import apply_api_cache_headers
 from api.schemas.players import (
     HeadToHeadOut,
     PlayerProfileOut,
@@ -78,9 +80,16 @@ def search_players(request, q: str = "", limit: int = 10):
 
 
 @router.get("/{player_id}/", response=PlayerProfileOut)
-def player_profile(request, player_id: str):
+def player_profile(request, response: HttpResponse, player_id: str):
     player = get_object_or_404(
         Player.objects.prefetch_related("result_player"), slug=player_id
+    )
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=True,
+        is_historic=False,
+        allow_private_client_cache=False,
     )
     authenticated = is_authenticated_request(request)
     data = PlayerStatsService.get_player_profile(
@@ -150,8 +159,15 @@ def player_profile(request, player_id: str):
 
 
 @router.get("/{player_id}/competitions/", response=PlayerCompetitionProfileOut)
-def player_competitions_profile(request, player_id: str):
+def player_competitions_profile(request, response: HttpResponse, player_id: str):
     player = get_object_or_404(Player, slug=player_id)
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=True,
+        is_historic=False,
+        allow_private_client_cache=False,
+    )
     authenticated = is_authenticated_request(request)
     return build_player_competition_profile_for_request(
         player, request, authenticated=authenticated
@@ -159,9 +175,16 @@ def player_competitions_profile(request, player_id: str):
 
 
 @router.get("/{player_id}/vs/{opponent_id}/", response=HeadToHeadOut)
-def head_to_head(request, player_id: str, opponent_id: str):
+def head_to_head(request, response: HttpResponse, player_id: str, opponent_id: str):
     player = get_object_or_404(Player, slug=player_id)
     opponent = get_object_or_404(Player, slug=opponent_id)
+    apply_api_cache_headers(
+        request,
+        response,
+        is_public_cacheable=True,
+        is_historic=False,
+        allow_private_client_cache=False,
+    )
     authenticated = is_authenticated_request(request)
 
     data = PlayerStatsService.get_head_to_head(
