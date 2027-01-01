@@ -9,10 +9,13 @@ from ladder.models import Season, Ladder, League, Player
 
 class AccountViewTests(TestCase):
     def setUp(self):
+        today = datetime.date.today()
+        start_date = today - datetime.timedelta(days=10)
+        end_date = today + datetime.timedelta(days=30)
         self.season = Season.objects.create(
-            name='2026 Round 1',
-            start_date=datetime.date(2026, 1, 1),
-            end_date=datetime.date(2026, 12, 31),
+            name=f'{start_date.year} Round 1',
+            start_date=start_date,
+            end_date=end_date,
             season_round=1,
             is_draft=False,
         )
