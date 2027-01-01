@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib.auth.models import Group, User
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -227,6 +227,7 @@ class ApiAuthTests(TestCase):
         )
         self.assertEqual(bad_overview.status_code, 401)
 
+    @override_settings(ALLOWED_HOSTS=["testserver", "api.highgate-ladder.co.uk"])
     def test_password_reset_request_and_confirm_revokes_tokens(self):
         _, refresh_rec = (
             "raw",
@@ -242,9 +243,15 @@ class ApiAuthTests(TestCase):
             "/v1/auth/password-reset",
             data=json.dumps({"email": "alice@example.com"}),
             content_type="application/json",
+            HTTP_HOST="api.highgate-ladder.co.uk",
         )
         self.assertEqual(req_resp.status_code, 200)
         self.assertEqual(len(mail.outbox), 1)
+        reset_body = mail.outbox[0].body
+        self.assertIn("https://highgate-ladder.co.uk/reset-password?uid=", reset_body)
+        self.assertIn("&token=", reset_body)
+        self.assertNotIn("api.highgate-ladder.co.uk", reset_body)
+        self.assertNotIn("/accounts/reset/", reset_body)
 
         # Non-existing email also returns generic 200
         unknown_resp = self.client.post(

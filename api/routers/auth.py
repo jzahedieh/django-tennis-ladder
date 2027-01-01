@@ -1,3 +1,6 @@
+from urllib.parse import urlsplit
+
+from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.password_validation import validate_password
@@ -123,10 +126,16 @@ def password_reset_request(request, payload: PasswordResetRequestIn):
     if email:
         form = PasswordResetForm({"email": email})
         if form.is_valid():
+            parsed = urlsplit(getattr(settings, "PUBLIC_APP_URL", ""))
+            domain_override = parsed.netloc or request.get_host()
+            use_https = (
+                parsed.scheme == "https" if parsed.scheme else request.is_secure()
+            )
             form.save(
                 request=request,
-                use_https=request.is_secure(),
-                email_template_name="registration/password_reset_email.html",
+                use_https=use_https,
+                domain_override=domain_override,
+                email_template_name="registration/api_password_reset_email.html",
             )
     return {
         "detail": "If an account exists for that email address, password reset instructions have been sent."
