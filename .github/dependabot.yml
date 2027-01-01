@@ -3,8 +3,9 @@ updates:
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
-      interval: "daily"
-      time: "07:00"
+      interval: "weekly"
+      day: "friday"
+      time: "17:00"
       timezone: "Europe/London"
     cooldown:
       default-days: 0
@@ -26,8 +27,9 @@ updates:
   - package-ecosystem: "npm"
     directory: "/app"
     schedule:
-      interval: "daily"
-      time: "07:00"
+      interval: "weekly"
+      day: "friday"
+      time: "17:00"
       timezone: "Europe/London"
     cooldown:
       default-days: 0
@@ -68,8 +70,9 @@ updates:
       - "/docker/db"
       - "/docker/backup-sync"
     schedule:
-      interval: "daily"
-      time: "07:00"
+      interval: "weekly"
+      day: "friday"
+      time: "17:00"
       timezone: "Europe/London"
     cooldown:
       default-days: 0
@@ -92,8 +95,9 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "daily"
-      time: "07:00"
+      interval: "weekly"
+      day: "friday"
+      time: "17:00"
       timezone: "Europe/London"
     cooldown:
       default-days: 0
