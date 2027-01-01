@@ -4,8 +4,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-      day: "monday"
-      time: "07:00"
+      day: "friday"
+      time: "17:00"
       timezone: "Europe/London"
     cooldown:
       default-days: 0
@@ -28,8 +28,8 @@ updates:
     directory: "/app"
     schedule:
       interval: "weekly"
-      day: "monday"
-      time: "07:00"
+      day: "friday"
+      time: "17:00"
       timezone: "Europe/London"
     cooldown:
       default-days: 0
@@ -71,8 +71,8 @@ updates:
       - "/docker/backup-sync"
     schedule:
       interval: "weekly"
-      day: "monday"
-      time: "07:00"
+      day: "friday"
+      time: "17:00"
       timezone: "Europe/London"
     cooldown:
       default-days: 0
@@ -96,8 +96,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-      day: "monday"
-      time: "07:00"
+      day: "friday"
+      time: "17:00"
       timezone: "Europe/London"
     cooldown:
       default-days: 0
