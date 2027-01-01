@@ -90,7 +90,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   web: {
     bundler: "metro",
     output: "single",
-    favicon: "./assets/highgate-logo.png",
+    favicon: "./assets/favicon.png",
     name: "Highgate Competitions",
     shortName: "Highgate",
     display: "standalone",
