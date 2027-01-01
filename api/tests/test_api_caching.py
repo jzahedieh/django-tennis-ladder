@@ -9,7 +9,9 @@ from api.caching import (
     PRIVATE_HISTORIC_CACHE_CONTROL,
     PRIVATE_NO_STORE_CACHE_CONTROL,
     PUBLIC_HISTORIC_CACHE_CONTROL,
+    PUBLIC_HISTORIC_CDN_CACHE_CONTROL,
     PUBLIC_SHORT_CACHE_CONTROL,
+    PUBLIC_SHORT_CDN_CACHE_CONTROL,
 )
 from competitions.models import (
     Competition,
@@ -186,7 +188,10 @@ class ApiCachingAndCorsTests(TestCase):
         self.assertIn("https://old.highgate-ladder.co.uk", settings.CSRF_TRUSTED_ORIGINS)
 
     def test_historic_season_anon_sets_public_cache_and_wildcard_cors(self):
+        self.assertIn("max-age=0", PUBLIC_HISTORIC_CACHE_CONTROL)
+        self.assertIn("must-revalidate", PUBLIC_HISTORIC_CACHE_CONTROL)
         self.assertIn("s-maxage=31536000", PUBLIC_HISTORIC_CACHE_CONTROL)
+        self.assertNotIn("stale-while-revalidate", PUBLIC_HISTORIC_CACHE_CONTROL)
         url = (
             f"/v1/ladder/seasons/{self.closed_season.start_date.year}"
             f"/round/{self.closed_season.season_round}/"
@@ -200,6 +205,9 @@ class ApiCachingAndCorsTests(TestCase):
             resp = self.client.get(url, **headers)
             self.assertEqual(resp.status_code, 200)
             self.assertEqual(resp["Cache-Control"], PUBLIC_HISTORIC_CACHE_CONTROL)
+            self.assertEqual(
+                resp["CDN-Cache-Control"], PUBLIC_HISTORIC_CDN_CACHE_CONTROL
+            )
             self.assertEqual(resp["Access-Control-Allow-Origin"], "*")
             self.assertNotIn("Access-Control-Allow-Credentials", resp)
             self.assertNotIn("origin", self._vary_tokens(resp))
@@ -214,6 +222,8 @@ class ApiCachingAndCorsTests(TestCase):
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp["Cache-Control"], PRIVATE_HISTORIC_CACHE_CONTROL)
+        self.assertEqual(resp["Cache-Control"], "private, no-store")
+        self.assertNotIn("CDN-Cache-Control", resp)
         self.assertEqual(
             resp["Access-Control-Allow-Origin"], "https://highgate-ladder.co.uk"
         )
@@ -258,6 +268,9 @@ class ApiCachingAndCorsTests(TestCase):
         self.assertEqual(draft_resp["Cache-Control"], PRIVATE_NO_STORE_CACHE_CONTROL)
 
     def test_short_public_endpoints_and_players_search_default(self):
+        self.assertIn("max-age=0", PUBLIC_SHORT_CACHE_CONTROL)
+        self.assertIn("must-revalidate", PUBLIC_SHORT_CACHE_CONTROL)
+        self.assertNotIn("stale-while-revalidate", PUBLIC_SHORT_CACHE_CONTROL)
         for url in (
             "/v1/ladder/seasons/",
             "/v1/ladder/seasons/current/overview",
@@ -269,6 +282,9 @@ class ApiCachingAndCorsTests(TestCase):
             anon = self.client.get(url, HTTP_ORIGIN="https://highgate-ladder.co.uk")
             self.assertEqual(anon.status_code, 200, url)
             self.assertEqual(anon["Cache-Control"], PUBLIC_SHORT_CACHE_CONTROL, url)
+            self.assertEqual(
+                anon["CDN-Cache-Control"], PUBLIC_SHORT_CDN_CACHE_CONTROL, url
+            )
             self.assertEqual(anon["Access-Control-Allow-Origin"], "*", url)
             self.assertNotIn("origin", self._vary_tokens(anon), url)
 
@@ -277,6 +293,7 @@ class ApiCachingAndCorsTests(TestCase):
             self.assertEqual(
                 authed["Cache-Control"], PRIVATE_NO_STORE_CACHE_CONTROL, url
             )
+            self.assertNotIn("CDN-Cache-Control", authed, url)
 
         search_resp = self.client.get("/v1/players/search/?q=Alice")
         self.assertEqual(search_resp.status_code, 200)
@@ -294,6 +311,9 @@ class ApiCachingAndCorsTests(TestCase):
             anon = self.client.get(url, HTTP_ORIGIN="https://highgate-ladder.co.uk")
             self.assertEqual(anon.status_code, 200, url)
             self.assertEqual(anon["Cache-Control"], PUBLIC_HISTORIC_CACHE_CONTROL, url)
+            self.assertEqual(
+                anon["CDN-Cache-Control"], PUBLIC_HISTORIC_CDN_CACHE_CONTROL, url
+            )
             self.assertEqual(anon["Access-Control-Allow-Origin"], "*", url)
             self.assertNotIn("Access-Control-Allow-Credentials", anon, url)
             self.assertNotIn("origin", self._vary_tokens(anon), url)
@@ -306,6 +326,7 @@ class ApiCachingAndCorsTests(TestCase):
             self.assertEqual(
                 authed["Cache-Control"], PRIVATE_HISTORIC_CACHE_CONTROL, url
             )
+            self.assertNotIn("CDN-Cache-Control", authed, url)
             self.assertEqual(
                 authed["Access-Control-Allow-Origin"],
                 "https://highgate-ladder.co.uk",

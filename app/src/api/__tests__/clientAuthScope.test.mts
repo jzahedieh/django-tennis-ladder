@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { isAuthCookiePath, shouldSendAuthCredentials } from "../authScope.ts";
+import {
+  getFetchCacheMode,
+  isAuthCookiePath,
+  shouldSendAuthCredentials,
+} from "../authScope.ts";
 
 describe("authScope", () => {
   it("matches /v1/auth/ paths for refresh cookie scoping", () => {
@@ -40,5 +44,12 @@ describe("authScope", () => {
       shouldSendAuthCredentials("android", "https://api.highgate-ladder.co.uk/v1/auth/login"),
       false
     );
+  });
+
+  it("forces no-store cache mode only on authenticated web requests", () => {
+    assert.equal(getFetchCacheMode("web", true), "no-store");
+    assert.equal(getFetchCacheMode("web", false), undefined);
+    assert.equal(getFetchCacheMode("ios", true), undefined);
+    assert.equal(getFetchCacheMode("android", true), undefined);
   });
 });

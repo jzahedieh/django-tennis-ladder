@@ -17,3 +17,15 @@ export function isAuthCookiePath(url: string): boolean {
 export function shouldSendAuthCredentials(platform: string, url: string): boolean {
   return platform === "web" && isAuthCookiePath(url);
 }
+
+/**
+ * Bypass the browser HTTP disk cache on authenticated web requests so a
+ * previously cached anonymous (masked-surname) response for the same URL
+ * is never reused after refresh/login completes.
+ */
+export function getFetchCacheMode(
+  platform: string,
+  hasToken: boolean
+): RequestCache | undefined {
+  return platform === "web" && hasToken ? "no-store" : undefined;
+}

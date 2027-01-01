@@ -45,6 +45,8 @@ class PublicCacheCorsMiddleware:
         has_auth = bool(request.headers.get("Authorization"))
         if has_auth and "public" in directives:
             response["Cache-Control"] = PRIVATE_NO_STORE_CACHE_CONTROL
+            if "CDN-Cache-Control" in response:
+                del response["CDN-Cache-Control"]
             return response
 
         if (
