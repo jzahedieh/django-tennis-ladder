@@ -1,4 +1,7 @@
+from functools import wraps
+
 from django.conf import settings
+from django.contrib.auth.views import redirect_to_login
 from ninja import NinjaAPI
 from ninja.parser import Parser
 
@@ -25,11 +28,27 @@ class SafeEmptyBodyParser(Parser):
         return super().parse_body(request)
 
 
+def docs_auth_required(view_func):
+    """Require an active logged-in Django user for API docs when DEBUG is False."""
+
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if settings.DEBUG:
+            return view_func(request, *args, **kwargs)
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated and user.is_active:
+            return view_func(request, *args, **kwargs)
+        return redirect_to_login(request.get_full_path())
+
+    return _wrapped
+
+
 api = NinjaAPI(
     title="Highgate Competitions API",
     version="1.0.0",
     urls_namespace="api-v1",
-    docs_url="/docs" if settings.DEBUG else None,
+    docs_url="/docs",
+    docs_decorator=docs_auth_required,
     parser=SafeEmptyBodyParser(),
 )
 

@@ -1,3 +1,5 @@
+server_tokens off;
+
 server {
     listen 80 default_server;
     server_name _;
@@ -37,6 +39,59 @@ server {
     resolver 127.0.0.11 valid=30s ipv6=off;
 
     location /v1/ {
+        set $web_upstream http://web:8000;
+        proxy_pass $web_upstream;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Host $host;
+        proxy_redirect off;
+    }
+
+    location = /swagger {
+        return 302 https://$host/v1/docs;
+    }
+
+    location = /swagger/ {
+        return 302 https://$host/v1/docs;
+    }
+
+    location = /accounts/login/ {
+        set $web_upstream http://web:8000;
+        proxy_pass $web_upstream;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Host $host;
+        proxy_redirect off;
+    }
+
+    location = /accounts/logout/ {
+        set $web_upstream http://web:8000;
+        proxy_pass $web_upstream;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Host $host;
+        proxy_redirect off;
+    }
+
+    location ^~ /accounts/password_reset/ {
+        set $web_upstream http://web:8000;
+        proxy_pass $web_upstream;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Host $host;
+        proxy_redirect off;
+    }
+
+    location ^~ /accounts/reset/ {
+        set $web_upstream http://web:8000;
+        proxy_pass $web_upstream;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Host $host;
+        proxy_redirect off;
+    }
+
+    location ^~ /static/ {
         set $web_upstream http://web:8000;
         proxy_pass $web_upstream;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
